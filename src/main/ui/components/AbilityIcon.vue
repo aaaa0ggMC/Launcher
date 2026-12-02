@@ -10,9 +10,13 @@ import { parseIcon, fileIconUrl } from '../icon'
  *  - `file/<path>` / absolute path → <img> via cockpit-icon://
  *  - empty / `auto` → fallback cool emoji
  */
-const props = withDefaults(defineProps<{ icon: string | null | undefined; size?: number }>(), {
-  size: 20
-})
+const props = withDefaults(
+  defineProps<{ icon: string | null | undefined; size?: number; optical?: boolean }>(),
+  {
+    size: 20,
+    optical: true
+  }
+)
 
 const parsed = computed(() => parseIcon(props.icon))
 </script>
@@ -23,6 +27,7 @@ const parsed = computed(() => parseIcon(props.icon))
     :name="parsed.name"
     :padding="parsed.padding"
     :size="size"
+    :optical="optical"
     fallback="😎"
   />
   <img

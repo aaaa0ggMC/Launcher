@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { nextTick, onMounted, ref, watch } from 'vue'
+import { normalizeSvgElement } from '@ui/kit'
 
 /**
  * Renders an SVG icon by name. Sources, in priority order:
@@ -7,8 +8,10 @@ import { ref, watch } from 'vue'
  *   2. game-icon-pack       (assets/game-icon-pack/svg, eager, no-padding/padding)
  * Icons use `fill="currentColor"` — color inherits from surrounding text color.
  *
- * Both sources are eager so the SVG string is already in the bundle: the first
- * paint shows the real icon, never a fallback flash.
+ * Optical normalization (`optical`, default true) automatically re-centers each
+ * SVG to its tight bounding box and balances visual weight (aspect ratio + ink
+ * density) via viewBox rewriting so icons of varying shapes read as the same
+ * visual size in sidebars, menus, and buttons.
  *
  * Usage: <GameIcon name="boss" :padding="true" :size="20" />
  */
@@ -18,9 +21,15 @@ interface GameIconProps {
   size?: number
   /** emoji shown when the icon name doesn't resolve (e.g. 😎) */
   fallback?: string
+  /** 光学自动缩放与居中均衡（默认开启，消除不同 SVG 留白与体量差异） */
+  optical?: boolean
 }
 
-const props = withDefaults(defineProps<GameIconProps>(), { padding: false, size: 20 })
+const props = withDefaults(defineProps<GameIconProps>(), {
+  padding: false,
+  size: 20,
+  optical: true
+})
 
 const curated = import.meta.glob('../assets/icons/*.svg', {
   eager: true,
@@ -36,6 +45,13 @@ const pack = import.meta.glob('../assets/game-icon-pack/svg/**/*.svg', {
 
 const raw = ref('')
 const missing = ref(false)
+const hostEl = ref<HTMLElement | null>(null)
+
+function applyOptical(): void {
+  if (!props.optical || !hostEl.value) return
+  const svg = hostEl.value.querySelector('svg')
+  if (svg) normalizeSvgElement(svg)
+}
 
 /** Resolve the SVG synchronously — both sources are in the bundle already. */
 function resolve(): void {
@@ -57,13 +73,20 @@ function resolve(): void {
 }
 
 resolve()
-watch(() => [props.name, props.padding], resolve)
+onMounted(() => void nextTick(applyOptical))
+watch(
+  () => [props.name, props.padding, props.optical],
+  () => {
+    resolve()
+    void nextTick(applyOptical)
+  }
+)
 </script>
 
 <template>
   <span v-if="raw" class="game-icon" :style="{ width: `${size}px`, height: `${size}px` }">
     <!-- eslint-disable-next-line vue/no-v-html -- build-time/lazy SVG assets, not user input -->
-    <span v-html="raw" />
+    <span ref="hostEl" v-html="raw" />
   </span>
   <span v-else-if="fallback" class="game-icon fallback" :style="{ fontSize: `${size - 2}px` }">
     {{ fallback }}

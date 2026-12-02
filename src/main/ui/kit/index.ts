@@ -96,6 +96,15 @@ export {
   type Adaptive
 } from './composables/useAdaptive'
 export { anchorPosition, rootZoom, useAnchor, type AnchorPlacement } from './composables/useAnchor'
+export {
+  clearOpticalSvgCache,
+  computeOpticalViewBox,
+  normalizeSvgElement,
+  type NormalizeSvgOptions,
+  type OpticalViewBoxOptions,
+  type OpticalViewBoxResult,
+  type SvgBBox
+} from './composables/optical-svg'
 export { installKitSurface, useKitSurface } from './composables/useKitSurface'
 export { useFitBox } from './composables/useFitBox'
 export { circleDiameter, fitRatio, fitScale, fitState, type FitState } from './layout/fit'
