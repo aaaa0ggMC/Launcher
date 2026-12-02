@@ -24,7 +24,6 @@ registerShortcut({
 <script setup lang="ts">
 import { inject, ref } from 'vue'
 import type { Ref } from 'vue'
-import AbilityIcon from './AbilityIcon.vue'
 import { translate, translateTemplate } from '../i18n'
 import { useShortcut } from '../shortcuts'
 
@@ -161,14 +160,15 @@ useShortcut('screenshot.clear', clearQueue)
       v-agent-forbidden
       variant="text"
       icon
+      size="small"
       :loading="busy"
       :aria-label="t('screenshot.label', '截图模式')"
-      class="screenshot-btn"
+      class="screenshot-btn appbar-icon-btn"
       @click="onLeft"
       @contextmenu.prevent="onRight"
       @auxclick.prevent="onAux"
     >
-      <AbilityIcon icon="default/camera" :size="21" />
+      <v-icon size="18">mdi-camera-outline</v-icon>
     </v-btn>
   </v-badge>
   <v-snackbar v-model="toast.open" :color="toast.error ? 'error' : undefined" :timeout="3500">

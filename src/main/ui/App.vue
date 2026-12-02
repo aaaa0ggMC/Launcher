@@ -1695,34 +1695,52 @@ onBeforeUnmount(() => {
       <ScreenshotButton v-if="screenshotMode && !agentView" />
       <v-btn
         v-if="hasSettingsPage"
-        icon="mdi-cog-outline"
+        icon
+        size="small"
         variant="text"
+        class="appbar-icon-btn"
         :aria-label="gearLabel"
         :title="gearLabel"
         @click="openCurrentSettings"
-      />
+      >
+        <v-icon size="18">mdi-cog-outline</v-icon>
+      </v-btn>
       <template v-if="isFrameless">
         <v-btn
           v-agent-forbidden="!!agentView"
-          icon="mdi-window-minimize"
+          icon
+          size="small"
           variant="text"
+          class="appbar-icon-btn"
           :aria-label="t('window.minimize', '最小化')"
           @click="winMinimize"
-        />
+        >
+          <v-icon size="18">mdi-window-minimize</v-icon>
+        </v-btn>
         <v-btn
           v-agent-forbidden="!!agentView"
-          :icon="isMaximized ? 'mdi-window-restore' : 'mdi-window-maximize'"
+          icon
+          size="small"
           variant="text"
+          class="appbar-icon-btn"
+          :aria-label="t('window.maximize', '最大化')"
           @click="winToggleMaximize"
-        />
+        >
+          <v-icon size="18">{{
+            isMaximized ? 'mdi-window-restore' : 'mdi-window-maximize'
+          }}</v-icon>
+        </v-btn>
         <v-btn
           v-agent-forbidden="!!agentView"
-          icon="mdi-close"
+          icon
+          size="small"
           variant="text"
-          class="win-close"
+          class="win-close appbar-icon-btn"
           :aria-label="t('window.close', '关闭')"
           @click="winClose"
-        />
+        >
+          <v-icon size="18">mdi-close</v-icon>
+        </v-btn>
       </template>
     </v-app-bar>
 
