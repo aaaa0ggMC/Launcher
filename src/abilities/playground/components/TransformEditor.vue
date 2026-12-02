@@ -4,6 +4,17 @@ import type { Ref } from 'vue'
 import type { RespTransform } from '../types'
 import { translate } from '@ui/i18n'
 import { inline } from '../markdown'
+import {
+  KitButton,
+  KitCaption,
+  KitChip,
+  KitGrid,
+  KitHint,
+  KitSelect,
+  KitTextarea,
+  KitTextField,
+  KitTitle
+} from '@ui/kit'
 
 const props = defineProps<{
   transforms: RespTransform[]
@@ -205,15 +216,15 @@ function removeLocalVar(i: number, j: number): void {
 <template>
   <div class="pg-transforms">
     <div class="d-flex align-center justify-space-between mb-2">
-      <span class="text-subtitle-2 font-weight-medium">{{ t('pg.respTransforms') }}</span>
-      <v-btn variant="tonal" prepend-icon="mdi-plus" @click="addTransform">
+      <KitTitle level="sub">{{ t('pg.respTransforms') }}</KitTitle>
+      <KitButton size="sm" variant="secondary" icon="mdi-plus" @click="addTransform">
         {{ t('pg.addTransform') }}
-      </v-btn>
+      </KitButton>
     </div>
 
-    <div v-if="transforms.length === 0" class="text-caption on-surface-variant mb-2">
+    <KitCaption v-if="transforms.length === 0" class="mb-2">
       {{ t('pg.noTransforms') }}
-    </div>
+    </KitCaption>
 
     <div v-for="(rt, i) in transforms" :key="rt.id" class="pg-transform-item mb-2">
       <div class="d-flex align-center ga-2 pa-2 pg-transform-header" @click="toggle(rt.id)">
@@ -221,283 +232,229 @@ function removeLocalVar(i: number, j: number): void {
           collapsedIds[rt.id] ? 'mdi-chevron-right' : 'mdi-chevron-down'
         }}</v-icon>
         <span class="text-body-2">{{ rt.label || `#${i + 1}` }}</span>
-        <v-chip variant="tonal" class="pg-type-chip">{{ rt.type }}</v-chip>
-        <v-spacer />
+        <KitChip size="inline" tone="neutral">{{ rt.type }}</KitChip>
+        <div class="flex-grow-1" />
         <div class="d-flex align-center ga-1" @click.stop>
-          <v-btn size="small" variant="flat" icon :disabled="i === 0" @click="move(i, -1)">
-            <v-icon>mdi-chevron-up</v-icon>
-          </v-btn>
-          <v-btn
-            size="small"
-            variant="flat"
-            icon
+          <KitButton
+            icon-only
+            size="sm"
+            variant="ghost"
+            icon="mdi-chevron-up"
+            :disabled="i === 0"
+            @click="move(i, -1)"
+          />
+          <KitButton
+            icon-only
+            size="sm"
+            variant="ghost"
+            icon="mdi-chevron-down"
             :disabled="i === transforms.length - 1"
             @click="move(i, 1)"
-          >
-            <v-icon>mdi-chevron-down</v-icon>
-          </v-btn>
-          <v-btn size="small" variant="flat" color="error" icon @click="remove(i)">
-            <v-icon>mdi-close</v-icon>
-          </v-btn>
+          />
+          <KitButton icon-only size="sm" variant="danger" icon="mdi-close" @click="remove(i)" />
         </div>
       </div>
 
-      <div v-if="!collapsedIds[rt.id]" class="pa-3 pg-transform-body">
-        <v-row dense>
-          <v-col cols="6">
-            <v-text-field
-              :model-value="rt.label"
-              density="compact"
-              variant="outlined"
-              hide-details
-              :label="t('pg.name')"
-              placeholder="e.g. Extract reply text"
-              @update:model-value="patch(i, 'label', $event as string)"
-            />
-          </v-col>
-          <v-col cols="6">
-            <v-select
-              :model-value="rt.type"
-              :items="TYPES"
-              density="compact"
-              variant="outlined"
-              hide-details
-              :label="t('pg.type')"
-              @update:model-value="patch(i, 'type', $event as RespTransform['type'])"
-            />
-          </v-col>
-        </v-row>
+      <div v-if="!collapsedIds[rt.id]" class="pa-3 pg-transform-body d-flex flex-column ga-2">
+        <KitGrid :min-col="180" :gap="8">
+          <KitTextField
+            size="sm"
+            :model-value="rt.label"
+            :label="t('pg.name')"
+            placeholder="e.g. Extract reply text"
+            @update:model-value="patch(i, 'label', $event)"
+          />
+          <KitSelect
+            size="sm"
+            :model-value="rt.type"
+            :items="TYPES"
+            :label="t('pg.type')"
+            @update:model-value="patch(i, 'type', $event as RespTransform['type'])"
+          />
+        </KitGrid>
 
         <!-- text -->
-        <v-textarea
-          v-if="rt.type === 'text'"
-          :model-value="rt.format"
-          variant="outlined"
-          hide-details
-          class="mt-2 font-mono"
-          :label="t('pg.formatLabel')"
-          rows="2"
-          :hint="t('pg.formatHintShort')"
-          persistent-hint
-          placeholder="{.choices[0].message.content}"
-          @update:model-value="patch(i, 'format', $event as string)"
-        />
+        <template v-if="rt.type === 'text'">
+          <KitTextarea
+            :model-value="rt.format"
+            mono
+            :label="t('pg.formatLabel')"
+            :rows="2"
+            placeholder="{.choices[0].message.content}"
+            @update:model-value="patch(i, 'format', $event)"
+          />
+          <KitHint>{{ t('pg.formatHintShort') }}</KitHint>
+        </template>
 
         <!-- script -->
         <template v-if="rt.type === 'script'">
-          <v-textarea
+          <KitTextarea
             :model-value="scriptDraft(rt)"
-            variant="outlined"
-            hide-details
-            class="mt-2 font-mono"
+            mono
             :label="t('pg.scriptLabel')"
-            rows="8"
-            :hint="t('pg.scriptHintShort')"
-            persistent-hint
+            :rows="8"
             placeholder="context.transform.add_text('Reply', object.choices[0].message.content)"
-            @update:model-value="setScriptDraft(rt.id, $event as string)"
+            @update:model-value="setScriptDraft(rt.id, $event)"
           />
-          <div class="d-flex align-center justify-space-between mt-2">
-            <span class="text-caption on-surface-variant">{{ t('pg.localVarsLabel') }}</span>
-            <v-btn variant="tonal" prepend-icon="mdi-check" @click="commitScript(i, rt)">
+          <KitHint>{{ t('pg.scriptHintShort') }}</KitHint>
+          <div class="d-flex align-center justify-space-between mt-1">
+            <KitCaption>{{ t('pg.localVarsLabel') }}</KitCaption>
+            <KitButton size="sm" variant="tonal" icon="mdi-check" @click="commitScript(i, rt)">
               {{ t('pg.update') }}{{ isScriptDirty(rt) ? ' *' : '' }}
-            </v-btn>
+            </KitButton>
           </div>
-          <div v-for="(lv, j) in rt.localVars ?? []" :key="j" class="d-flex align-center ga-2 mt-1">
-            <v-text-field
+          <div v-for="(lv, j) in rt.localVars ?? []" :key="j" class="d-flex align-center ga-2">
+            <KitTextField
+              size="sm"
               :model-value="lv.key"
-              density="compact"
-              variant="outlined"
-              hide-details
               class="font-mono"
               placeholder="name"
-              @update:model-value="patchNested2(i, j, 'key', $event as string)"
+              @update:model-value="patchNested2(i, j, 'key', $event)"
             />
-            <v-text-field
+            <KitTextField
+              size="sm"
               :model-value="lv.value"
-              density="compact"
-              variant="outlined"
-              hide-details
               class="font-mono"
               placeholder="value"
-              @update:model-value="patchNested2(i, j, 'value', $event as string)"
+              @update:model-value="patchNested2(i, j, 'value', $event)"
             />
-            <v-btn size="small" variant="flat" color="error" icon @click="removeLocalVar(i, j)">
-              <v-icon>mdi-close</v-icon>
-            </v-btn>
+            <KitButton
+              icon-only
+              size="sm"
+              variant="danger"
+              icon="mdi-close"
+              @click="removeLocalVar(i, j)"
+            />
           </div>
-          <v-btn variant="text" prepend-icon="mdi-plus" class="mt-1" @click="addLocalVar(i)">
-            {{ t('pg.addLocalVar') }}
-          </v-btn>
+          <div>
+            <KitButton size="sm" variant="ghost" icon="mdi-plus" @click="addLocalVar(i)">
+              {{ t('pg.addLocalVar') }}
+            </KitButton>
+          </div>
         </template>
 
-        <!-- img / audio / audio-url / video-url share entry path -->
+        <!-- img / audio / audio-url / video-url -->
         <template v-if="['img', 'audio', 'audio-url', 'video-url'].includes(rt.type)">
-          <v-text-field
+          <KitTextField
+            size="sm"
             :model-value="rt.entry"
-            variant="outlined"
-            density="compact"
-            hide-details
-            class="mt-2 font-mono"
+            class="font-mono"
             :label="rt.type === 'img' || rt.type === 'audio' ? t('pg.entry') : t('pg.entryUrl')"
             placeholder=".images[0]"
-            @update:model-value="patch(i, 'entry', $event as string)"
+            @update:model-value="patch(i, 'entry', $event)"
           />
-          <v-row v-if="rt.type === 'audio'" dense class="mt-2">
-            <v-col cols="6">
-              <v-select
-                :model-value="rt.encoding || 'base64'"
-                :items="[
-                  { title: 'Base64', value: 'base64' },
-                  { title: 'Hex8', value: 'hex8' }
-                ]"
-                density="compact"
-                variant="outlined"
-                hide-details
-                :label="t('pg.encoding')"
-                @update:model-value="patch(i, 'encoding', $event as RespTransform['encoding'])"
-              />
-            </v-col>
-          </v-row>
-          <v-text-field
+          <KitSelect
+            v-if="rt.type === 'audio'"
+            size="sm"
+            :model-value="rt.encoding || 'base64'"
+            :items="[
+              { title: 'Base64', value: 'base64' },
+              { title: 'Hex8', value: 'hex8' }
+            ]"
+            :label="t('pg.encoding')"
+            @update:model-value="patch(i, 'encoding', $event as RespTransform['encoding'])"
+          />
+          <KitTextField
             v-if="['audio', 'audio-url', 'video-url'].includes(rt.type)"
+            size="sm"
             :model-value="rt.audioMime || ''"
-            variant="outlined"
-            density="compact"
-            hide-details
-            class="mt-2"
             :label="t('pg.mimeAuto')"
             placeholder="auto"
             spellcheck="false"
-            @update:model-value="patch(i, 'audioMime', $event as string)"
+            @update:model-value="patch(i, 'audioMime', $event)"
           />
         </template>
 
         <!-- task -->
         <template v-if="rt.type === 'task'">
-          <v-row dense class="mt-2">
-            <v-col cols="6">
-              <v-text-field
-                :model-value="rt.entry"
-                variant="outlined"
-                density="compact"
-                hide-details
-                :label="t('pg.taskIdPath')"
-                placeholder=".task_id"
-                class="font-mono"
-                @update:model-value="patch(i, 'entry', $event as string)"
-              />
-            </v-col>
-            <v-col cols="6">
-              <v-text-field
-                :model-value="rt.taskAddr"
-                variant="outlined"
-                density="compact"
-                hide-details
-                :label="t('pg.pollUrl')"
-                placeholder="https://api.example.com/v1/task"
-                class="font-mono"
-                @update:model-value="patch(i, 'taskAddr', $event as string)"
-              />
-            </v-col>
-          </v-row>
-          <v-textarea
+          <KitGrid :min-col="180" :gap="8">
+            <KitTextField
+              size="sm"
+              :model-value="rt.entry"
+              :label="t('pg.taskIdPath')"
+              placeholder=".task_id"
+              class="font-mono"
+              @update:model-value="patch(i, 'entry', $event)"
+            />
+            <KitTextField
+              size="sm"
+              :model-value="rt.taskAddr"
+              :label="t('pg.pollUrl')"
+              placeholder="https://api.example.com/v1/task"
+              class="font-mono"
+              @update:model-value="patch(i, 'taskAddr', $event)"
+            />
+          </KitGrid>
+          <KitTextarea
             :model-value="rt.taskHeaders"
-            variant="outlined"
-            hide-details
-            class="mt-2 font-mono"
+            mono
             :label="t('pg.taskHeaders')"
-            rows="2"
-            @update:model-value="patch(i, 'taskHeaders', $event as string)"
+            :rows="2"
+            @update:model-value="patch(i, 'taskHeaders', $event)"
           />
-          <v-text-field
+          <KitTextField
+            size="sm"
             :model-value="rt.taskQuery"
-            variant="outlined"
-            density="compact"
-            hide-details
-            class="mt-2 font-mono"
+            class="font-mono"
             :label="t('pg.queryAuto')"
             placeholder="&other={.path}"
-            @update:model-value="patch(i, 'taskQuery', $event as string)"
+            @update:model-value="patch(i, 'taskQuery', $event)"
           />
-          <v-row dense class="mt-2">
-            <v-col cols="6">
-              <v-text-field
-                :model-value="rt.taskStatusPath"
-                variant="outlined"
-                density="compact"
-                hide-details
-                :label="t('pg.statusPath')"
-                placeholder=".task.status"
-                class="font-mono"
-                @update:model-value="patch(i, 'taskStatusPath', $event as string)"
-              />
-            </v-col>
-            <v-col cols="6">
-              <v-text-field
-                :model-value="rt.taskStatusVal"
-                variant="outlined"
-                density="compact"
-                hide-details
-                :label="t('pg.successVal')"
-                placeholder="SUCCESS"
-                class="font-mono"
-                @update:model-value="patch(i, 'taskStatusVal', $event as string)"
-              />
-            </v-col>
-          </v-row>
-          <v-row dense class="mt-2">
-            <v-col cols="6">
-              <v-text-field
-                :model-value="rt.taskFailReasonPath"
-                variant="outlined"
-                density="compact"
-                hide-details
-                :label="t('pg.failReasonPath')"
-                placeholder=".task.reason"
-                class="font-mono"
-                @update:model-value="patch(i, 'taskFailReasonPath', $event as string)"
-              />
-            </v-col>
-            <v-col cols="6">
-              <v-text-field
-                :model-value="rt.taskFailVal"
-                variant="outlined"
-                density="compact"
-                hide-details
-                :label="t('pg.failVal')"
-                placeholder="FAILED"
-                class="font-mono"
-                @update:model-value="patch(i, 'taskFailVal', $event as string)"
-              />
-            </v-col>
-          </v-row>
-          <v-text-field
+          <KitGrid :min-col="180" :gap="8">
+            <KitTextField
+              size="sm"
+              :model-value="rt.taskStatusPath"
+              :label="t('pg.statusPath')"
+              placeholder=".task.status"
+              class="font-mono"
+              @update:model-value="patch(i, 'taskStatusPath', $event)"
+            />
+            <KitTextField
+              size="sm"
+              :model-value="rt.taskStatusVal"
+              :label="t('pg.successVal')"
+              placeholder="SUCCESS"
+              class="font-mono"
+              @update:model-value="patch(i, 'taskStatusVal', $event)"
+            />
+            <KitTextField
+              size="sm"
+              :model-value="rt.taskFailReasonPath"
+              :label="t('pg.failReasonPath')"
+              placeholder=".task.reason"
+              class="font-mono"
+              @update:model-value="patch(i, 'taskFailReasonPath', $event)"
+            />
+            <KitTextField
+              size="sm"
+              :model-value="rt.taskFailVal"
+              :label="t('pg.failVal')"
+              placeholder="FAILED"
+              class="font-mono"
+              @update:model-value="patch(i, 'taskFailVal', $event)"
+            />
+          </KitGrid>
+          <KitTextField
+            size="sm"
             :model-value="rt.taskPollMs || 2000"
             type="number"
-            variant="outlined"
-            density="compact"
-            hide-details
-            class="mt-2"
+            numeric
             :label="t('pg.pollInterval')"
             style="max-width: 160px"
             @update:model-value="patch(i, 'taskPollMs', Number($event))"
           />
 
           <!-- nested transforms -->
-          <div class="mt-3">
+          <div class="mt-2">
             <div class="d-flex align-center justify-space-between mb-1">
-              <span class="text-caption on-surface-variant">{{ t('pg.nestedTransforms') }}</span>
-              <v-btn variant="tonal" prepend-icon="mdi-plus" @click="addNested(i)">{{
-                t('pg.addTransform')
-              }}</v-btn>
+              <KitCaption>{{ t('pg.nestedTransforms') }}</KitCaption>
+              <KitButton size="sm" variant="secondary" icon="mdi-plus" @click="addNested(i)">
+                {{ t('pg.addTransform') }}
+              </KitButton>
             </div>
-            <div
-              v-if="(rt.taskTransforms ?? []).length === 0"
-              class="text-caption on-surface-variant mb-1"
-            >
+            <KitCaption v-if="(rt.taskTransforms ?? []).length === 0" class="mb-1">
               {{ t('pg.noTransforms') }}
-            </div>
+            </KitCaption>
             <div
               v-for="(sub, si) in rt.taskTransforms ?? []"
               :key="sub.id"
@@ -511,108 +468,95 @@ function removeLocalVar(i: number, j: number): void {
                   collapsedIds[sub.id] ? 'mdi-chevron-right' : 'mdi-chevron-down'
                 }}</v-icon>
                 <span class="text-body-2">{{ sub.label || `#${si + 1}` }}</span>
-                <v-chip variant="tonal">{{ sub.type }}</v-chip>
-                <v-spacer />
+                <KitChip size="inline" tone="neutral">{{ sub.type }}</KitChip>
+                <div class="flex-grow-1" />
                 <div class="d-flex align-center ga-1" @click.stop>
-                  <v-btn
-                    size="small"
-                    variant="flat"
-                    icon
+                  <KitButton
+                    icon-only
+                    size="sm"
+                    variant="ghost"
+                    icon="mdi-chevron-up"
                     :disabled="si === 0"
                     @click="moveNested(i, si, -1)"
-                    ><v-icon>mdi-chevron-up</v-icon></v-btn
-                  >
-                  <v-btn
-                    size="small"
-                    variant="flat"
-                    icon
+                  />
+                  <KitButton
+                    icon-only
+                    size="sm"
+                    variant="ghost"
+                    icon="mdi-chevron-down"
                     :disabled="si === (rt.taskTransforms ?? []).length - 1"
                     @click="moveNested(i, si, 1)"
-                    ><v-icon>mdi-chevron-down</v-icon></v-btn
-                  >
-                  <v-btn size="small" variant="flat" color="error" icon @click="removeNested(i, si)"
-                    ><v-icon>mdi-close</v-icon></v-btn
-                  >
+                  />
+                  <KitButton
+                    icon-only
+                    size="sm"
+                    variant="danger"
+                    icon="mdi-close"
+                    @click="removeNested(i, si)"
+                  />
                 </div>
               </div>
-              <div v-if="!collapsedIds[sub.id]" class="pa-3 pg-transform-body">
-                <v-row dense>
-                  <v-col cols="6">
-                    <v-text-field
-                      :model-value="sub.label"
-                      density="compact"
-                      variant="outlined"
-                      hide-details
-                      :label="t('pg.name')"
-                      @update:model-value="patchNested(i, si, 'label', $event as string)"
-                    />
-                  </v-col>
-                  <v-col cols="6">
-                    <v-select
-                      :model-value="sub.type"
-                      :items="TYPES.filter((x) => x.value !== 'task' && x.value !== 'script')"
-                      density="compact"
-                      variant="outlined"
-                      hide-details
-                      :label="t('pg.type')"
-                      @update:model-value="
-                        patchNested(i, si, 'type', $event as RespTransform['type'])
-                      "
-                    />
-                  </v-col>
-                </v-row>
-                <v-textarea
+              <div
+                v-if="!collapsedIds[sub.id]"
+                class="pa-3 pg-transform-body d-flex flex-column ga-2"
+              >
+                <KitGrid :min-col="180" :gap="8">
+                  <KitTextField
+                    size="sm"
+                    :model-value="sub.label"
+                    :label="t('pg.name')"
+                    @update:model-value="patchNested(i, si, 'label', $event)"
+                  />
+                  <KitSelect
+                    size="sm"
+                    :model-value="sub.type"
+                    :items="TYPES.filter((x) => x.value !== 'task' && x.value !== 'script')"
+                    :label="t('pg.type')"
+                    @update:model-value="
+                      patchNested(i, si, 'type', $event as RespTransform['type'])
+                    "
+                  />
+                </KitGrid>
+                <KitTextarea
                   v-if="sub.type === 'text'"
                   :model-value="sub.format"
-                  variant="outlined"
-                  hide-details
-                  class="mt-2 font-mono"
+                  mono
                   :label="t('pg.format')"
-                  rows="2"
+                  :rows="2"
                   placeholder="{.choices[0].message.content}"
-                  @update:model-value="patchNested(i, si, 'format', $event as string)"
+                  @update:model-value="patchNested(i, si, 'format', $event)"
                 />
-                <v-text-field
+                <KitTextField
                   v-if="['img', 'audio', 'audio-url', 'video-url'].includes(sub.type)"
+                  size="sm"
                   :model-value="sub.entry"
-                  variant="outlined"
-                  density="compact"
-                  hide-details
-                  class="mt-2 font-mono"
+                  class="font-mono"
                   :label="
                     sub.type === 'img' || sub.type === 'audio' ? t('pg.entry') : t('pg.entryUrl')
                   "
-                  @update:model-value="patchNested(i, si, 'entry', $event as string)"
+                  @update:model-value="patchNested(i, si, 'entry', $event)"
                 />
-                <v-row v-if="sub.type === 'audio'" dense class="mt-2">
-                  <v-col cols="6">
-                    <v-select
-                      :model-value="sub.encoding || 'base64'"
-                      :items="[
-                        { title: 'Base64', value: 'base64' },
-                        { title: 'Hex8', value: 'hex8' }
-                      ]"
-                      density="compact"
-                      variant="outlined"
-                      hide-details
-                      :label="t('pg.encoding')"
-                      @update:model-value="
-                        patchNested(i, si, 'encoding', $event as RespTransform['encoding'])
-                      "
-                    />
-                  </v-col>
-                </v-row>
-                <v-text-field
+                <KitSelect
+                  v-if="sub.type === 'audio'"
+                  size="sm"
+                  :model-value="sub.encoding || 'base64'"
+                  :items="[
+                    { title: 'Base64', value: 'base64' },
+                    { title: 'Hex8', value: 'hex8' }
+                  ]"
+                  :label="t('pg.encoding')"
+                  @update:model-value="
+                    patchNested(i, si, 'encoding', $event as RespTransform['encoding'])
+                  "
+                />
+                <KitTextField
                   v-if="['audio', 'audio-url', 'video-url'].includes(sub.type)"
+                  size="sm"
                   :model-value="sub.audioMime || ''"
-                  variant="outlined"
-                  density="compact"
-                  hide-details
-                  class="mt-2"
                   :label="t('pg.mime')"
                   placeholder="auto"
                   spellcheck="false"
-                  @update:model-value="patchNested(i, si, 'audioMime', $event as string)"
+                  @update:model-value="patchNested(i, si, 'audioMime', $event)"
                 />
               </div>
             </div>

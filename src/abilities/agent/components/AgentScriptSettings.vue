@@ -9,6 +9,7 @@ defineOptions({ name: 'cockpit-settings-agent-script' })
 import { inject, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 import { translate } from '@ui/i18n'
+import { KitHint, KitSection, KitSwitch, KitTextField } from '@ui/kit'
 
 interface ScriptCfg {
   enabled?: boolean
@@ -84,111 +85,116 @@ function saveNum(key: NumKey): void {
 </script>
 
 <template>
-  <v-card v-agent-forbidden rounded="lg" variant="tonal">
-    <v-card-title class="pt-4">{{ t('agent.script_title', 'AI 脚本') }}</v-card-title>
-    <v-card-subtitle class="agent-script-wrap">
-      {{
-        t(
-          'agent.script_desc',
-          '允许 AI 提交一段脚本，在主进程的隔离沙箱里一次执行多步操作（例如「操作 → 截图 → 判断」的循环）。脚本只能调用命令，隐私与独占规则照常生效。'
-        )
-      }}
-    </v-card-subtitle>
-    <v-card-text class="d-flex flex-column ga-6 pt-4 pb-6">
+  <KitSection
+    v-agent-forbidden
+    variant="card"
+    :title="t('agent.script_title', 'AI 脚本')"
+    :hint="
+      t(
+        'agent.script_desc',
+        '允许 AI 提交一段脚本，在主进程的隔离沙箱里一次执行多步操作（例如「操作 → 截图 → 判断」的循环）。脚本只能调用命令，隐私与独占规则照常生效。'
+      )
+    "
+    icon="mdi-script-text-outline"
+  >
+    <div class="d-flex flex-column ga-5">
       <div class="d-flex flex-column ga-2">
-        <v-switch
+        <KitSwitch
           :model-value="enabled()"
           :label="t('agent.script_enable', '允许 AI 使用 command_script')"
-          color="primary"
-          hide-details
           @update:model-value="(v) => setEnabled(v)"
         />
-        <div class="text-body-2 text-medium-emphasis">
+        <KitHint>
           {{
             t(
               'agent.script_off_hint',
               '关闭后，AI 调用 command_script 会直接失败（脚本不会运行）。'
             )
           }}
-        </div>
+        </KitHint>
       </div>
       <div class="agent-script-grid">
-        <v-text-field
-          v-model="nums.maxCalls"
-          :label="t('agent.script_max_calls', '单次最多命令数')"
-          :hint="t('agent.script_max_calls_hint', '一段脚本里能调用多少条命令（1–2000）')"
-          persistent-hint
-          type="number"
-          variant="outlined"
-          class="agent-script-field"
-          :disabled="!enabled()"
-          @blur="saveNum('maxCalls')"
-          @keydown.enter="saveNum('maxCalls')"
-        />
-        <v-text-field
-          v-model="nums.cpuMs"
-          :label="t('agent.script_cpu_ms', '纯计算时间')"
-          :hint="
-            t(
-              'agent.script_cpu_ms_hint',
-              '沙箱内连续计算的毫秒数上限（100–60000），等待命令返回不计'
-            )
-          "
-          persistent-hint
-          suffix="ms"
-          type="number"
-          variant="outlined"
-          class="agent-script-field"
-          :disabled="!enabled()"
-          @blur="saveNum('cpuMs')"
-          @keydown.enter="saveNum('cpuMs')"
-        />
-        <v-text-field
-          v-model="nums.wallSec"
-          :label="t('agent.script_wall_sec', '总时限')"
-          :hint="
-            t(
-              'agent.script_wall_sec_hint',
-              '整段脚本的秒数上限（5–1800）；隐私授权窗口的等待也占用它，需要等待请调大'
-            )
-          "
-          persistent-hint
-          suffix="s"
-          type="number"
-          variant="outlined"
-          class="agent-script-field"
-          :disabled="!enabled()"
-          @blur="saveNum('wallSec')"
-          @keydown.enter="saveNum('wallSec')"
-        />
-        <v-text-field
-          v-model="nums.memoryMB"
-          :label="t('agent.script_memory_mb', '内存')"
-          :hint="t('agent.script_memory_mb_hint', '沙箱可用的内存上限（16–512 MB）')"
-          persistent-hint
-          suffix="MB"
-          type="number"
-          variant="outlined"
-          class="agent-script-field"
-          :disabled="!enabled()"
-          @blur="saveNum('memoryMB')"
-          @keydown.enter="saveNum('memoryMB')"
-        />
+        <div class="d-flex flex-column ga-1 agent-script-field">
+          <KitTextField
+            v-model="nums.maxCalls"
+            :label="t('agent.script_max_calls', '单次最多命令数')"
+            type="number"
+            numeric
+            :disabled="!enabled()"
+            @blur="saveNum('maxCalls')"
+            @keydown.enter="saveNum('maxCalls')"
+          />
+          <KitHint>{{
+            t('agent.script_max_calls_hint', '一段脚本里能调用多少条命令（1–2000）')
+          }}</KitHint>
+        </div>
+        <div class="d-flex flex-column ga-1 agent-script-field">
+          <KitTextField
+            v-model="nums.cpuMs"
+            :label="t('agent.script_cpu_ms', '纯计算时间')"
+            suffix="ms"
+            type="number"
+            numeric
+            :disabled="!enabled()"
+            @blur="saveNum('cpuMs')"
+            @keydown.enter="saveNum('cpuMs')"
+          />
+          <KitHint>
+            {{
+              t(
+                'agent.script_cpu_ms_hint',
+                '沙箱内连续计算的毫秒数上限（100–60000），等待命令返回不计'
+              )
+            }}
+          </KitHint>
+        </div>
+        <div class="d-flex flex-column ga-1 agent-script-field">
+          <KitTextField
+            v-model="nums.wallSec"
+            :label="t('agent.script_wall_sec', '总时限')"
+            suffix="s"
+            type="number"
+            numeric
+            :disabled="!enabled()"
+            @blur="saveNum('wallSec')"
+            @keydown.enter="saveNum('wallSec')"
+          />
+          <KitHint>
+            {{
+              t(
+                'agent.script_wall_sec_hint',
+                '整段脚本的秒数上限（5–1800）；隐私授权窗口的等待也占用它，需要等待请调大'
+              )
+            }}
+          </KitHint>
+        </div>
+        <div class="d-flex flex-column ga-1 agent-script-field">
+          <KitTextField
+            v-model="nums.memoryMB"
+            :label="t('agent.script_memory_mb', '内存')"
+            suffix="MB"
+            type="number"
+            numeric
+            :disabled="!enabled()"
+            @blur="saveNum('memoryMB')"
+            @keydown.enter="saveNum('memoryMB')"
+          />
+          <KitHint>{{
+            t('agent.script_memory_mb_hint', '沙箱可用的内存上限（16–512 MB）')
+          }}</KitHint>
+        </div>
       </div>
-    </v-card-text>
-  </v-card>
+    </div>
+  </KitSection>
 </template>
 
 <style scoped>
 .agent-script-grid {
   display: grid;
-  gap: 24px 20px;
+  gap: 20px;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
 }
 .agent-script-field {
   min-width: 0;
-}
-.agent-script-wrap {
-  white-space: normal;
 }
 </style>

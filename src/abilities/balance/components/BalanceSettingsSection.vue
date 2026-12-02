@@ -4,6 +4,20 @@ import type { BalanceConfig, PlatformConfig, BalanceResult } from '../types'
 import { translate, translateTemplate } from '../../../main/ui/i18n'
 import AbilityIcon from '../../../main/ui/components/AbilityIcon.vue'
 import { SUPPORTED_PLATFORM_TYPES, formatBalanceDisplay } from '../shared'
+import {
+  KitAlert,
+  KitButton,
+  KitCaption,
+  KitCard,
+  KitChip,
+  KitDivider,
+  KitListItem,
+  KitModal,
+  KitSelect,
+  KitSwitch,
+  KitTextField,
+  KitTitle
+} from '@ui/kit'
 
 defineOptions({ name: 'BalanceSettingsSection' })
 
@@ -185,6 +199,12 @@ async function testCurrentPlatform(): Promise<void> {
   }
 }
 
+function onPlatformTypeSelect(val: unknown): void {
+  const type = String(val ?? '') as PlatformConfig['type']
+  editingPlatform.value.type = type
+  onTypeChange(type)
+}
+
 function onTypeChange(type: string): void {
   const found = supportedTypes.find((t) => t.type === type)
   if (found) {
@@ -205,95 +225,86 @@ onMounted(() => {
 <template>
   <div class="d-flex flex-column ga-4">
     <!-- General Settings Card -->
-    <v-card variant="outlined" class="rounded-lg">
-      <v-card-item class="px-4 py-3">
-        <v-card-title class="text-subtitle-1 font-weight-bold">
-          {{ t('balance.settings', '余额通用设置') }}
-        </v-card-title>
-        <v-card-subtitle class="text-caption">
-          {{ t('balance.settings.auto_refresh_desc', '轮询刷新与请求超时参数') }}
-        </v-card-subtitle>
-      </v-card-item>
+    <KitCard variant="surface" padding="md">
+      <template #header>
+        <div class="d-flex flex-column ga-1">
+          <KitTitle level="h">{{ t('balance.settings', '余额通用设置') }}</KitTitle>
+          <KitCaption>{{
+            t('balance.settings.auto_refresh_desc', '轮询刷新与请求超时参数')
+          }}</KitCaption>
+        </div>
+      </template>
 
-      <v-divider />
-
-      <v-card-text class="px-4 py-4 d-flex flex-column ga-4">
-        <v-switch
+      <div class="d-flex flex-column ga-4 pt-2">
+        <KitSwitch
           v-model="config.settings.autoRefresh"
-          color="primary"
-          density="comfortable"
-          hide-details
           :label="t('balance.settings.auto_refresh', '开启自动定时轮询')"
           @update:model-value="saveGeneralSettings"
         />
 
         <div class="d-flex flex-wrap ga-4">
-          <v-text-field
-            v-model.number="config.settings.refreshIntervalSec"
+          <KitTextField
+            :model-value="config.settings.refreshIntervalSec"
             type="number"
+            numeric
             min="30"
             max="3600"
-            density="comfortable"
-            variant="outlined"
-            style="max-width: 200px"
+            class="num-setting-field"
             :label="t('balance.settings.interval', '刷新间隔 (秒)')"
-            hide-details
+            @update:model-value="config.settings.refreshIntervalSec = Number($event)"
             @blur="saveGeneralSettings"
           />
 
-          <v-text-field
-            v-model.number="config.settings.timeoutSec"
+          <KitTextField
+            :model-value="config.settings.timeoutSec"
             type="number"
+            numeric
             min="3"
             max="60"
-            density="comfortable"
-            variant="outlined"
-            style="max-width: 200px"
+            class="num-setting-field"
             :label="t('balance.settings.timeout', '请求超时 (秒)')"
-            hide-details
+            @update:model-value="config.settings.timeoutSec = Number($event)"
             @blur="saveGeneralSettings"
           />
 
-          <v-text-field
-            v-model.number="config.settings.concurrency"
+          <KitTextField
+            :model-value="config.settings.concurrency"
             type="number"
+            numeric
             min="1"
             max="20"
-            density="comfortable"
-            variant="outlined"
-            style="max-width: 200px"
+            class="num-setting-field"
             :label="t('balance.settings.concurrency', '最大并发数')"
-            hide-details
+            @update:model-value="config.settings.concurrency = Number($event)"
             @blur="saveGeneralSettings"
           />
         </div>
-      </v-card-text>
-    </v-card>
+      </div>
+    </KitCard>
 
     <!-- Platform Credentials Card -->
-    <v-card variant="outlined" class="rounded-lg">
-      <v-card-item class="px-4 py-3">
-        <div class="d-flex align-center justify-space-between flex-wrap ga-2">
+    <KitCard variant="surface" padding="md">
+      <template #header>
+        <div class="d-flex align-center justify-space-between flex-wrap ga-2 w-100">
           <div>
-            <v-card-title class="text-subtitle-1 font-weight-bold">
-              {{ t('balance.settings.keys_title', '平台密钥与凭据管理') }}
-            </v-card-title>
-            <v-card-subtitle class="text-caption">
+            <KitTitle level="h">{{
+              t('balance.settings.keys_title', '平台密钥与凭据管理')
+            }}</KitTitle>
+            <KitCaption>
               {{
                 t(
                   'balance.settings.keys_desc',
                   '密钥均在本地以本机硬件 ID AES-256-GCM 密文加密保存'
                 )
               }}
-            </v-card-subtitle>
+            </KitCaption>
           </div>
 
           <div class="d-flex align-center ga-2">
-            <!-- 显示 API Key：凭据不可申请，AI 点击直接被拒绝 -->
-            <v-btn
+            <KitButton
               v-privacy-action="'secret'"
-              variant="tonal"
-              :prepend-icon="revealKeys ? 'mdi-eye-off' : 'mdi-eye'"
+              variant="secondary"
+              :icon="revealKeys ? 'mdi-eye-off' : 'mdi-eye'"
               @click="toggleRevealKeys"
             >
               {{
@@ -301,278 +312,229 @@ onMounted(() => {
                   ? t('balance.settings.hide_keys', '隐藏明文密钥')
                   : t('balance.settings.reveal_keys', '显示明文密钥')
               }}
-            </v-btn>
+            </KitButton>
 
-            <v-btn color="primary" variant="flat" prepend-icon="mdi-plus" @click="openAddDialog">
+            <KitButton variant="primary" icon="mdi-plus" @click="openAddDialog">
               {{ t('balance.add_platform', '添加平台') }}
-            </v-btn>
+            </KitButton>
           </div>
         </div>
-      </v-card-item>
+      </template>
 
-      <v-divider />
-
-      <v-card-text class="pa-0">
-        <v-list lines="two" class="py-0">
-          <template v-for="(p, idx) in config.platforms" :key="p.id">
-            <v-list-item class="px-4 py-2">
-              <template #prepend>
-                <div
-                  class="mr-3 d-flex align-center justify-center"
-                  style="width: 32px; height: 32px"
-                >
-                  <AbilityIcon :icon="p.icon || 'gi:settings'" :size="24" />
-                </div>
-              </template>
-
-              <v-list-item-title class="font-weight-medium d-flex align-center ga-2">
-                {{ p.name }}
-                <v-chip
-                  v-if="!p.enabled"
-                  size="small"
-                  color="warning"
-                  variant="tonal"
-                  class="balance-chip"
-                >
-                  已禁用
-                </v-chip>
-                <v-chip size="small" variant="outlined" class="balance-chip">
-                  {{ p.type }}
-                </v-chip>
-              </v-list-item-title>
-
-              <v-list-item-subtitle v-privacy="'secret'" class="text-caption font-mono mt-1">
-                {{ p.apiKey ? (revealKeys ? p.apiKey : '••••••••••••••••') : '（未设置 API Key）' }}
-              </v-list-item-subtitle>
-
-              <template #append>
-                <div class="d-flex align-center ga-1">
-                  <v-btn icon="mdi-pencil" size="small" variant="text" @click="openEditDialog(p)" />
-                  <v-btn
-                    icon="mdi-delete-outline"
-                    size="small"
-                    variant="text"
-                    color="error"
-                    @click="removePlatform(p.id)"
-                  />
-                </div>
-              </template>
-            </v-list-item>
-            <v-divider v-if="idx < config.platforms.length - 1" />
+      <div class="d-flex flex-column ga-2 pt-2">
+        <KitListItem v-for="p in config.platforms" :key="p.id" :title="p.name" :muted="!p.enabled">
+          <template #prepend>
+            <div class="d-flex align-center justify-center" style="width: 32px; height: 32px">
+              <AbilityIcon :icon="p.icon || 'gi:settings'" :size="24" />
+            </div>
           </template>
-        </v-list>
-      </v-card-text>
-    </v-card>
+          <template #badges>
+            <KitChip v-if="!p.enabled" size="inline" tone="warning">已禁用</KitChip>
+            <KitChip size="inline" tone="neutral">{{ p.type }}</KitChip>
+          </template>
+          <template #meta>
+            <span v-privacy="'secret'" class="font-mono">
+              {{ p.apiKey ? (revealKeys ? p.apiKey : '••••••••••••••••') : '（未设置 API Key）' }}
+            </span>
+          </template>
+          <template #actions>
+            <KitButton
+              icon-only
+              size="sm"
+              variant="ghost"
+              icon="mdi-pencil"
+              @click="openEditDialog(p)"
+            />
+            <KitButton
+              icon-only
+              size="sm"
+              variant="danger"
+              icon="mdi-delete-outline"
+              @click="removePlatform(p.id)"
+            />
+          </template>
+        </KitListItem>
+      </div>
+    </KitCard>
 
     <!-- Add/Edit Platform Dialog -->
-    <v-dialog v-model="showEditDialog" max-width="560px">
-      <!-- 编辑平台（含 API Key）：AI 禁区 -->
-      <v-card v-agent-forbidden class="rounded-xl">
-        <v-card-title class="px-6 pt-5 pb-3 font-weight-bold">
-          {{
-            isNew ? t('balance.add_platform', '添加平台') : t('balance.edit_platform', '编辑平台')
-          }}
-        </v-card-title>
-        <v-divider />
+    <KitModal
+      v-model="showEditDialog"
+      :max-width="560"
+      :title="
+        isNew ? t('balance.add_platform', '添加平台') : t('balance.edit_platform', '编辑平台')
+      "
+    >
+      <div v-agent-forbidden class="d-flex flex-column ga-4">
+        <KitSelect
+          :model-value="editingPlatform.type"
+          :items="supportedTypes"
+          item-title="name"
+          item-value="type"
+          :label="t('balance.dialog.platform_type', '平台类型')"
+          @update:model-value="onPlatformTypeSelect"
+        />
 
-        <v-card-text class="px-6 py-4 d-flex flex-column ga-4">
-          <v-select
-            v-model="editingPlatform.type"
-            :items="supportedTypes"
-            item-title="name"
-            item-value="type"
-            density="comfortable"
-            variant="outlined"
-            :label="t('balance.dialog.platform_type', '平台类型')"
-            hide-details
-            @update:model-value="onTypeChange"
-          />
+        <KitTextField
+          v-model="editingPlatform.name"
+          :label="t('balance.dialog.name', '显示名称')"
+        />
 
-          <v-text-field
-            v-model="editingPlatform.name"
-            density="comfortable"
-            variant="outlined"
-            :label="t('balance.dialog.name', '显示名称')"
-            hide-details
-          />
-
-          <!-- Icon configuration with preview and presets -->
-          <div class="d-flex flex-column ga-1">
-            <div class="d-flex align-center ga-3">
-              <div
-                class="platform-icon-box rounded-lg d-flex align-center justify-center flex-shrink-0"
-                style="width: 44px; height: 44px"
-              >
-                <AbilityIcon :icon="editingPlatform.icon || 'gi:settings'" :size="24" />
-              </div>
-              <v-text-field
-                v-model="editingPlatform.icon"
-                density="comfortable"
-                variant="outlined"
-                :label="t('balance.dialog.icon', '卡片图标')"
-                placeholder="gi:settings"
-                hide-details
-                class="flex-grow-1"
-              />
-            </div>
-            <div class="text-caption text-medium-emphasis px-1">
-              {{
-                t(
-                  'balance.dialog.icon_hint',
-                  '支持 gi:settings (扁平齿轮)、default/<名称>[/padding]、emoji/<表情> 或 file/<本地路径>'
-                )
-              }}
-            </div>
-            <!-- Quick preset icons -->
-            <div class="d-flex align-center flex-wrap ga-1 mt-1">
-              <v-chip
-                v-for="preset in [
-                  { label: '齿轮', icon: 'gi:settings' },
-                  { label: '星光', icon: 'default/sparkles/padding' },
-                  { label: '芯片', icon: 'default/microchip/padding' },
-                  { label: '代币', icon: 'default/bitcoin/padding' },
-                  { label: '闪电', icon: 'default/lightning/padding' },
-                  { label: '罗盘', icon: 'default/compass/padding' },
-                  { label: '搜索', icon: 'default/search/padding' },
-                  { label: '云端', icon: 'default/cloud/padding' },
-                  { label: '🤖', icon: 'emoji/🤖' },
-                  { label: '🧠', icon: 'emoji/🧠' }
-                ]"
-                :key="preset.icon"
-                size="small"
-                variant="tonal"
-                :color="editingPlatform.icon === preset.icon ? 'primary' : undefined"
-                class="cursor-pointer"
-                @click="editingPlatform.icon = preset.icon"
-              >
-                <AbilityIcon :icon="preset.icon" :size="14" class="mr-1" />
-                {{ preset.label }}
-              </v-chip>
-            </div>
-          </div>
-
-          <!-- Instructions for Web/Portal based platforms -->
-          <div
-            v-if="
-              editingPlatform.type === 'openai_web' ||
-              editingPlatform.type === 'mimo_web' ||
-              editingPlatform.type === 'bigmodel_web' ||
-              editingPlatform.type === 'stepfun_web' ||
-              editingPlatform.type === 'google_ai_studio'
-            "
-            class="d-flex flex-column ga-2"
-          >
-            <v-alert
-              type="info"
-              variant="tonal"
-              density="comfortable"
-              class="rounded-lg text-caption"
+        <!-- Icon configuration with preview and presets -->
+        <div class="d-flex flex-column ga-2">
+          <div class="d-flex align-end ga-3">
+            <div
+              class="platform-icon-box rounded-lg d-flex align-center justify-center flex-shrink-0"
+              style="width: 40px; height: 40px"
             >
-              {{
-                editingPlatform.type === 'openai_web'
-                  ? '网页版 OpenAI 平台采用原生 Chromium 独立隔离会话授权，无需配置 API Key。'
-                  : editingPlatform.type === 'mimo_web'
-                    ? '小米 MiMo 平台采用原生 Chromium 独立隔离会话授权，无需配置 API Key。'
-                    : editingPlatform.type === 'bigmodel_web'
-                      ? '智谱 BigModel 平台采用原生 Chromium 独立隔离会话授权，无需配置 API Key。'
-                      : editingPlatform.type === 'stepfun_web'
-                        ? '阶跃星辰 Step Plan 采用原生 Chromium 独立隔离会话授权，无需配置 API Key。'
-                        : 'Google AI Studio 计费控制台快捷卡片。无需配置 API Key，保存后点击卡片即可直达控制台查看。'
-              }}
-            </v-alert>
+              <AbilityIcon :icon="editingPlatform.icon || 'gi:settings'" :size="24" />
+            </div>
+            <KitTextField
+              v-model="editingPlatform.icon"
+              :label="t('balance.dialog.icon', '卡片图标')"
+              placeholder="gi:settings"
+              class="flex-grow-1"
+            />
           </div>
+          <KitCaption>
+            {{
+              t(
+                'balance.dialog.icon_hint',
+                '支持 gi:settings (扁平齿轮)、default/<名称>[/padding]、emoji/<表情> 或 file/<本地路径>'
+              )
+            }}
+          </KitCaption>
+          <div class="d-flex align-center flex-wrap ga-1 mt-1">
+            <KitChip
+              v-for="preset in [
+                { label: '齿轮', icon: 'gi:settings' },
+                { label: '星光', icon: 'default/sparkles/padding' },
+                { label: '芯片', icon: 'default/microchip/padding' },
+                { label: '代币', icon: 'default/bitcoin/padding' },
+                { label: '闪电', icon: 'default/lightning/padding' },
+                { label: '罗盘', icon: 'default/compass/padding' },
+                { label: '搜索', icon: 'default/search/padding' },
+                { label: '云端', icon: 'default/cloud/padding' },
+                { label: '🤖', icon: 'emoji/🤖' },
+                { label: '🧠', icon: 'emoji/🧠' }
+              ]"
+              :key="preset.icon"
+              size="inline"
+              interactive
+              :active="editingPlatform.icon === preset.icon"
+              :tone="editingPlatform.icon === preset.icon ? 'primary' : 'neutral'"
+              @click="editingPlatform.icon = preset.icon"
+            >
+              <AbilityIcon :icon="preset.icon" :size="14" class="mr-1" />
+              {{ preset.label }}
+            </KitChip>
+          </div>
+        </div>
 
-          <v-text-field
-            v-else
-            v-model="editingPlatform.apiKey"
-            type="text"
-            density="comfortable"
-            variant="outlined"
-            :label="
-              editingPlatform.type === 'bigmodel'
-                ? 'Authorization Token (抓包或请求头中的 Token)'
-                : editingPlatform.type === 'mimo'
-                  ? 'Cookie / api-platform_serviceToken'
-                  : editingPlatform.type === 'openai'
-                    ? 'API Key (sk-...) 或 Session Token (sess-...)'
-                    : t('balance.dialog.api_key', 'API 密钥 (硬件绑定加密存储)')
-            "
-            hide-details
-            :placeholder="
-              editingPlatform.type === 'bigmodel'
-                ? 'eyJhbGciOi...'
-                : editingPlatform.type === 'mimo'
-                  ? 'api-platform_serviceToken=...; userId=...'
-                  : editingPlatform.type === 'openai'
-                    ? 'sk-... 或 sess-...'
-                    : 'sk-...'
-            "
-          />
+        <!-- Instructions for Web/Portal based platforms -->
+        <KitAlert
+          v-if="
+            editingPlatform.type === 'openai_web' ||
+            editingPlatform.type === 'mimo_web' ||
+            editingPlatform.type === 'bigmodel_web' ||
+            editingPlatform.type === 'stepfun_web' ||
+            editingPlatform.type === 'google_ai_studio'
+          "
+          tone="info"
+        >
+          {{
+            editingPlatform.type === 'openai_web'
+              ? '网页版 OpenAI 平台采用原生 Chromium 独立隔离会话授权，无需配置 API Key。'
+              : editingPlatform.type === 'mimo_web'
+                ? '小米 MiMo 平台采用原生 Chromium 独立隔离会话授权，无需配置 API Key。'
+                : editingPlatform.type === 'bigmodel_web'
+                  ? '智谱 BigModel 平台采用原生 Chromium 独立隔离会话授权，无需配置 API Key。'
+                  : editingPlatform.type === 'stepfun_web'
+                    ? '阶跃星辰 Step Plan 采用原生 Chromium 独立隔离会话授权，无需配置 API Key。'
+                    : 'Google AI Studio 计费控制台快捷卡片。无需配置 API Key，保存后点击卡片即可直达控制台查看。'
+          }}
+        </KitAlert>
 
-          <v-text-field
-            v-model="editingPlatform.baseUrl"
-            density="comfortable"
-            variant="outlined"
-            :label="
-              editingPlatform.type === 'google_ai_studio'
-                ? '自定义计费页面 URL (选填，如指定 ?billing=xxx)'
-                : t('balance.dialog.base_url', '接口地址 / Base URL (选填)')
-            "
-            hide-details
-            :placeholder="
-              editingPlatform.type === 'google_ai_studio'
-                ? 'https://aistudio.google.com/billing?billing=0124AE-19360F-4521C8'
-                : 'https://api.deepseek.com/user/balance'
-            "
-          />
+        <KitTextField
+          v-else
+          v-model="editingPlatform.apiKey"
+          type="text"
+          :label="
+            editingPlatform.type === 'bigmodel'
+              ? 'Authorization Token (抓包或请求头中的 Token)'
+              : editingPlatform.type === 'mimo'
+                ? 'Cookie / api-platform_serviceToken'
+                : editingPlatform.type === 'openai'
+                  ? 'API Key (sk-...) 或 Session Token (sess-...)'
+                  : t('balance.dialog.api_key', 'API 密钥 (硬件绑定加密存储)')
+          "
+          :placeholder="
+            editingPlatform.type === 'bigmodel'
+              ? 'eyJhbGciOi...'
+              : editingPlatform.type === 'mimo'
+                ? 'api-platform_serviceToken=...; userId=...'
+                : editingPlatform.type === 'openai'
+                  ? 'sk-... 或 sess-...'
+                  : 'sk-...'
+          "
+        />
 
-          <v-switch
-            v-model="editingPlatform.enabled"
-            color="primary"
-            density="comfortable"
-            hide-details
-            :label="t('balance.dialog.enabled', '启用此平台')"
-          />
+        <KitTextField
+          v-model="editingPlatform.baseUrl"
+          :label="
+            editingPlatform.type === 'google_ai_studio'
+              ? '自定义计费页面 URL (选填，如指定 ?billing=xxx)'
+              : t('balance.dialog.base_url', '接口地址 / Base URL (选填)')
+          "
+          :placeholder="
+            editingPlatform.type === 'google_ai_studio'
+              ? 'https://aistudio.google.com/billing?billing=0124AE-19360F-4521C8'
+              : 'https://api.deepseek.com/user/balance'
+          "
+        />
 
-          <!-- Test Result Alert -->
-          <v-alert
-            v-if="testResult"
-            :type="testResult.ok ? 'success' : 'error'"
-            variant="tonal"
-            density="compact"
-            class="rounded-lg text-caption"
-          >
-            {{ testResult.message }}
-          </v-alert>
-        </v-card-text>
+        <KitSwitch
+          v-model="editingPlatform.enabled"
+          :label="t('balance.dialog.enabled', '启用此平台')"
+        />
 
-        <v-divider />
+        <KitDivider v-if="testResult" />
 
-        <v-card-actions class="px-6 py-4 ga-2">
-          <v-btn
-            variant="tonal"
-            prepend-icon="mdi-lan-connect"
+        <KitAlert v-if="testResult" :tone="testResult.ok ? 'success' : 'error'">
+          {{ testResult.message }}
+        </KitAlert>
+      </div>
+
+      <template #footer>
+        <div class="d-flex align-center justify-space-between ga-2 w-100 flex-wrap">
+          <KitButton
+            variant="secondary"
+            icon="mdi-lan-connect"
             :loading="testingConnection"
             @click="testCurrentPlatform"
           >
             {{ t('balance.dialog.test', '测试连通性') }}
-          </v-btn>
-          <v-spacer />
-          <v-btn variant="text" @click="showEditDialog = false">
-            {{ t('balance.dialog.cancel', '取消') }}
-          </v-btn>
-          <v-btn color="primary" variant="flat" :loading="saving" @click="savePlatform">
-            {{ t('balance.dialog.save', '保存') }}
-          </v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+          </KitButton>
+          <div class="d-flex align-center ga-2">
+            <KitButton variant="ghost" @click="showEditDialog = false">
+              {{ t('balance.dialog.cancel', '取消') }}
+            </KitButton>
+            <KitButton variant="primary" :loading="saving" @click="savePlatform">
+              {{ t('balance.dialog.save', '保存') }}
+            </KitButton>
+          </div>
+        </div>
+      </template>
+    </KitModal>
   </div>
 </template>
 
 <style scoped>
-.balance-chip {
-  padding-block: 4px !important;
-  min-height: 24px !important;
+.num-setting-field {
+  max-width: 200px;
+}
+.platform-icon-box {
+  background: var(--kit-control-bg);
+  border: 1px solid var(--kit-control-border);
 }
 </style>

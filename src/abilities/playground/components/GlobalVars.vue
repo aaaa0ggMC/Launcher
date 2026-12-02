@@ -4,6 +4,7 @@ import type { Ref } from 'vue'
 import type { GlobalVar } from '../types'
 import { translate } from '@ui/i18n'
 import { inline } from '../markdown'
+import { KitButton, KitCaption, KitChip, KitTextField, KitTitle } from '@ui/kit'
 
 const props = defineProps<{ vars: GlobalVar[] }>()
 const emit = defineEmits<{ change: [vars: GlobalVar[]] }>()
@@ -54,53 +55,46 @@ defineExpose({ toMarkdown })
   <div class="pg-globals mb-3">
     <div class="d-flex align-center ga-2 pa-2 pg-global-header" @click="collapsed = !collapsed">
       <v-icon>{{ collapsed ? 'mdi-chevron-right' : 'mdi-chevron-down' }}</v-icon>
-      <span class="text-subtitle-2 font-weight-medium">{{ t('pg.globalVars') }}</span>
-      <v-chip size="small" variant="tonal">{{ vars.length }}</v-chip>
-      <v-spacer />
-      <v-btn variant="text" prepend-icon="mdi-plus" @click.stop="add">
+      <KitTitle level="sub">{{ t('pg.globalVars') }}</KitTitle>
+      <KitChip size="inline">{{ vars.length }}</KitChip>
+      <div class="flex-grow-1" />
+      <KitButton size="sm" variant="ghost" icon="mdi-plus" @click.stop="add">
         {{ t('pg.addGlobalVar') }}
-      </v-btn>
+      </KitButton>
     </div>
 
     <div v-if="!collapsed" class="pa-3">
-      <div class="text-caption on-surface-variant mb-2">{{ t('pg.globalHint') }}</div>
-      <div v-if="vars.length === 0" class="text-caption on-surface-variant mb-2">
+      <KitCaption class="mb-2">{{ t('pg.globalHint') }}</KitCaption>
+      <KitCaption v-if="vars.length === 0" class="mb-2">
         {{ t('pg.noGlobals') }}
-      </div>
+      </KitCaption>
       <div v-for="(v, i) in vars" :key="i" class="d-flex align-center ga-2 mb-1">
-        <v-text-field
+        <KitTextField
           :model-value="v.key"
-          density="compact"
-          variant="outlined"
-          hide-details
+          size="sm"
           :placeholder="t('pg.namePlaceholder')"
           class="pg-gv-key font-mono"
           spellcheck="false"
-          @update:model-value="update(i, { key: $event as string })"
+          @update:model-value="update(i, { key: $event })"
         />
-        <v-text-field
+        <KitTextField
           :model-value="v.value"
           :type="v.secret ? 'password' : 'text'"
-          density="compact"
-          variant="outlined"
-          hide-details
+          size="sm"
           :placeholder="t('pg.valuePlaceholder')"
           class="flex-grow-1 font-mono"
           spellcheck="false"
-          @update:model-value="update(i, { value: $event as string })"
+          @update:model-value="update(i, { value: $event })"
         />
-        <v-btn
-          size="small"
-          variant="flat"
-          icon
+        <KitButton
+          icon-only
+          size="sm"
+          variant="ghost"
+          :icon="v.secret ? 'mdi-eye' : 'mdi-eye-off'"
           :title="v.secret ? t('pg.show') : t('pg.hide')"
           @click="update(i, { secret: !v.secret })"
-        >
-          <v-icon>{{ v.secret ? 'mdi-eye' : 'mdi-eye-off' }}</v-icon>
-        </v-btn>
-        <v-btn size="small" variant="flat" color="error" icon @click="remove(i)">
-          <v-icon>mdi-close</v-icon>
-        </v-btn>
+        />
+        <KitButton icon-only size="sm" variant="danger" icon="mdi-close" @click="remove(i)" />
       </div>
     </div>
   </div>

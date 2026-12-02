@@ -5,6 +5,7 @@ import FoldingJson from './FoldingJson.vue'
 import { translate, translateTemplate } from '@ui/i18n'
 import { downloadTextToLocal } from '../../../main/ui/composables/download'
 import { fence } from '../markdown'
+import { KitButton, KitCaption, KitChip, KitTitle } from '@ui/kit'
 
 const props = defineProps<{
   status: number | null
@@ -77,41 +78,51 @@ defineExpose({ toMarkdown })
 <template>
   <div v-if="status !== null || error" class="pg-response mt-3">
     <div class="d-flex align-center ga-2 pa-2 pg-response-header">
-      <span class="text-subtitle-2 font-weight-medium">{{ t('pg.response') }}</span>
-      <v-chip
-        v-if="status !== null"
-        size="small"
-        variant="tonal"
-        :color="status < 400 ? 'success' : 'error'"
-      >
+      <KitTitle level="sub">{{ t('pg.response') }}</KitTitle>
+      <KitChip v-if="status !== null" size="inline" :tone="status < 400 ? 'success' : 'error'">
         {{ status }}
-      </v-chip>
-      <span v-if="duration !== null" class="text-caption on-surface-variant">{{ duration }}ms</span>
-      <v-spacer />
-      <v-btn variant="flat" @click="emit('clear')">{{ t('pg.clear') }}</v-btn>
+      </KitChip>
+      <KitCaption v-if="duration !== null">{{ duration }}ms</KitCaption>
+      <div class="flex-grow-1" />
+      <KitButton size="sm" variant="secondary" @click="emit('clear')">{{
+        t('pg.clear')
+      }}</KitButton>
     </div>
 
     <div v-if="error" class="pa-3 pg-error">{{ error }}</div>
 
     <div v-if="body && !error" class="pa-2">
-      <div class="d-flex align-center ga-2 mb-1">
-        <!-- view mode toggle: JSON tree / raw text -->
+      <div class="d-flex align-center ga-2 mb-2 flex-wrap">
         <template v-if="isJson">
-          <v-btn :variant="mode === 'json' ? 'flat' : 'text'" @click="mode = 'json'">{{
-            t('pg.tree')
-          }}</v-btn>
-          <v-btn :variant="mode === 'raw' ? 'flat' : 'text'" @click="mode = 'raw'">{{
-            t('pg.raw')
-          }}</v-btn>
+          <KitButton
+            size="sm"
+            :variant="mode === 'json' ? 'tonal' : 'ghost'"
+            :active="mode === 'json'"
+            @click="mode = 'json'"
+          >
+            {{ t('pg.tree') }}
+          </KitButton>
+          <KitButton
+            size="sm"
+            :variant="mode === 'raw' ? 'tonal' : 'ghost'"
+            :active="mode === 'raw'"
+            @click="mode = 'raw'"
+          >
+            {{ t('pg.raw') }}
+          </KitButton>
         </template>
         <template v-else>
-          <v-btn variant="text" @click="rawOpen = !rawOpen">
+          <KitButton size="sm" variant="ghost" @click="rawOpen = !rawOpen">
             {{ rawOpen ? '▼' : '▶' }} {{ t('pg.raw') }}
-          </v-btn>
+          </KitButton>
         </template>
-        <v-spacer />
-        <v-btn variant="flat" @click="emit('copyRaw')">{{ t('pg.copy') }}</v-btn>
-        <v-btn variant="flat" @click="downloadBody">{{ t('pg.download') }}</v-btn>
+        <div class="flex-grow-1" />
+        <KitButton size="sm" variant="secondary" @click="emit('copyRaw')">{{
+          t('pg.copy')
+        }}</KitButton>
+        <KitButton size="sm" variant="secondary" @click="downloadBody">{{
+          t('pg.download')
+        }}</KitButton>
       </div>
 
       <!-- JSON tree view -->

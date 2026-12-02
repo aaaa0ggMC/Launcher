@@ -106,58 +106,45 @@ defineExpose({ toMarkdown })
 <template>
   <div class="pg-editor">
     <div class="d-flex align-center ga-2 mb-3 flex-wrap">
-      <v-text-field
+      <KitTextField
+        size="sm"
         :model-value="template.name"
-        variant="solo-filled"
-        flat
-        density="compact"
-        hide-details
         :placeholder="t('pg.templateNamePlaceholder')"
         class="pg-name"
-        @update:model-value="update({ name: $event as string })"
+        @update:model-value="update({ name: $event })"
       />
-      <v-select
+      <KitSelect
+        size="sm"
         :model-value="template.method"
         :items="METHODS"
-        density="compact"
-        variant="solo-filled"
-        flat
-        hide-details
         class="pg-method"
         @update:model-value="update({ method: $event as RequestTemplate['method'] })"
       />
-      <v-spacer />
-      <v-btn
-        variant="tonal"
-        color="error"
-        prepend-icon="mdi-delete-outline"
-        @click="emit('delete')"
-      >
+      <div class="flex-grow-1" />
+      <KitButton size="sm" variant="danger" icon="mdi-delete-outline" @click="emit('delete')">
         {{ t('pg.delete') }}
-      </v-btn>
+      </KitButton>
     </div>
 
     <!-- Copy from another template -->
     <div v-if="otherTemplates.length" class="d-flex align-center ga-2 mb-3 flex-wrap">
-      <span class="text-caption on-surface-variant">{{ t('pg.copyFrom') }}:</span>
-      <v-select
+      <KitCaption>{{ t('pg.copyFrom') }}:</KitCaption>
+      <KitSelect
         v-model="copySrc"
+        size="sm"
         :items="
           otherTemplates.map((x) => ({
             title: `${x.name || t('pg.untitled')} (${x.method})`,
             value: x.id
           }))
         "
-        density="compact"
-        variant="solo-filled"
-        flat
-        hide-details
         class="pg-copysrc"
         :placeholder="t('pg.chooseSource')"
       />
       <template v-if="srcTemplate">
-        <v-btn
-          variant="tonal"
+        <KitButton
+          size="sm"
+          variant="secondary"
           @click="
             update({
               urlTemplate: srcTemplate.urlTemplate,
@@ -166,52 +153,59 @@ defineExpose({ toMarkdown })
               respTransforms: [...srcTemplate.respTransforms]
             })
           "
-          >{{ t('pg.copyAll') }}</v-btn
         >
-        <v-btn variant="tonal" @click="update({ headersTemplate: srcTemplate.headersTemplate })">{{
-          t('pg.copyHeaders')
-        }}</v-btn>
-        <v-btn variant="tonal" @click="update({ bodyTemplate: srcTemplate.bodyTemplate })">{{
-          t('pg.copyBody')
-        }}</v-btn>
-        <v-btn
-          variant="tonal"
+          {{ t('pg.copyAll') }}
+        </KitButton>
+        <KitButton
+          size="sm"
+          variant="secondary"
+          @click="update({ headersTemplate: srcTemplate.headersTemplate })"
+        >
+          {{ t('pg.copyHeaders') }}
+        </KitButton>
+        <KitButton
+          size="sm"
+          variant="secondary"
+          @click="update({ bodyTemplate: srcTemplate.bodyTemplate })"
+        >
+          {{ t('pg.copyBody') }}
+        </KitButton>
+        <KitButton
+          size="sm"
+          variant="secondary"
           @click="update({ respTransforms: [...srcTemplate.respTransforms] })"
-          >{{ t('pg.copyTransforms') }}</v-btn
         >
+          {{ t('pg.copyTransforms') }}
+        </KitButton>
       </template>
     </div>
 
-    <v-text-field
+    <KitTextField
       :model-value="template.urlTemplate"
-      variant="outlined"
-      hide-details
       class="mb-3 font-mono"
       :label="t('pg.url')"
       :placeholder="t('pg.urlPlaceholder')"
-      @update:model-value="update({ urlTemplate: $event as string })"
+      @update:model-value="update({ urlTemplate: $event })"
     />
 
-    <v-textarea
+    <KitTextarea
       :model-value="template.headersTemplate"
-      variant="outlined"
-      hide-details
-      class="mb-3 font-mono"
+      mono
+      class="mb-3"
       :label="t('pg.headersPerLine')"
-      rows="3"
+      :rows="3"
       :placeholder="t('pg.headersPlaceholder')"
-      @update:model-value="update({ headersTemplate: $event as string })"
+      @update:model-value="update({ headersTemplate: $event })"
     />
 
-    <v-textarea
+    <KitTextarea
       :model-value="template.bodyTemplate"
-      variant="outlined"
-      hide-details
-      class="mb-3 font-mono"
+      mono
+      class="mb-3"
       :label="t('pg.body')"
-      rows="5"
+      :rows="5"
       :placeholder="t('pg.bodyPlaceholder')"
-      @update:model-value="update({ bodyTemplate: $event as string })"
+      @update:model-value="update({ bodyTemplate: $event })"
     />
 
     <!-- Response transforms -->
@@ -225,32 +219,27 @@ defineExpose({ toMarkdown })
     <!-- Variable badges -->
     <div v-if="varInfo.all.length && !collapsed" class="pg-vars mt-3">
       <template v-if="varInfo.global.length">
-        <div class="text-caption on-surface-variant mb-1">{{ t('pg.varsGlobal') }}:</div>
+        <KitCaption class="mb-1">{{ t('pg.varsGlobal') }}:</KitCaption>
         <div class="d-flex flex-wrap gap-1 mb-2">
-          <v-chip
-            v-for="v in varInfo.global"
-            :key="v.name"
-            variant="flat"
-            color="primary-container"
-          >
+          <KitChip v-for="v in varInfo.global" :key="v.name" size="inline" tone="primary">
             {{ v.name }}
             <em class="pg-var-detail"
               >{{ v.type }}{{ v.constraint ? constraintLabel(v.constraint) : ''
               }}{{ defaultLabel(v.defaultValue) }}</em
             >
-          </v-chip>
+          </KitChip>
         </div>
       </template>
       <template v-if="varInfo.form.length">
-        <div class="text-caption on-surface-variant mb-1">{{ t('pg.varsForm') }}:</div>
+        <KitCaption class="mb-1">{{ t('pg.varsForm') }}:</KitCaption>
         <div class="d-flex flex-wrap gap-1">
-          <v-chip v-for="v in varInfo.form" :key="v.name" variant="flat">
+          <KitChip v-for="v in varInfo.form" :key="v.name" size="inline" tone="neutral">
             {{ v.name }}
             <em class="pg-var-detail"
               >{{ v.type }}{{ v.constraint ? constraintLabel(v.constraint) : ''
               }}{{ defaultLabel(v.defaultValue) }}</em
             >
-          </v-chip>
+          </KitChip>
         </div>
       </template>
     </div>

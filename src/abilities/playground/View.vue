@@ -20,9 +20,21 @@ import DynamicForm from './components/DynamicForm.vue'
 import GlobalVars from './components/GlobalVars.vue'
 import ResponseViewer from './components/ResponseViewer.vue'
 import FinalResponse from './components/FinalResponse.vue'
+import {
+  KitButton,
+  KitDivider,
+  KitEmpty,
+  KitModal,
+  KitPage,
+  KitProse,
+  KitTitle,
+  KitToolbar,
+  useKitSurface
+} from '@ui/kit'
 
 const uiLang = inject('cockpit:lang', ref('zh')) as Ref<string>
 const t = (key: string, fallback?: string): string => translate(uiLang.value, key, fallback)
+useKitSurface()
 
 const STORAGE = {
   templates: 'rp_templates',
@@ -548,6 +560,15 @@ async function handleImport(): Promise<void> {
   snackOpen.value = true
 }
 
+let snackTimer: ReturnType<typeof setTimeout> | undefined
+watch(snackOpen, (open) => {
+  if (!open) return
+  if (snackTimer) clearTimeout(snackTimer)
+  snackTimer = setTimeout(() => {
+    snackOpen.value = false
+  }, 2500)
+})
+
 onMounted(() => {
   btUnsub = window.cockpit.on('cockpit:bt', onBtEvent)
   // Initialize the active template's values (defaults + last saved).
@@ -562,126 +583,117 @@ onBeforeUnmount(() => {
     setSavedValues({ ...savedValues.value, [activeId.value]: varValues.value })
   }
   btUnsub?.()
+  if (snackTimer) clearTimeout(snackTimer)
 })
 </script>
 
 <template>
-  <div class="pg-root">
-    <!-- header -->
-    <div class="d-flex align-center ga-2 mb-3 flex-wrap pg-header">
-      <div class="pg-header__title">
-        <div class="text-h6 font-weight-medium">{{ t('pg.title') }}</div>
-        <div class="text-caption on-surface-variant mt-1">{{ t('pg.pgSubtitle') }}</div>
+  <KitPage mode="document" max-width="none" :gutter="false">
+    <div class="pg-root">
+      <!-- header -->
+      <KitToolbar :title="t('pg.title')" :subtitle="t('pg.pgSubtitle')">
+        <template #actions>
+          <KitButton variant="secondary" icon="mdi-export" @click="handleExport">
+            {{ t('pg.export') }}
+          </KitButton>
+          <KitButton variant="secondary" icon="mdi-import" @click="handleImport">
+            {{ t('pg.import') }}
+          </KitButton>
+        </template>
+      </KitToolbar>
+
+      <!-- main area: editor + form + response fills the page -->
+      <div class="pg-main">
+        <template v-if="active">
+          <TemplateEditor
+            ref="editorRef"
+            :template="active"
+            :global-var-names="globalVarNames"
+            :templates="templates"
+            @change="updateTemplate"
+            @delete="requestDelete"
+          />
+          <KitDivider class="my-3" />
+          <DynamicForm
+            ref="formRef"
+            :vars="allVars"
+            :values="varValues"
+            :loading="loading"
+            :history="templateHistory"
+            @change="setVar"
+            @send="sendRequest"
+            @fill="fillValues"
+            @clear-history="clearHistory"
+          />
+          <KitDivider class="my-3" />
+          <FinalResponse ref="finalRef" :results="allResults" @retry="handleRetryTask" />
+          <ResponseViewer
+            ref="responseRef"
+            :status="response.status"
+            :body="response.body"
+            :duration="response.duration"
+            :error="response.error"
+            :default-collapsed="allResults.length > 0"
+            @clear="clearResponse"
+            @copy-raw="handleCopyRaw"
+          />
+        </template>
+        <KitEmpty v-else icon="mdi-api" :title="t('pg.noActive')" class="mt-6" />
       </div>
-      <v-spacer class="pg-header__spacer" />
-      <v-btn
-        class="pg-header__btn"
-        variant="tonal"
-        prepend-icon="mdi-export"
-        @click="handleExport"
-        >{{ t('pg.export') }}</v-btn
+
+      <!-- right floating collapsible sidebar: templates + globals -->
+      <aside class="pg-panel kit-surface" :class="{ 'pg-panel--collapsed': panelCollapsed }">
+        <div class="pg-panel__head">
+          <KitTitle v-if="!panelCollapsed" level="sub">Provider</KitTitle>
+          <KitButton
+            icon-only
+            size="sm"
+            variant="secondary"
+            :icon="panelCollapsed ? 'mdi-chevron-left' : 'mdi-chevron-right'"
+            :title="panelCollapsed ? t('pg.expandAll') : t('pg.collapse')"
+            @click="setPanelCollapsed(!panelCollapsed)"
+          />
+        </div>
+
+        <div v-if="!panelCollapsed" class="pg-panel__body">
+          <GlobalVars ref="globalsRef" :vars="globalVars" @change="setGlobalVars" />
+          <KitDivider class="my-2" />
+          <TemplateList
+            ref="listRef"
+            :templates="templates"
+            :active-id="activeId"
+            @select="selectTemplate"
+            @new="newTemplate"
+          />
+        </div>
+      </aside>
+
+      <div v-if="snackOpen" class="pg-toast kit-surface">
+        {{ snackText }}
+      </div>
+
+      <KitModal
+        v-model="confirmDelete"
+        :max-width="420"
+        icon="mdi-delete-alert-outline"
+        :title="t('pg.deleteTitle')"
       >
-      <v-btn
-        class="pg-header__btn"
-        variant="tonal"
-        prepend-icon="mdi-import"
-        @click="handleImport"
-        >{{ t('pg.import') }}</v-btn
-      >
-    </div>
-
-    <!-- main area: editor + form + response fills the page -->
-    <div class="pg-main">
-      <template v-if="active">
-        <TemplateEditor
-          ref="editorRef"
-          :template="active"
-          :global-var-names="globalVarNames"
-          :templates="templates"
-          @change="updateTemplate"
-          @delete="requestDelete"
-        />
-        <v-divider class="my-3" />
-        <DynamicForm
-          ref="formRef"
-          :vars="allVars"
-          :values="varValues"
-          :loading="loading"
-          :history="templateHistory"
-          @change="setVar"
-          @send="sendRequest"
-          @fill="fillValues"
-          @clear-history="clearHistory"
-        />
-        <v-divider class="my-3" />
-        <FinalResponse ref="finalRef" :results="allResults" @retry="handleRetryTask" />
-        <ResponseViewer
-          ref="responseRef"
-          :status="response.status"
-          :body="response.body"
-          :duration="response.duration"
-          :error="response.error"
-          :default-collapsed="allResults.length > 0"
-          @clear="clearResponse"
-          @copy-raw="handleCopyRaw"
-        />
-      </template>
-      <v-empty-state v-else icon="mdi-api" :title="t('pg.noActive')" />
-    </div>
-
-    <!-- right floating collapsible sidebar: templates + globals -->
-    <aside class="pg-panel" :class="{ 'pg-panel--collapsed': panelCollapsed }">
-      <div class="pg-panel__head">
-        <span v-if="!panelCollapsed" class="text-subtitle-2">Provider</span>
-        <v-btn
-          :icon="panelCollapsed ? 'mdi-chevron-left' : 'mdi-chevron-right'"
-          size="small"
-          variant="tonal"
-          :title="panelCollapsed ? t('pg.expandAll') : t('pg.collapse')"
-          @click="setPanelCollapsed(!panelCollapsed)"
-        />
-      </div>
-
-      <div v-if="!panelCollapsed" class="pg-panel__body">
-        <GlobalVars ref="globalsRef" :vars="globalVars" @change="setGlobalVars" />
-        <v-divider class="my-2" />
-        <TemplateList
-          ref="listRef"
-          :templates="templates"
-          :active-id="activeId"
-          @select="selectTemplate"
-          @new="newTemplate"
-        />
-      </div>
-    </aside>
-
-    <v-snackbar v-model="snackOpen" :timeout="2500" color="success" location="top">
-      {{ snackText }}
-    </v-snackbar>
-
-    <v-dialog v-model="confirmDelete" max-width="420">
-      <v-card rounded="xl">
-        <v-card-title class="d-flex align-center ga-2 px-5 pt-4 pb-2">
-          <v-icon color="error">mdi-delete-alert-outline</v-icon>
-          <span class="text-subtitle-1 font-weight-medium">{{ t('pg.deleteTitle') }}</span>
-        </v-card-title>
-        <v-card-text class="px-5 pb-4 text-body-2">
+        <KitProse>
           {{
             translateTemplate(uiLang, 'pg.deleteConfirm', {
               name: active?.name || t('pg.untitled')
             })
           }}
-        </v-card-text>
-        <v-card-actions class="px-4 pb-3">
-          <v-spacer />
-          <v-btn variant="tonal" @click="confirmDelete = false">{{ t('pg.cancel') }}</v-btn>
-          <v-btn variant="tonal" color="error" :loading="deleting" @click="confirmDeleteTemplate">
+        </KitProse>
+        <template #footer>
+          <KitButton variant="ghost" @click="confirmDelete = false">{{ t('pg.cancel') }}</KitButton>
+          <KitButton variant="danger" :loading="deleting" @click="confirmDeleteTemplate">
             {{ t('pg.delete') }}
-          </v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
-  </div>
+          </KitButton>
+        </template>
+      </KitModal>
+    </div>
+  </KitPage>
 </template>
 
 <style scoped>
@@ -706,10 +718,7 @@ onBeforeUnmount(() => {
   width: 320px;
   display: flex;
   flex-direction: column;
-  border-radius: 14px;
-  background: rgba(var(--v-theme-surface-variant), var(--glass-a, 0.42));
-  backdrop-filter: blur(14px);
-  border: 1px solid rgba(var(--v-theme-surface-bright), 0.28);
+  border-radius: var(--kit-radius-lg);
   z-index: 5;
   overflow: hidden;
   transition:
@@ -781,18 +790,8 @@ onBeforeUnmount(() => {
  * so it becomes a bottom overlaying sheet instead. The collapsed FAB moves to
  * the bottom-right so it stays out of the (now two-line) page header.
  * ------------------------------------------------------------------------ */
+/* 手机端仅保留面板底栏响应样式，页头已交由 KitToolbar 自动响应式布局 */
 @media (max-width: 720px) {
-  .pg-header__spacer {
-    /* let the action buttons wrap onto their own, right-aligned row */
-    display: none;
-  }
-
-  /* 标题独占一行，导出 / 导入按钮在下一行靠左并排（与其它页面手机端一致） */
-  .pg-header__title {
-    min-width: 0;
-    flex: 1 1 100%;
-  }
-
   .pg-panel {
     top: auto;
     left: 8px;
@@ -811,5 +810,17 @@ onBeforeUnmount(() => {
     width: 56px;
     height: 56px;
   }
+}
+
+.pg-toast {
+  position: fixed;
+  top: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 10px 18px;
+  border-radius: var(--kit-radius-md);
+  box-shadow: var(--kit-shadow-md);
+  font-size: var(--kit-text-body);
+  z-index: 2000;
 }
 </style>

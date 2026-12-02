@@ -4,6 +4,19 @@ import type { Ref } from 'vue'
 import type { ParsedVar, SendHistoryEntry, VarConstraint } from '../types'
 import { translate, translateTemplate } from '@ui/i18n'
 import { inline } from '../markdown'
+import {
+  KitButton,
+  KitCaption,
+  KitCard,
+  KitCheckbox,
+  KitListItem,
+  KitProse,
+  KitSelect,
+  KitSlider,
+  KitTextarea,
+  KitTextField,
+  KitTitle
+} from '@ui/kit'
 
 const props = defineProps<{
   vars: ParsedVar[]
@@ -71,161 +84,142 @@ defineExpose({ toMarkdown })
 
 <template>
   <div class="pg-form">
-    <div class="d-flex align-center justify-space-between mb-2">
-      <span class="text-subtitle-2 font-weight-medium">
+    <div class="d-flex align-center justify-space-between mb-2 ga-2 flex-wrap">
+      <KitTitle level="sub">
         {{ vars.length > 0 ? t('pg.fillVars') : t('pg.send') }}
-      </span>
+      </KitTitle>
       <div v-if="history.length" class="d-flex align-center ga-2">
-        <v-btn variant="text" @click="showHistory = !showHistory">
+        <KitButton size="sm" variant="ghost" @click="showHistory = !showHistory">
           {{ te('pg.history', { n: String(history.length) }) }} {{ showHistory ? '▲' : '▼' }}
-        </v-btn>
-        <v-btn variant="flat" color="error" @click="emit('clearHistory')">
+        </KitButton>
+        <KitButton size="sm" variant="danger" @click="emit('clearHistory')">
           {{ t('pg.clearHistory') }}
-        </v-btn>
+        </KitButton>
       </div>
     </div>
 
-    <div v-if="showHistory && history.length" class="pg-history mb-3">
-      <v-list density="compact" class="pa-1">
-        <v-list-item
+    <KitCard
+      v-if="showHistory && history.length"
+      variant="subtle"
+      padding="sm"
+      class="pg-history mb-3"
+    >
+      <div class="d-flex flex-column ga-1">
+        <KitListItem
           v-for="h in history.slice(0, 20)"
           :key="h.id"
-          density="compact"
-          rounded="lg"
-          class="mb-1"
+          interactive
+          :title="`${new Date(h.timestamp).toLocaleString()} · ${h.error ? 'Error' : h.duration !== null ? `${h.duration}ms` : '?'}`"
+          :subtitle="
+            Object.entries(h.values)
+              .map(([k, v]) => `${k}=${trunc(v, 20)}`)
+              .join(', ')
+          "
           @click="emit('fill', h.values)"
-        >
-          <v-list-item-title class="text-caption">
-            {{ new Date(h.timestamp).toLocaleString() }} ·
-            {{ h.error ? 'Error' : h.duration !== null ? `${h.duration}ms` : '?' }}
-          </v-list-item-title>
-          <v-list-item-subtitle class="text-caption text-truncate">
-            {{
-              Object.entries(h.values)
-                .map(([k, v]) => `${k}=${trunc(v, 20)}`)
-                .join(', ')
-            }}
-          </v-list-item-subtitle>
-        </v-list-item>
-      </v-list>
-    </div>
+        />
+      </div>
+    </KitCard>
 
-    <div v-if="vars.length" class="pg-fields d-flex flex-column ga-2">
+    <div v-if="vars.length" class="pg-fields d-flex flex-column ga-3">
       <div v-for="v in vars" :key="v.name" class="pg-field">
         <div class="d-flex align-center ga-1 mb-1">
-          <span class="text-body-2 font-weight-medium">{{ v.name }}</span>
-          <span v-if="v.constraint" class="text-caption on-surface-variant">
+          <KitProse class="font-weight-medium">{{ v.name }}</KitProse>
+          <KitCaption v-if="v.constraint">
             {{ hintText(v.constraint, v.type) }}
-          </span>
+          </KitCaption>
         </div>
 
-        <v-checkbox
+        <KitCheckbox
           v-if="v.type === 'bool'"
           :model-value="values[v.name] === 'true'"
-          density="compact"
-          hide-details
           @update:model-value="emit('change', v.name, $event ? 'true' : 'false')"
         />
 
-        <v-select
+        <KitSelect
           v-else-if="v.type === 'select' || v.constraint?.kind === 'options'"
+          size="sm"
           :model-value="values[v.name] ?? ''"
           :items="v.constraint?.kind === 'options' ? v.constraint.values : []"
-          density="compact"
-          variant="outlined"
-          hide-details
           :placeholder="t('pg.selectPlaceholder')"
-          @update:model-value="emit('change', v.name, $event as string)"
+          @update:model-value="emit('change', v.name, String($event ?? ''))"
         />
-        <v-textarea
+        <KitTextarea
           v-else-if="v.type === 'textarea'"
           :model-value="values[v.name] ?? ''"
-          variant="outlined"
-          hide-details
-          rows="3"
+          :rows="3"
           :placeholder="te('pg.inputPlaceholder', { name: v.name })"
-          @update:model-value="emit('change', v.name, $event as string)"
+          @update:model-value="emit('change', v.name, $event)"
         />
 
         <template v-else-if="v.type === 'number' && v.constraint?.kind === 'range'">
           <div class="pg-slider">
             <div class="pg-slider__head">
-              <span class="text-caption on-surface-variant font-family-mono">
+              <KitCaption class="font-family-mono">
                 {{ values[v.name] === '' ? v.constraint.min : values[v.name] }}
-              </span>
+              </KitCaption>
             </div>
-            <v-slider
+            <KitSlider
+              size="sm"
               :model-value="Number(values[v.name]) || v.constraint.min"
               :min="v.constraint.min"
               :max="v.constraint.max"
               :step="v.constraint.max - v.constraint.min <= 2 ? 0.1 : 1"
-              color="primary"
-              density="compact"
-              hide-details
               @update:model-value="emit('change', v.name, String($event))"
             />
             <div class="pg-slider__foot">
-              <span class="text-caption on-surface-variant">{{ v.constraint.min }}</span>
-              <v-text-field
+              <KitCaption>{{ v.constraint.min }}</KitCaption>
+              <KitTextField
+                size="sm"
+                numeric
                 :model-value="values[v.name] === '' ? String(v.constraint.min) : values[v.name]"
                 type="number"
-                density="compact"
-                variant="outlined"
-                hide-details
                 :min="v.constraint.min"
                 :max="v.constraint.max"
                 class="pg-slider__num"
-                @update:model-value="emit('change', v.name, $event as string)"
+                @update:model-value="emit('change', v.name, $event)"
               />
-              <span class="text-caption on-surface-variant">{{ v.constraint.max }}</span>
+              <KitCaption>{{ v.constraint.max }}</KitCaption>
             </div>
           </div>
         </template>
 
-        <v-text-field
+        <KitTextField
           v-else
+          size="sm"
           :model-value="values[v.name] ?? ''"
           :type="v.type === 'number' ? 'number' : 'text'"
-          density="compact"
-          variant="outlined"
-          hide-details
+          :numeric="v.type === 'number'"
           :placeholder="te('pg.inputPlaceholder', { name: v.name })"
-          @update:model-value="emit('change', v.name, $event as string)"
+          @update:model-value="emit('change', v.name, $event)"
         />
       </div>
     </div>
 
-    <v-btn
-      color="primary"
+    <KitButton
+      variant="primary"
       block
       class="mt-3"
-      prepend-icon="mdi-send"
+      icon="mdi-send"
       :loading="loading"
       @click="emit('send')"
     >
       {{ loading ? t('pg.sending') : t('pg.send') }}
-    </v-btn>
+    </KitButton>
   </div>
 </template>
 
 <style scoped>
 .pg-history {
-  border: 1px solid rgba(var(--v-theme-surface-bright), 0.16);
-  border-radius: 8px;
+  max-height: 240px;
+  overflow-y: auto;
 }
 
-/* Vuetify's v-slider pads its track by default; strip it so the track spans
-   the full field width and the slider looks consistent across layouts. */
-.pg-slider :deep(.v-slider) {
-  margin-inline: 0;
-}
 .pg-slider__head {
   display: flex;
   justify-content: flex-end;
   margin-bottom: 2px;
 }
-/* slider footer: min/max captions flank a compact numeric input (dual
-   control, mirrors React's slider + number field) */
+/* slider footer: min/max captions flank a compact numeric input */
 .pg-slider__foot {
   display: flex;
   align-items: center;
@@ -235,8 +229,5 @@ defineExpose({ toMarkdown })
 .pg-slider__num {
   max-width: 96px;
   flex: 1;
-}
-.pg-slider__num :deep(input) {
-  text-align: center;
 }
 </style>

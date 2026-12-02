@@ -12,6 +12,24 @@ import LoadingBar from '../../main/ui/components/LoadingBar.vue'
 import ProfileManagerView from './components/ProfileManagerView.vue'
 import { translate, translateTemplate } from '../../main/ui/i18n'
 import { SUPPORTED_PLATFORM_TYPES, formatBalanceDisplay } from './shared'
+import {
+  KitAlert,
+  KitButton,
+  KitCaption,
+  KitCard,
+  KitChip,
+  KitDivider,
+  KitEmpty,
+  KitGrid,
+  KitModal,
+  KitProgress,
+  KitProse,
+  KitSegmented,
+  KitSelect,
+  KitSwitch,
+  KitTextField,
+  KitTitle
+} from '@ui/kit'
 
 defineOptions({ name: 'cockpit-balance' })
 
@@ -66,8 +84,13 @@ const defaultCodex = ref<{ exists: boolean; path: string; planType?: string } | 
 let autoRefreshTimer: ReturnType<typeof setInterval> | null = null
 const supportedTypes = SUPPORTED_PLATFORM_TYPES
 
+let snackbarTimer: ReturnType<typeof setTimeout> | undefined
 function showToast(text: string, color = 'success'): void {
   snackbar.value = { show: true, text, color }
+  if (snackbarTimer) clearTimeout(snackbarTimer)
+  snackbarTimer = setTimeout(() => {
+    snackbar.value.show = false
+  }, 2500)
 }
 
 async function checkCodexLocal(): Promise<void> {
@@ -186,6 +209,16 @@ async function openEditModal(platformId: string): Promise<void> {
   } catch (err) {
     console.error('Failed to get platform config:', err)
   }
+}
+
+function onPlatformTypeSelect(val: unknown): void {
+  const type = String(val ?? '') as PlatformConfig['type']
+  editingPlatform.value.type = type
+  onTypeChange(type)
+}
+
+function onProfileIdSelect(val: unknown): void {
+  editingPlatform.value.profileId = String(val ?? 'default')
 }
 
 function onTypeChange(type: string): void {
@@ -705,6 +738,7 @@ onUnmounted(() => {
     clearInterval(autoRefreshTimer)
     autoRefreshTimer = null
   }
+  if (snackbarTimer) clearTimeout(snackbarTimer)
 })
 </script>
 
@@ -724,1020 +758,819 @@ onUnmounted(() => {
       <!-- Header Toolbar -->
       <div class="d-flex align-center justify-space-between flex-wrap ga-3 pt-1">
         <div class="d-flex align-center ga-3">
-          <div class="balance-title-icon rounded-lg d-flex align-center justify-center elevation-2">
-            <AbilityIcon icon="default/bitcoin/padding" :size="32" />
+          <div class="balance-title-icon rounded-lg d-flex align-center justify-center">
+            <AbilityIcon icon="default/bitcoin/padding" :size="30" />
           </div>
           <div>
-            <h1 class="text-h5 font-weight-bold mb-0">
-              {{ t('balance.title', '余额中心') }}
-            </h1>
-            <p class="text-caption text-medium-emphasis mb-0">
-              {{ t('balance.subtitle', '各 AI 平台账户余额与用量监控') }}
-            </p>
+            <KitTitle level="page">{{ t('balance.title', '余额中心') }}</KitTitle>
+            <KitCaption>{{ t('balance.subtitle', '各 AI 平台账户余额与用量监控') }}</KitCaption>
           </div>
         </div>
 
         <!-- Action Buttons -->
         <div class="d-flex align-center flex-wrap ga-2">
-          <v-btn
-            color="primary"
-            variant="flat"
-            class="text-none"
-            prepend-icon="mdi-refresh"
-            :loading="loadingAll"
-            @click="refreshAll"
-          >
+          <KitButton variant="primary" icon="mdi-refresh" :loading="loadingAll" @click="refreshAll">
             {{ t('balance.refresh_all', '全部刷新') }}
-          </v-btn>
+          </KitButton>
 
-          <v-btn
-            variant="tonal"
-            class="text-none"
-            prepend-icon="mdi-account-group-outline"
+          <KitButton
+            variant="secondary"
+            icon="mdi-account-group-outline"
             @click="viewMode = 'profiles'"
           >
             {{ t('balance.menu.profiles', 'Profile 账户管理') }}
-          </v-btn>
+          </KitButton>
 
-          <v-btn variant="tonal" class="text-none" prepend-icon="mdi-plus" @click="openAddModal">
+          <KitButton variant="secondary" icon="mdi-plus" @click="openAddModal">
             {{ t('balance.add_platform', '添加平台') }}
-          </v-btn>
+          </KitButton>
 
-          <v-btn variant="tonal" class="text-none" prepend-icon="mdi-import" @click="importLegacy">
+          <KitButton variant="secondary" icon="mdi-import" @click="importLegacy">
             {{ t('balance.menu.import_legacy', '导入旧配置') }}
-          </v-btn>
+          </KitButton>
         </div>
       </div>
 
       <!-- Summary Stats Row（总额 → 隐私标签，AI 快照 / 截图脱敏） -->
-      <v-row v-privacy="'balance.amount'" class="ma-n1" dense>
-        <!-- Total CNY -->
-        <v-col cols="6" md="3">
-          <v-card variant="tonal" class="rounded-xl stat-card pa-4" color="primary">
-            <div class="d-flex align-center justify-space-between mb-1">
-              <span class="text-caption text-uppercase font-weight-bold">
-                {{ t('balance.stat_cny', '人民币总额') }}
-              </span>
-              <v-icon icon="mdi-currency-cny" size="small" />
-            </div>
-            <div class="text-h5 font-weight-bold">¥ {{ summaryStats.cny.toFixed(2) }}</div>
-          </v-card>
-        </v-col>
+      <KitGrid v-privacy="'balance.amount'" :min-col="200" :gap="12">
+        <KitCard variant="surface" padding="md" class="stat-card">
+          <div class="d-flex align-center justify-space-between mb-1">
+            <KitCaption class="text-uppercase font-weight-bold">
+              {{ t('balance.stat_cny', '人民币总额') }}
+            </KitCaption>
+            <v-icon icon="mdi-currency-cny" size="small" color="primary" />
+          </div>
+          <div class="text-h5 font-weight-bold">¥ {{ summaryStats.cny.toFixed(2) }}</div>
+        </KitCard>
 
-        <!-- Total USD -->
-        <v-col cols="6" md="3">
-          <v-card variant="tonal" class="rounded-xl stat-card pa-4" color="success">
-            <div class="d-flex align-center justify-space-between mb-1">
-              <span class="text-caption text-uppercase font-weight-bold">
-                {{ t('balance.stat_usd', '美元总额') }}
-              </span>
-              <v-icon icon="mdi-currency-usd" size="small" />
-            </div>
-            <div class="text-h5 font-weight-bold">$ {{ summaryStats.usd.toFixed(2) }}</div>
-          </v-card>
-        </v-col>
+        <KitCard variant="surface" padding="md" class="stat-card">
+          <div class="d-flex align-center justify-space-between mb-1">
+            <KitCaption class="text-uppercase font-weight-bold">
+              {{ t('balance.stat_usd', '美元总额') }}
+            </KitCaption>
+            <v-icon icon="mdi-currency-usd" size="small" color="success" />
+          </div>
+          <div class="text-h5 font-weight-bold">$ {{ summaryStats.usd.toFixed(2) }}</div>
+        </KitCard>
 
-        <!-- Total Credits -->
-        <v-col cols="6" md="3">
-          <v-card variant="tonal" class="rounded-xl stat-card pa-4" color="info">
-            <div class="d-flex align-center justify-space-between mb-1">
-              <span class="text-caption text-uppercase font-weight-bold">
-                {{ t('balance.stat_credits', 'Credits 积分') }}
-              </span>
-              <v-icon icon="mdi-star-circle-outline" size="small" />
-            </div>
-            <div class="text-h5 font-weight-bold">
-              {{ Math.round(summaryStats.credits).toLocaleString() }}
-              <span class="text-caption font-weight-regular">Cr</span>
-            </div>
-          </v-card>
-        </v-col>
+        <KitCard variant="surface" padding="md" class="stat-card">
+          <div class="d-flex align-center justify-space-between mb-1">
+            <KitCaption class="text-uppercase font-weight-bold">
+              {{ t('balance.stat_credits', 'Credits 积分') }}
+            </KitCaption>
+            <v-icon icon="mdi-star-circle-outline" size="small" color="info" />
+          </div>
+          <div class="text-h5 font-weight-bold">
+            {{ Math.round(summaryStats.credits).toLocaleString() }}
+            <KitCaption class="d-inline">Cr</KitCaption>
+          </div>
+        </KitCard>
 
-        <!-- Health Status -->
-        <v-col cols="6" md="3">
-          <v-card
-            variant="tonal"
-            class="rounded-xl stat-card pa-4"
-            :color="summaryStats.errorCount > 0 ? 'warning' : 'teal'"
+        <KitCard variant="surface" padding="md" class="stat-card">
+          <div class="d-flex align-center justify-space-between mb-1">
+            <KitCaption class="text-uppercase font-weight-bold">
+              {{ t('balance.stat_health', '平台状态') }}
+            </KitCaption>
+            <v-icon
+              :icon="
+                summaryStats.errorCount > 0
+                  ? 'mdi-alert-circle-outline'
+                  : 'mdi-check-circle-outline'
+              "
+              size="small"
+              :color="summaryStats.errorCount > 0 ? 'warning' : 'success'"
+            />
+          </div>
+          <div
+            class="text-h5 font-weight-bold d-flex align-center justify-space-between flex-wrap ga-2"
           >
-            <div class="d-flex align-center justify-space-between mb-1">
-              <span class="text-caption text-uppercase font-weight-bold">
-                {{ t('balance.stat_health', '平台状态') }}
-              </span>
-              <v-icon
-                :icon="
-                  summaryStats.errorCount > 0
-                    ? 'mdi-alert-circle-outline'
-                    : 'mdi-check-circle-outline'
-                "
-                size="small"
-              />
-            </div>
-            <div
-              class="text-h5 font-weight-bold d-flex align-center justify-space-between flex-wrap ga-2"
-            >
-              <span class="font-weight-black"
-                >{{ summaryStats.normalCount }} / {{ summaryStats.totalCount }}</span
-              >
-              <v-chip
-                v-if="summaryStats.errorCount > 0"
-                size="small"
-                color="error"
-                variant="flat"
-                class="balance-chip"
-              >
-                {{ summaryStats.errorCount }} 异常
-              </v-chip>
-              <v-chip
-                v-else
-                size="small"
-                color="teal"
-                variant="tonal"
-                class="balance-chip font-weight-bold"
-              >
-                全部正常
-              </v-chip>
-            </div>
-          </v-card>
-        </v-col>
-      </v-row>
+            <span>{{ summaryStats.normalCount }} / {{ summaryStats.totalCount }}</span>
+            <KitChip v-if="summaryStats.errorCount > 0" size="inline" tone="error" variant="solid">
+              {{ summaryStats.errorCount }} 异常
+            </KitChip>
+            <KitChip v-else size="inline" tone="success"> 全部正常 </KitChip>
+          </div>
+        </KitCard>
+      </KitGrid>
 
       <!-- Search and Filter Bar -->
       <div class="d-flex align-center justify-space-between flex-wrap ga-3">
         <div class="d-flex align-center balance-search">
-          <v-text-field
+          <KitTextField
             v-model="searchQuery"
-            density="comfortable"
-            variant="outlined"
-            prepend-inner-icon="mdi-magnify"
+            prefix-icon="mdi-magnify"
             clearable
-            hide-details
-            class="rounded-lg"
             :placeholder="t('balance.search_placeholder', '搜索平台名称、Profile 或币种...')"
           />
         </div>
 
-        <div class="d-flex align-center ga-2">
-          <v-btn-toggle
-            v-model="activeFilter"
-            mandatory
-            density="comfortable"
-            variant="outlined"
-            color="primary"
-            class="rounded-lg"
-          >
-            <v-btn value="all" class="text-none">{{ t('balance.filter_all', '全部') }}</v-btn>
-            <v-btn value="normal" class="text-none">{{ t('balance.filter_normal', '正常') }}</v-btn>
-            <v-btn value="error" class="text-none">{{ t('balance.filter_error', '异常') }}</v-btn>
-          </v-btn-toggle>
-        </div>
+        <KitSegmented
+          v-model="activeFilter"
+          :options="[
+            { label: t('balance.filter_all', '全部'), value: 'all' },
+            { label: t('balance.filter_normal', '正常'), value: 'normal' },
+            { label: t('balance.filter_error', '异常'), value: 'error' }
+          ]"
+        />
       </div>
 
       <!-- Empty State -->
-      <v-empty-state
+      <KitEmpty
         v-if="filteredBalances.length === 0 && !loadingAll"
         icon="mdi-wallet-bifold-outline"
         :title="t('balance.empty_title', '暂无匹配的平台数据')"
         :text="t('balance.empty_desc', '点击上方「添加平台」或「导入旧配置」开始使用')"
       >
-        <v-btn
-          color="primary"
-          variant="flat"
-          class="text-none"
-          prepend-icon="mdi-plus"
-          @click="openAddModal"
-        >
-          {{ t('balance.add_platform', '添加平台') }}
-        </v-btn>
-      </v-empty-state>
+        <template #actions>
+          <KitButton variant="primary" icon="mdi-plus" @click="openAddModal">
+            {{ t('balance.add_platform', '添加平台') }}
+          </KitButton>
+        </template>
+      </KitEmpty>
 
       <!-- Platform Cards Grid -->
-      <v-row class="ma-0" dense>
-        <v-col v-for="b in filteredBalances" :key="b.id" cols="12" md="6" lg="4" class="pa-2">
-          <v-card
-            variant="outlined"
-            class="balance-card rounded-xl d-flex flex-column h-100 transition-swing"
-            :class="{ 'border-error': !!b.error }"
-          >
-            <!-- Card Header -->
-            <div class="px-4 pt-4 pb-2 d-flex align-center justify-space-between ga-2">
-              <div class="d-flex align-center ga-3 overflow-hidden">
-                <div
-                  class="platform-icon-box rounded-lg d-flex align-center justify-center flex-shrink-0"
-                >
-                  <AbilityIcon :icon="b.icon || 'default/bitcoin/padding'" :size="24" />
-                </div>
-                <div class="overflow-hidden">
-                  <div class="text-subtitle-1 font-weight-bold text-truncate" :title="b.name">
-                    {{ b.name }}
-                  </div>
-                  <div
-                    class="d-flex align-center ga-1 text-caption text-medium-emphasis text-truncate"
-                  >
-                    <span>{{ b.type }}</span>
-                    <span v-if="b.profileName" class="text-primary font-weight-medium">
-                      · {{ b.profileName }}
-                    </span>
-                  </div>
-                </div>
+      <KitGrid v-else :min-col="320" :gap="14">
+        <KitCard
+          v-for="b in filteredBalances"
+          :key="b.id"
+          variant="surface"
+          padding="md"
+          class="balance-card card-fill"
+          :class="{ 'border-error': !!b.error }"
+        >
+          <!-- Card Header -->
+          <div class="d-flex align-center justify-space-between ga-2 pb-2">
+            <div class="d-flex align-center ga-3 overflow-hidden">
+              <div
+                class="platform-icon-box rounded-lg d-flex align-center justify-center flex-shrink-0"
+              >
+                <AbilityIcon :icon="b.icon || 'default/bitcoin/padding'" :size="24" />
               </div>
-
-              <!-- Status & Latency Chip -->
-              <div class="d-flex align-center ga-1 flex-shrink-0">
-                <v-chip
-                  v-if="b.type === 'google_ai_studio' || b.raw?.isPortal === true"
-                  size="small"
-                  color="primary"
-                  variant="tonal"
-                  class="balance-chip font-weight-medium"
+              <div class="overflow-hidden">
+                <KitTitle level="sub" class="text-truncate" :title="b.name">
+                  {{ b.name }}
+                </KitTitle>
+                <div
+                  class="d-flex align-center ga-1 text-caption text-medium-emphasis text-truncate"
                 >
-                  控制台直达
-                </v-chip>
-                <v-chip
-                  v-else-if="loadingCards[b.id]"
-                  size="small"
-                  color="primary"
-                  variant="tonal"
-                  class="balance-chip font-weight-medium"
-                >
-                  <v-progress-circular indeterminate size="12" width="2" class="mr-1" />
-                  查询中
-                </v-chip>
-                <v-chip
-                  v-else-if="b.error"
-                  size="small"
-                  color="error"
-                  variant="tonal"
-                  class="balance-chip font-weight-medium"
-                >
-                  异常
-                </v-chip>
-                <v-chip
-                  v-else-if="b.updatedAt"
-                  size="small"
-                  color="success"
-                  variant="tonal"
-                  class="balance-chip font-weight-medium"
-                >
-                  正常
-                </v-chip>
-                <v-chip v-else size="small" variant="tonal" class="balance-chip font-weight-medium">
-                  未查询
-                </v-chip>
-
-                <v-chip
-                  v-if="
-                    b.latencyMs &&
-                    !loadingCards[b.id] &&
-                    b.type !== 'google_ai_studio' &&
-                    b.raw?.isPortal !== true
-                  "
-                  size="small"
-                  variant="outlined"
-                  class="balance-chip text-caption font-mono"
-                >
-                  {{ b.latencyMs }}ms
-                </v-chip>
+                  <span>{{ b.type }}</span>
+                  <span v-if="b.profileName" class="text-primary font-weight-medium">
+                    · {{ b.profileName }}
+                  </span>
+                </div>
               </div>
             </div>
 
-            <!-- Card Body: Balance Display -->
-            <div
-              class="px-4 py-2 flex-grow-1 d-flex flex-column justify-center"
-              style="min-height: 72px"
-            >
-              <!-- Google AI Studio Direct Portal View -->
-              <div
+            <!-- Status & Latency Chip -->
+            <div class="d-flex align-center ga-1 flex-shrink-0">
+              <KitChip
                 v-if="b.type === 'google_ai_studio' || b.raw?.isPortal === true"
-                class="d-flex flex-column ga-2 py-1"
+                size="inline"
+                tone="primary"
               >
-                <div class="text-caption text-medium-emphasis">
-                  {{ (b.raw?.portalHint as string) || 'Google 计费控制台快捷通道：' }}
-                </div>
-                <v-btn
-                  color="primary"
+                控制台直达
+              </KitChip>
+              <KitChip v-else-if="loadingCards[b.id]" size="inline" tone="primary">
+                <v-progress-circular indeterminate size="12" width="2" class="mr-1" />
+                查询中
+              </KitChip>
+              <KitChip v-else-if="b.error" size="inline" tone="error">异常</KitChip>
+              <KitChip v-else-if="b.updatedAt" size="inline" tone="success">正常</KitChip>
+              <KitChip v-else size="inline" tone="neutral">未查询</KitChip>
+
+              <KitChip
+                v-if="
+                  b.latencyMs &&
+                  !loadingCards[b.id] &&
+                  b.type !== 'google_ai_studio' &&
+                  b.raw?.isPortal !== true
+                "
+                size="inline"
+                variant="outline"
+                class="font-mono"
+              >
+                {{ b.latencyMs }}ms
+              </KitChip>
+            </div>
+          </div>
+
+          <!-- Card Body: Balance Display -->
+          <div class="py-2 flex-grow-1 d-flex flex-column justify-center" style="min-height: 72px">
+            <!-- Google AI Studio Direct Portal View -->
+            <div
+              v-if="b.type === 'google_ai_studio' || b.raw?.isPortal === true"
+              class="d-flex flex-column ga-2 py-1"
+            >
+              <KitCaption>
+                {{ (b.raw?.portalHint as string) || 'Google 计费控制台快捷通道：' }}
+              </KitCaption>
+              <KitButton
+                variant="tonal"
+                icon="mdi-open-in-new"
+                @click.stop="openPlatformWebsite(b)"
+              >
+                {{ (b.raw?.portalLabel as string) || '打开 Google 计费页面' }}
+              </KitButton>
+            </div>
+
+            <!-- Error Box with Quick Login / Console Buttons -->
+            <div
+              v-else-if="b.error"
+              class="error-box rounded-lg pa-3 text-caption text-error bg-error-lighten"
+            >
+              <div class="d-flex align-center ga-1 mb-1 font-weight-bold">
+                <v-icon icon="mdi-alert-circle" size="small" />
+                <span>查询失败</span>
+              </div>
+              <div class="text-truncate-2 font-mono mb-2">{{ b.error }}</div>
+              <div class="d-flex align-center ga-2 flex-wrap mt-1">
+                <KitButton
+                  size="sm"
                   variant="tonal"
-                  prepend-icon="mdi-open-in-new"
-                  class="font-weight-bold rounded-lg text-none"
+                  icon="mdi-open-in-new"
                   @click.stop="openPlatformWebsite(b)"
                 >
-                  {{ (b.raw?.portalLabel as string) || '打开 Google 计费页面' }}
-                </v-btn>
-              </div>
-
-              <!-- Error Box with Quick Login / Console Buttons -->
-              <div
-                v-else-if="b.error"
-                class="error-box rounded-lg pa-3 text-caption text-error bg-error-lighten"
-              >
-                <div class="d-flex align-center ga-1 mb-1 font-weight-bold">
-                  <v-icon icon="mdi-alert-circle" size="small" />
-                  <span>查询失败</span>
-                </div>
-                <div class="text-truncate-2 font-mono mb-2">{{ b.error }}</div>
-                <div class="d-flex align-center ga-2 flex-wrap mt-1">
-                  <v-btn
-                    variant="tonal"
-                    color="primary"
-                    class="text-none"
-                    prepend-icon="mdi-open-in-new"
-                    @click.stop="openPlatformWebsite(b)"
-                  >
-                    {{ t('balance.card.open_console', '打开控制台') }}
-                  </v-btn>
-                  <v-btn
-                    v-if="
-                      b.type.includes('web') ||
-                      b.type === 'openai' ||
-                      b.type === 'mimo' ||
-                      b.type === 'bigmodel'
-                    "
-                    variant="flat"
-                    color="primary"
-                    class="text-none"
-                    prepend-icon="mdi-login"
-                    :loading="!!loggingInCards[b.id]"
-                    @click.stop="handleCardLogin(b)"
-                  >
-                    登录授权
-                  </v-btn>
-                </div>
-              </div>
-
-              <!-- Codex Comprehensive Quota Display -->
-              <div
-                v-else-if="b.type === 'codex' || b.type === 'claude_code'"
-                class="d-flex flex-column ga-3"
-              >
-                <!-- Status & Plan Header -->
-                <div class="d-flex align-center justify-space-between flex-wrap ga-2">
-                  <div class="d-flex align-center ga-2 flex-wrap">
-                    <v-chip
-                      v-if="getCodexSummary(b)?.planType"
-                      size="default"
-                      variant="tonal"
-                      color="primary"
-                      class="font-weight-bold"
-                      style="padding-block: 4px; min-height: 24px"
-                    >
-                      <v-icon start icon="mdi-shield-crown-outline" size="small" />
-                      {{ getCodexSummary(b)?.planType }}
-                    </v-chip>
-
-                    <v-chip
-                      v-if="getCodexSummary(b)?.limitReached"
-                      size="default"
-                      variant="tonal"
-                      color="error"
-                      class="font-weight-bold"
-                      style="padding-block: 4px; min-height: 24px"
-                    >
-                      <v-icon start icon="mdi-alert-circle-outline" size="small" />
-                      {{ t('balance.codex.status_limited', '已达上限') }}
-                    </v-chip>
-                    <v-chip
-                      v-else-if="getCodexSummary(b)?.allowed"
-                      size="default"
-                      variant="tonal"
-                      color="success"
-                      class="font-weight-bold"
-                      style="padding-block: 4px; min-height: 24px"
-                    >
-                      <v-icon start icon="mdi-check-circle-outline" size="small" />
-                      {{ t('balance.codex.status_normal', '正常') }}
-                    </v-chip>
-                  </div>
-
-                  <span
-                    v-if="getCodexSummary(b)?.email"
-                    class="text-caption text-medium-emphasis text-truncate"
-                    :title="getCodexSummary(b)?.email || ''"
-                    style="max-width: 180px"
-                  >
-                    {{ getCodexSummary(b)?.email }}
-                  </span>
-                </div>
-
-                <!-- Primary window (5h Session Quota) -->
-                <div
-                  v-if="getCodexSummary(b)?.primaryWindow"
-                  class="rounded-lg pa-3"
-                  style="background-color: rgba(var(--v-theme-surface-variant), 0.35)"
-                >
-                  <div class="d-flex align-center justify-space-between mb-2">
-                    <div class="d-flex align-center ga-1">
-                      <v-icon icon="mdi-clock-fast" size="small" color="primary" />
-                      <span class="text-subtitle-2 font-weight-bold">
-                        {{
-                          getCodexSummary(b)?.primaryWindow?.label ??
-                          t('balance.codex.5h_window', '5 小时配额')
-                        }}
-                      </span>
-                    </div>
-                    <div class="d-flex align-baseline ga-2">
-                      <span class="text-body-1 font-weight-bold text-primary">
-                        {{ getCodexSummary(b)?.primaryWindow?.remainingPercent }}%
-                      </span>
-                      <span class="text-caption text-medium-emphasis">
-                        / 已用 {{ getCodexSummary(b)?.primaryWindow?.usedPercent }}%
-                      </span>
-                    </div>
-                  </div>
-
-                  <v-progress-linear
-                    :model-value="getCodexSummary(b)?.primaryWindow?.usedPercent ?? 0"
-                    height="8"
-                    rounded
-                    :color="
-                      (getCodexSummary(b)?.primaryWindow?.usedPercent ?? 0) > 85
-                        ? 'error'
-                        : (getCodexSummary(b)?.primaryWindow?.usedPercent ?? 0) > 60
-                          ? 'warning'
-                          : 'primary'
-                    "
-                  />
-
-                  <div
-                    class="d-flex align-center justify-space-between mt-2 text-caption text-medium-emphasis flex-wrap ga-1"
-                  >
-                    <span>
-                      <v-icon icon="mdi-restore" size="x-small" class="mr-1" />
-                      {{ formatCountdown(getCodexSummary(b)?.primaryWindow?.resetAfterSeconds) }}
-                    </span>
-                    <span v-if="getCodexSummary(b)?.primaryWindow?.resetAt">
-                      {{ formatTargetDate(getCodexSummary(b)?.primaryWindow?.resetAt) }}
-                    </span>
-                  </div>
-                </div>
-
-                <!-- Secondary window (Weekly Quota) -->
-                <div
-                  v-if="getCodexSummary(b)?.secondaryWindow"
-                  class="rounded-lg pa-3"
-                  style="background-color: rgba(var(--v-theme-surface-variant), 0.35)"
-                >
-                  <div class="d-flex align-center justify-space-between mb-2">
-                    <div class="d-flex align-center ga-1">
-                      <v-icon icon="mdi-calendar-range" size="small" color="secondary" />
-                      <span class="text-subtitle-2 font-weight-bold">
-                        {{ t('balance.codex.weekly_window', '周配额') }}
-                      </span>
-                    </div>
-                    <div class="d-flex align-baseline ga-2">
-                      <span class="text-body-1 font-weight-bold text-secondary">
-                        {{ getCodexSummary(b)?.secondaryWindow?.remainingPercent }}%
-                      </span>
-                      <span class="text-caption text-medium-emphasis">
-                        / 已用 {{ getCodexSummary(b)?.secondaryWindow?.usedPercent }}%
-                      </span>
-                    </div>
-                  </div>
-
-                  <v-progress-linear
-                    :model-value="getCodexSummary(b)?.secondaryWindow?.usedPercent ?? 0"
-                    height="8"
-                    rounded
-                    color="secondary"
-                  />
-
-                  <div
-                    class="d-flex align-center justify-space-between mt-2 text-caption text-medium-emphasis flex-wrap ga-1"
-                  >
-                    <span>
-                      <v-icon icon="mdi-calendar-clock" size="x-small" class="mr-1" />
-                      {{ formatCountdown(getCodexSummary(b)?.secondaryWindow?.resetAfterSeconds) }}
-                    </span>
-                    <span v-if="getCodexSummary(b)?.secondaryWindow?.resetAt">
-                      {{ formatTargetDate(getCodexSummary(b)?.secondaryWindow?.resetAt) }}
-                    </span>
-                  </div>
-                </div>
-
-                <!-- Extra Credits & Resets Row -->
-                <div
+                  {{ t('balance.card.open_console', '打开控制台') }}
+                </KitButton>
+                <KitButton
                   v-if="
-                    getCodexSummary(b)?.credits?.hasCredits ||
-                    (getCodexSummary(b)?.resetCredits?.availableCount ?? 0) > 0 ||
-                    getCodexSummary(b)?.subscription
+                    b.type.includes('web') ||
+                    b.type === 'openai' ||
+                    b.type === 'mimo' ||
+                    b.type === 'bigmodel'
                   "
-                  class="d-flex align-center ga-2 flex-wrap text-caption"
+                  size="sm"
+                  variant="primary"
+                  icon="mdi-login"
+                  :loading="!!loggingInCards[b.id]"
+                  @click.stop="handleCardLogin(b)"
                 >
-                  <v-chip
-                    v-if="getCodexSummary(b)?.subscription"
-                    size="default"
-                    variant="outlined"
-                    :color="
-                      getCodexSummary(b)!.subscription!.willRenew === false ? 'warning' : 'success'
-                    "
-                    prepend-icon="mdi-calendar-clock"
-                    style="padding-block: 4px; min-height: 24px"
-                  >
-                    {{ subscriptionLabel(getCodexSummary(b)!.subscription!) }}
-                  </v-chip>
-                  <v-chip
-                    v-if="getCodexSummary(b)?.credits?.hasCredits"
-                    size="default"
-                    variant="outlined"
-                    color="primary"
-                    style="padding-block: 4px; min-height: 24px"
-                  >
-                    {{
-                      getCodexSummary(b)?.credits?.label ??
-                      `按量额度: $${getCodexSummary(b)?.credits?.balance}`
-                    }}
-                  </v-chip>
-                  <v-chip
-                    v-if="(getCodexSummary(b)?.resetCredits?.availableCount ?? 0) > 0"
-                    size="default"
-                    variant="outlined"
-                    color="amber"
-                    style="padding-block: 4px; min-height: 24px"
-                  >
-                    快速重置: {{ getCodexSummary(b)?.resetCredits?.availableCount }} 次
-                  </v-chip>
-                </div>
-              </div>
-
-              <!-- Normal Balance Display -->
-              <div v-else v-privacy="'balance.amount'" class="d-flex flex-column">
-                <!-- Big Balance Text -->
-                <div class="d-flex align-baseline ga-2 flex-wrap">
-                  <span class="balance-amount font-weight-bold">
-                    {{ formatBalanceDisplay(b) }}
-                  </span>
-                  <span
-                    v-if="b.currency && b.currency !== 'Credits'"
-                    class="text-caption text-medium-emphasis font-weight-medium"
-                  >
-                    {{ b.currency }}
-                  </span>
-                </div>
-
-                <!-- Breakdown info: Voucher / Usage -->
-                <div v-if="b.voucher" class="text-caption text-primary font-weight-medium mt-1">
-                  {{
-                    tt(
-                      'balance.card.voucher',
-                      {
-                        voucher: formatBalanceDisplay({ currency: b.currency, amount: b.voucher })
-                      },
-                      `含赠送券: ${b.voucher}`
-                    )
-                  }}
-                </div>
-
-                <div
-                  v-if="b.used !== undefined && b.total !== undefined"
-                  class="text-caption text-medium-emphasis mt-1"
-                >
-                  {{
-                    tt(
-                      'balance.card.used',
-                      { used: b.used.toLocaleString(), total: b.total.toLocaleString() },
-                      `已消耗: ${b.used} / ${b.total}`
-                    )
-                  }}
-                </div>
+                  登录授权
+                </KitButton>
               </div>
             </div>
 
-            <!-- Card Footer: Pinned to bottom via mt-auto -->
-            <div class="mt-auto px-4 pb-3 pt-1">
-              <v-divider class="mb-2" />
-              <div
-                class="d-flex align-center justify-space-between text-caption text-medium-emphasis"
-              >
-                <span>{{ formatTime(b.updatedAt) }}</span>
-                <div class="d-flex align-center ga-1">
-                  <v-btn
-                    icon="mdi-open-in-new"
-                    size="small"
-                    variant="text"
-                    :title="t('balance.card.open_console', '打开控制台')"
-                    @click.stop="openPlatformWebsite(b)"
-                  />
-                  <v-btn
-                    icon="mdi-code-json"
-                    size="small"
-                    variant="text"
-                    :title="t('balance.card.toggle_raw', '查看原始数据')"
-                    @click="toggleRaw(b.id)"
-                  />
-                  <v-btn
-                    icon="mdi-pencil"
-                    size="small"
-                    variant="text"
-                    :title="t('balance.card.edit', '编辑平台')"
-                    @click="openEditModal(b.id)"
-                  />
-                  <v-btn
-                    icon="mdi-delete-outline"
-                    size="small"
-                    variant="text"
-                    color="error"
-                    :title="t('balance.card.delete', '删除平台')"
-                    @click="deletePlatform(b.id, b.name)"
-                  />
-                  <v-btn
-                    icon="mdi-refresh"
-                    size="small"
-                    variant="tonal"
-                    color="primary"
-                    :loading="loadingCards[b.id]"
-                    :title="t('balance.card.refresh', '刷新此卡片')"
-                    @click="refreshSingle(b.id)"
-                  />
+            <!-- Codex Comprehensive Quota Display -->
+            <div
+              v-else-if="b.type === 'codex' || b.type === 'claude_code'"
+              class="d-flex flex-column ga-3"
+            >
+              <div class="d-flex align-center justify-space-between flex-wrap ga-2">
+                <div class="d-flex align-center ga-2 flex-wrap">
+                  <KitChip
+                    v-if="getCodexSummary(b)?.planType"
+                    size="inline"
+                    tone="primary"
+                    icon="mdi-shield-crown-outline"
+                  >
+                    {{ getCodexSummary(b)?.planType }}
+                  </KitChip>
+
+                  <KitChip
+                    v-if="getCodexSummary(b)?.limitReached"
+                    size="inline"
+                    tone="error"
+                    icon="mdi-alert-circle-outline"
+                  >
+                    {{ t('balance.codex.status_limited', '已达上限') }}
+                  </KitChip>
+                  <KitChip
+                    v-else-if="getCodexSummary(b)?.allowed"
+                    size="inline"
+                    tone="success"
+                    icon="mdi-check-circle-outline"
+                  >
+                    {{ t('balance.codex.status_normal', '正常') }}
+                  </KitChip>
                 </div>
+
+                <KitCaption
+                  v-if="getCodexSummary(b)?.email"
+                  class="text-truncate"
+                  :title="getCodexSummary(b)?.email || ''"
+                  style="max-width: 180px"
+                >
+                  {{ getCodexSummary(b)?.email }}
+                </KitCaption>
               </div>
 
-              <!-- Collapsible Raw JSON Data View -->
-              <v-expand-transition>
-                <div v-if="expandedCards[b.id]" class="mt-2">
-                  <v-divider class="mb-2" />
-                  <div class="d-flex align-center justify-space-between mb-1">
-                    <span class="text-caption font-weight-bold text-medium-emphasis">RAW DATA</span>
-                    <v-btn
-                      icon="mdi-content-copy"
-                      size="small"
-                      variant="text"
-                      @click="copyText(JSON.stringify(b.raw || b, null, 2))"
-                    />
+              <!-- Primary window -->
+              <KitCard v-if="getCodexSummary(b)?.primaryWindow" variant="subtle" padding="sm">
+                <div class="d-flex align-center justify-space-between mb-2">
+                  <div class="d-flex align-center ga-1">
+                    <v-icon icon="mdi-clock-fast" size="small" color="primary" />
+                    <KitProse class="font-weight-bold">
+                      {{
+                        getCodexSummary(b)?.primaryWindow?.label ??
+                        t('balance.codex.5h_window', '5 小时配额')
+                      }}
+                    </KitProse>
                   </div>
-                  <pre class="raw-json-box rounded-lg pa-3 font-mono text-caption overflow-auto">{{
-                    JSON.stringify(b.raw || b, null, 2)
-                  }}</pre>
+                  <div class="d-flex align-baseline ga-2">
+                    <span class="font-weight-bold text-primary">
+                      {{ getCodexSummary(b)?.primaryWindow?.remainingPercent }}%
+                    </span>
+                    <KitCaption
+                      >/ 已用 {{ getCodexSummary(b)?.primaryWindow?.usedPercent }}%</KitCaption
+                    >
+                  </div>
                 </div>
-              </v-expand-transition>
+
+                <KitProgress
+                  :value="getCodexSummary(b)?.primaryWindow?.usedPercent ?? 0"
+                  :height="8"
+                  :tone="
+                    (getCodexSummary(b)?.primaryWindow?.usedPercent ?? 0) > 85
+                      ? 'error'
+                      : (getCodexSummary(b)?.primaryWindow?.usedPercent ?? 0) > 60
+                        ? 'warning'
+                        : 'primary'
+                  "
+                />
+
+                <div class="d-flex align-center justify-space-between mt-2 flex-wrap ga-1">
+                  <KitCaption>
+                    <v-icon icon="mdi-restore" size="x-small" class="mr-1" />
+                    {{ formatCountdown(getCodexSummary(b)?.primaryWindow?.resetAfterSeconds) }}
+                  </KitCaption>
+                  <KitCaption v-if="getCodexSummary(b)?.primaryWindow?.resetAt">
+                    {{ formatTargetDate(getCodexSummary(b)?.primaryWindow?.resetAt) }}
+                  </KitCaption>
+                </div>
+              </KitCard>
+
+              <!-- Secondary window -->
+              <KitCard v-if="getCodexSummary(b)?.secondaryWindow" variant="subtle" padding="sm">
+                <div class="d-flex align-center justify-space-between mb-2">
+                  <div class="d-flex align-center ga-1">
+                    <v-icon icon="mdi-calendar-range" size="small" color="info" />
+                    <KitProse class="font-weight-bold">
+                      {{ t('balance.codex.weekly_window', '周配额') }}
+                    </KitProse>
+                  </div>
+                  <div class="d-flex align-baseline ga-2">
+                    <span class="font-weight-bold text-info">
+                      {{ getCodexSummary(b)?.secondaryWindow?.remainingPercent }}%
+                    </span>
+                    <KitCaption
+                      >/ 已用 {{ getCodexSummary(b)?.secondaryWindow?.usedPercent }}%</KitCaption
+                    >
+                  </div>
+                </div>
+
+                <KitProgress
+                  :value="getCodexSummary(b)?.secondaryWindow?.usedPercent ?? 0"
+                  :height="8"
+                  tone="info"
+                />
+
+                <div class="d-flex align-center justify-space-between mt-2 flex-wrap ga-1">
+                  <KitCaption>
+                    <v-icon icon="mdi-calendar-clock" size="x-small" class="mr-1" />
+                    {{ formatCountdown(getCodexSummary(b)?.secondaryWindow?.resetAfterSeconds) }}
+                  </KitCaption>
+                  <KitCaption v-if="getCodexSummary(b)?.secondaryWindow?.resetAt">
+                    {{ formatTargetDate(getCodexSummary(b)?.secondaryWindow?.resetAt) }}
+                  </KitCaption>
+                </div>
+              </KitCard>
+
+              <!-- Extra Credits & Resets Row -->
+              <div
+                v-if="
+                  getCodexSummary(b)?.credits?.hasCredits ||
+                  (getCodexSummary(b)?.resetCredits?.availableCount ?? 0) > 0 ||
+                  getCodexSummary(b)?.subscription
+                "
+                class="d-flex align-center ga-2 flex-wrap"
+              >
+                <KitChip
+                  v-if="getCodexSummary(b)?.subscription"
+                  size="inline"
+                  variant="outline"
+                  :tone="
+                    getCodexSummary(b)!.subscription!.willRenew === false ? 'warning' : 'success'
+                  "
+                  icon="mdi-calendar-clock"
+                >
+                  {{ subscriptionLabel(getCodexSummary(b)!.subscription!) }}
+                </KitChip>
+                <KitChip
+                  v-if="getCodexSummary(b)?.credits?.hasCredits"
+                  size="inline"
+                  variant="outline"
+                  tone="primary"
+                >
+                  {{
+                    getCodexSummary(b)?.credits?.label ??
+                    `按量额度: $${getCodexSummary(b)?.credits?.balance}`
+                  }}
+                </KitChip>
+                <KitChip
+                  v-if="(getCodexSummary(b)?.resetCredits?.availableCount ?? 0) > 0"
+                  size="inline"
+                  variant="outline"
+                  tone="warning"
+                >
+                  快速重置: {{ getCodexSummary(b)?.resetCredits?.availableCount }} 次
+                </KitChip>
+              </div>
             </div>
-          </v-card>
-        </v-col>
-      </v-row>
+
+            <!-- Normal Balance Display -->
+            <div v-else v-privacy="'balance.amount'" class="d-flex flex-column">
+              <div class="d-flex align-baseline ga-2 flex-wrap">
+                <span class="balance-amount font-weight-bold">
+                  {{ formatBalanceDisplay(b) }}
+                </span>
+                <KitCaption
+                  v-if="b.currency && b.currency !== 'Credits'"
+                  class="font-weight-medium"
+                >
+                  {{ b.currency }}
+                </KitCaption>
+              </div>
+
+              <div v-if="b.voucher" class="text-caption text-primary font-weight-medium mt-1">
+                {{
+                  tt(
+                    'balance.card.voucher',
+                    {
+                      voucher: formatBalanceDisplay({ currency: b.currency, amount: b.voucher })
+                    },
+                    `含赠送券: ${b.voucher}`
+                  )
+                }}
+              </div>
+
+              <KitCaption v-if="b.used !== undefined && b.total !== undefined" class="mt-1">
+                {{
+                  tt(
+                    'balance.card.used',
+                    { used: b.used.toLocaleString(), total: b.total.toLocaleString() },
+                    `已消耗: ${b.used} / ${b.total}`
+                  )
+                }}
+              </KitCaption>
+            </div>
+          </div>
+
+          <!-- Card Footer -->
+          <div class="mt-auto pt-2">
+            <KitDivider class="mb-2" />
+            <div class="d-flex align-center justify-space-between">
+              <KitCaption>{{ formatTime(b.updatedAt) }}</KitCaption>
+              <div class="d-flex align-center ga-1">
+                <KitButton
+                  icon-only
+                  size="sm"
+                  variant="ghost"
+                  icon="mdi-open-in-new"
+                  :title="t('balance.card.open_console', '打开控制台')"
+                  @click.stop="openPlatformWebsite(b)"
+                />
+                <KitButton
+                  icon-only
+                  size="sm"
+                  variant="ghost"
+                  icon="mdi-code-json"
+                  :title="t('balance.card.toggle_raw', '查看原始数据')"
+                  @click="toggleRaw(b.id)"
+                />
+                <KitButton
+                  icon-only
+                  size="sm"
+                  variant="ghost"
+                  icon="mdi-pencil"
+                  :title="t('balance.card.edit', '编辑平台')"
+                  @click="openEditModal(b.id)"
+                />
+                <KitButton
+                  icon-only
+                  size="sm"
+                  variant="danger"
+                  icon="mdi-delete-outline"
+                  :title="t('balance.card.delete', '删除平台')"
+                  @click="deletePlatform(b.id, b.name)"
+                />
+                <KitButton
+                  icon-only
+                  size="sm"
+                  variant="tonal"
+                  icon="mdi-refresh"
+                  :loading="loadingCards[b.id]"
+                  :title="t('balance.card.refresh', '刷新此卡片')"
+                  @click="refreshSingle(b.id)"
+                />
+              </div>
+            </div>
+
+            <!-- Collapsible Raw JSON Data View -->
+            <div v-if="expandedCards[b.id]" class="mt-2">
+              <KitDivider class="mb-2" />
+              <div class="d-flex align-center justify-space-between mb-1">
+                <KitCaption class="font-weight-bold">RAW DATA</KitCaption>
+                <KitButton
+                  icon-only
+                  size="sm"
+                  variant="ghost"
+                  icon="mdi-content-copy"
+                  @click="copyText(JSON.stringify(b.raw || b, null, 2))"
+                />
+              </div>
+              <pre class="raw-json-box rounded-lg pa-3 font-mono text-caption overflow-auto">{{
+                JSON.stringify(b.raw || b, null, 2)
+              }}</pre>
+            </div>
+          </div>
+        </KitCard>
+      </KitGrid>
     </div>
 
     <!-- Add/Edit Platform Dialog Modal -->
-    <v-dialog v-model="showEditModal" max-width="580px">
-      <!-- 编辑平台（含 API Key / 凭据导入）：AI 禁区 -->
-      <v-card v-agent-forbidden class="rounded-2xl">
-        <v-card-title
-          class="px-6 pt-5 pb-3 font-weight-bold d-flex align-center justify-space-between"
-        >
-          <span>{{
-            isNewPlatform
-              ? t('balance.add_platform', '添加平台')
-              : t('balance.edit_platform', '编辑平台')
-          }}</span>
-          <v-btn icon="mdi-close" size="small" variant="text" @click="showEditModal = false" />
-        </v-card-title>
+    <KitModal
+      v-model="showEditModal"
+      :max-width="580"
+      :title="
+        isNewPlatform
+          ? t('balance.add_platform', '添加平台')
+          : t('balance.edit_platform', '编辑平台')
+      "
+    >
+      <div v-agent-forbidden class="d-flex flex-column ga-4">
+        <KitSelect
+          :model-value="editingPlatform.type"
+          :items="supportedTypes"
+          item-title="name"
+          item-value="type"
+          :label="t('balance.dialog.platform_type', '平台类型')"
+          @update:model-value="onPlatformTypeSelect"
+        />
 
-        <v-divider />
-
-        <v-card-text class="px-6 py-4 d-flex flex-column ga-4">
-          <v-select
-            v-model="editingPlatform.type"
-            :items="supportedTypes"
+        <!-- Profile Selection -->
+        <div class="d-flex align-end ga-2 flex-wrap">
+          <KitSelect
+            :model-value="editingPlatform.profileId"
+            :items="config?.profiles || []"
             item-title="name"
-            item-value="type"
-            density="comfortable"
-            variant="outlined"
-            :label="t('balance.dialog.platform_type', '平台类型')"
-            hide-details
-            @update:model-value="onTypeChange"
+            item-value="id"
+            :label="t('balance.profiles.select_profile', '使用 Profile 容器')"
+            class="flex-grow-1"
+            @update:model-value="onProfileIdSelect"
           />
+          <KitButton variant="secondary" icon="mdi-plus" @click="showQuickProfileDialog = true">
+            {{ t('balance.profiles.create_quick', '新建 Profile') }}
+          </KitButton>
+        </div>
 
-          <!-- Profile Selection -->
-          <div class="d-flex align-center ga-2">
-            <v-select
-              v-model="editingPlatform.profileId"
-              :items="config?.profiles || []"
-              item-title="name"
-              item-value="id"
-              density="comfortable"
-              variant="outlined"
-              :label="t('balance.profiles.select_profile', '使用 Profile 容器')"
-              hide-details
+        <KitTextField
+          v-model="editingPlatform.name"
+          :label="t('balance.dialog.name', '显示名称')"
+        />
+
+        <!-- Icon configuration -->
+        <div class="d-flex flex-column ga-2">
+          <div class="d-flex align-end ga-3">
+            <div
+              class="platform-icon-box rounded-lg d-flex align-center justify-center flex-shrink-0"
+              style="width: 40px; height: 40px"
+            >
+              <AbilityIcon :icon="editingPlatform.icon || 'gi:settings'" :size="24" />
+            </div>
+            <KitTextField
+              v-model="editingPlatform.icon"
+              :label="t('balance.dialog.icon', '卡片图标')"
+              placeholder="gi:settings"
               class="flex-grow-1"
             />
-            <v-btn
+          </div>
+          <div class="d-flex align-center flex-wrap ga-1 mt-1">
+            <KitChip
+              v-for="preset in [
+                { label: '齿轮', icon: 'gi:settings' },
+                { label: '星光', icon: 'default/sparkles/padding' },
+                { label: '芯片', icon: 'default/microchip/padding' },
+                { label: '代币', icon: 'default/bitcoin/padding' },
+                { label: '闪电', icon: 'default/lightning/padding' },
+                { label: '罗盘', icon: 'default/compass/padding' },
+                { label: '搜索', icon: 'default/search/padding' },
+                { label: '云端', icon: 'default/cloud/padding' }
+              ]"
+              :key="preset.icon"
+              size="inline"
+              interactive
+              :active="editingPlatform.icon === preset.icon"
+              :tone="editingPlatform.icon === preset.icon ? 'primary' : 'neutral'"
+              @click="editingPlatform.icon = preset.icon"
+            >
+              <AbilityIcon :icon="preset.icon" :size="14" class="mr-1" />
+              {{ preset.label }}
+            </KitChip>
+          </div>
+        </div>
+
+        <!-- Web Platform Instructions -->
+        <KitAlert
+          v-if="
+            editingPlatform.type === 'openai_web' ||
+            editingPlatform.type === 'mimo_web' ||
+            editingPlatform.type === 'bigmodel_web' ||
+            editingPlatform.type === 'stepfun_web' ||
+            editingPlatform.type === 'google_ai_studio'
+          "
+          tone="info"
+        >
+          该平台使用 Profile 隔离容器授权。可以在上方切换或新建 Profile，同一个 Profile
+          内各厂商登录态互不冲突。
+        </KitAlert>
+
+        <!-- Codex Specific Inputs & Import -->
+        <div v-else-if="editingPlatform.type === 'codex'" class="d-flex flex-column ga-3">
+          <div class="d-flex align-center flex-wrap ga-2">
+            <KitButton
+              v-if="defaultCodex?.exists"
+              size="sm"
               variant="tonal"
-              height="48"
-              class="text-none"
-              prepend-icon="mdi-plus"
-              @click="showQuickProfileDialog = true"
+              icon="mdi-file-import-outline"
+              @click="importLocalCodexIntoEdit"
             >
-              {{ t('balance.profiles.create_quick', '新建 Profile') }}
-            </v-btn>
+              {{ t('balance.codex.import_default', '导入 ~/.codex/auth.json') }}
+            </KitButton>
+            <KitButton
+              size="sm"
+              variant="secondary"
+              icon="mdi-folder-open-outline"
+              @click="pickCodexFileIntoEdit"
+            >
+              {{ t('balance.codex.pick_file', '选择本地 auth.json') }}
+            </KitButton>
           </div>
 
-          <v-text-field
-            v-model="editingPlatform.name"
-            density="comfortable"
-            variant="outlined"
-            :label="t('balance.dialog.name', '显示名称')"
-            hide-details
-          />
+          <KitAlert tone="info">
+            支持一键读取本机 ~/.codex/auth.json，或在下方分别填入 Access Token 与 Account ID。也可将
+            auth.json 文件内容完整粘贴到 Access Token 框中自动解析。
+          </KitAlert>
 
-          <!-- Icon configuration -->
-          <div class="d-flex flex-column ga-1">
-            <div class="d-flex align-center ga-3">
-              <div
-                class="platform-icon-box rounded-lg d-flex align-center justify-center flex-shrink-0"
-                style="width: 44px; height: 44px"
-              >
-                <AbilityIcon :icon="editingPlatform.icon || 'gi:settings'" :size="24" />
-              </div>
-              <v-text-field
-                v-model="editingPlatform.icon"
-                density="comfortable"
-                variant="outlined"
-                :label="t('balance.dialog.icon', '卡片图标')"
-                placeholder="gi:settings"
-                hide-details
-                class="flex-grow-1"
-              />
-            </div>
-            <div class="d-flex align-center flex-wrap ga-1 mt-1">
-              <v-chip
-                v-for="preset in [
-                  { label: '齿轮', icon: 'gi:settings' },
-                  { label: '星光', icon: 'default/sparkles/padding' },
-                  { label: '芯片', icon: 'default/microchip/padding' },
-                  { label: '代币', icon: 'default/bitcoin/padding' },
-                  { label: '闪电', icon: 'default/lightning/padding' },
-                  { label: '罗盘', icon: 'default/compass/padding' },
-                  { label: '搜索', icon: 'default/search/padding' },
-                  { label: '云端', icon: 'default/cloud/padding' }
-                ]"
-                :key="preset.icon"
-                size="small"
-                variant="tonal"
-                :color="editingPlatform.icon === preset.icon ? 'primary' : undefined"
-                class="cursor-pointer"
-                @click="editingPlatform.icon = preset.icon"
-              >
-                <AbilityIcon :icon="preset.icon" :size="14" class="mr-1" />
-                {{ preset.label }}
-              </v-chip>
-            </div>
-          </div>
-
-          <!-- Web Platform Instructions -->
-          <div
-            v-if="
-              editingPlatform.type === 'openai_web' ||
-              editingPlatform.type === 'mimo_web' ||
-              editingPlatform.type === 'bigmodel_web' ||
-              editingPlatform.type === 'stepfun_web' ||
-              editingPlatform.type === 'google_ai_studio'
-            "
-            class="d-flex flex-column ga-2"
-          >
-            <v-alert
-              type="info"
-              variant="tonal"
-              density="comfortable"
-              class="rounded-lg text-caption"
-            >
-              该平台使用 Profile 隔离容器授权。可以在上方切换或新建 Profile，同一个 Profile
-              内各厂商登录态互不冲突。
-            </v-alert>
-          </div>
-
-          <!-- Codex Specific Inputs & Import -->
-          <div v-else-if="editingPlatform.type === 'codex'" class="d-flex flex-column ga-3">
-            <!-- Quick Import Bar -->
-            <div class="d-flex align-center flex-wrap ga-2">
-              <v-btn
-                v-if="defaultCodex?.exists"
-                color="primary"
-                variant="tonal"
-                class="text-none"
-                prepend-icon="mdi-file-import-outline"
-                @click="importLocalCodexIntoEdit"
-              >
-                {{ t('balance.codex.import_default', '导入 ~/.codex/auth.json') }}
-              </v-btn>
-              <v-btn
-                variant="tonal"
-                class="text-none"
-                prepend-icon="mdi-folder-open-outline"
-                @click="pickCodexFileIntoEdit"
-              >
-                {{ t('balance.codex.pick_file', '选择本地 auth.json') }}
-              </v-btn>
-            </div>
-
-            <v-alert
-              type="info"
-              variant="tonal"
-              density="comfortable"
-              class="rounded-lg text-caption"
-            >
-              支持一键读取本机 ~/.codex/auth.json，或在下方分别填入 Access Token 与 Account
-              ID。也可将 auth.json 文件内容完整粘贴到 Access Token 框中自动解析。
-            </v-alert>
-
-            <!-- Access Token -->
-            <v-text-field
-              v-model="editingPlatform.apiKey"
-              :type="showPassword ? 'text' : 'password'"
-              density="comfortable"
-              variant="outlined"
-              :label="
-                t('balance.codex.access_token', 'Access Token (支持直接粘贴 auth.json 自动解包)')
-              "
-              hide-details
-              :append-inner-icon="showPassword ? 'mdi-eye-off' : 'mdi-eye'"
-              @click:append-inner="showPassword = !showPassword"
-              @update:model-value="onCodexApiKeyInput"
-            >
-              <template #append>
-                <v-btn
-                  v-if="editingPlatform.apiKey"
-                  icon="mdi-content-copy"
-                  size="small"
-                  variant="text"
-                  :title="t('balance.card.copy_key', '复制密钥')"
-                  @click="copyText(editingPlatform.apiKey)"
-                />
-              </template>
-            </v-text-field>
-
-            <!-- Account ID -->
-            <v-text-field
-              :model-value="editingPlatform.extra?.accountId || ''"
-              density="comfortable"
-              variant="outlined"
-              :label="t('balance.codex.account_id', 'ChatGPT 账号 ID (ChatGPT-Account-Id)')"
-              placeholder="如 94a53fc3-15e3-4c5d-92ed-bd8b0cad9830"
-              hide-details
-              @update:model-value="
-                (val: string) => {
-                  if (!editingPlatform.extra) editingPlatform.extra = {}
-                  editingPlatform.extra.accountId = val.trim()
-                }
-              "
-            />
-
-            <!-- Refresh Token -->
-            <v-text-field
-              :model-value="editingPlatform.extra?.refreshToken || ''"
-              :type="showPassword ? 'text' : 'password'"
-              density="comfortable"
-              variant="outlined"
-              :label="t('balance.codex.refresh_token', 'Refresh Token (选填，用于过期自动续期)')"
-              hide-details
-              @update:model-value="
-                (val: string) => {
-                  if (!editingPlatform.extra) editingPlatform.extra = {}
-                  editingPlatform.extra.refreshToken = val.trim()
-                }
-              "
-            />
-          </div>
-
-          <!-- API Key for token-based platforms -->
-          <v-text-field
-            v-else
+          <KitTextField
             v-model="editingPlatform.apiKey"
             :type="showPassword ? 'text' : 'password'"
-            density="comfortable"
-            variant="outlined"
             :label="
-              editingPlatform.type === 'bigmodel'
-                ? 'Authorization Token (选填，留空则使用 Profile 授权)'
-                : editingPlatform.type === 'mimo'
-                  ? 'Cookie / api-platform_serviceToken (选填，留空则使用 Profile 授权)'
-                  : editingPlatform.type === 'openai'
-                    ? 'API Key (sk-...) 或 Session Token'
-                    : t('balance.dialog.api_key', 'API 密钥 (硬件绑定加密存储)')
+              t('balance.codex.access_token', 'Access Token (支持直接粘贴 auth.json 自动解包)')
             "
-            hide-details
-            :append-inner-icon="showPassword ? 'mdi-eye-off' : 'mdi-eye'"
-            @click:append-inner="showPassword = !showPassword"
+            @update:model-value="onCodexApiKeyInput"
           >
             <template #append>
-              <v-btn
+              <KitButton
                 v-if="editingPlatform.apiKey"
+                icon-only
+                size="sm"
+                variant="ghost"
                 icon="mdi-content-copy"
-                size="small"
-                variant="text"
                 :title="t('balance.card.copy_key', '复制密钥')"
                 @click="copyText(editingPlatform.apiKey)"
               />
+              <KitButton
+                icon-only
+                size="sm"
+                variant="ghost"
+                :icon="showPassword ? 'mdi-eye-off' : 'mdi-eye'"
+                @click="showPassword = !showPassword"
+              />
             </template>
-          </v-text-field>
+          </KitTextField>
 
-          <v-text-field
-            v-model="editingPlatform.baseUrl"
-            density="comfortable"
-            variant="outlined"
-            :label="
-              editingPlatform.type === 'google_ai_studio'
-                ? '自定义计费页面 URL (选填，如指定 ?billing=xxx)'
-                : t('balance.dialog.base_url', '接口地址 / Base URL (选填)')
+          <KitTextField
+            :model-value="String(editingPlatform.extra?.accountId ?? '')"
+            :label="t('balance.codex.account_id', 'ChatGPT 账号 ID (ChatGPT-Account-Id)')"
+            placeholder="如 94a53fc3-15e3-4c5d-92ed-bd8b0cad9830"
+            @update:model-value="
+              (val: string) => {
+                if (!editingPlatform.extra) editingPlatform.extra = {}
+                editingPlatform.extra.accountId = val.trim()
+              }
             "
-            hide-details
           />
 
-          <v-switch
-            v-model="editingPlatform.enabled"
-            color="primary"
-            density="comfortable"
-            hide-details
-            :label="t('balance.dialog.enabled', '启用此平台')"
+          <KitTextField
+            :model-value="String(editingPlatform.extra?.refreshToken ?? '')"
+            :type="showPassword ? 'text' : 'password'"
+            :label="t('balance.codex.refresh_token', 'Refresh Token (选填，用于过期自动续期)')"
+            @update:model-value="
+              (val: string) => {
+                if (!editingPlatform.extra) editingPlatform.extra = {}
+                editingPlatform.extra.refreshToken = val.trim()
+              }
+            "
           />
+        </div>
 
-          <!-- Test Result Alert -->
-          <v-alert
-            v-if="testResult"
-            :type="testResult.ok ? 'success' : 'error'"
-            variant="tonal"
-            density="compact"
-            class="rounded-lg text-caption"
-          >
-            {{ testResult.message }}
-          </v-alert>
-        </v-card-text>
+        <!-- API Key for token-based platforms -->
+        <KitTextField
+          v-else
+          v-model="editingPlatform.apiKey"
+          :type="showPassword ? 'text' : 'password'"
+          :label="
+            editingPlatform.type === 'bigmodel'
+              ? 'Authorization Token (选填，留空则使用 Profile 授权)'
+              : editingPlatform.type === 'mimo'
+                ? 'Cookie / api-platform_serviceToken (选填，留空则使用 Profile 授权)'
+                : editingPlatform.type === 'openai'
+                  ? 'API Key (sk-...) 或 Session Token'
+                  : t('balance.dialog.api_key', 'API 密钥 (硬件绑定加密存储)')
+          "
+        >
+          <template #append>
+            <KitButton
+              v-if="editingPlatform.apiKey"
+              icon-only
+              size="sm"
+              variant="ghost"
+              icon="mdi-content-copy"
+              :title="t('balance.card.copy_key', '复制密钥')"
+              @click="copyText(editingPlatform.apiKey)"
+            />
+            <KitButton
+              icon-only
+              size="sm"
+              variant="ghost"
+              :icon="showPassword ? 'mdi-eye-off' : 'mdi-eye'"
+              @click="showPassword = !showPassword"
+            />
+          </template>
+        </KitTextField>
 
-        <v-divider />
+        <KitTextField
+          v-model="editingPlatform.baseUrl"
+          :label="
+            editingPlatform.type === 'google_ai_studio'
+              ? '自定义计费页面 URL (选填，如指定 ?billing=xxx)'
+              : t('balance.dialog.base_url', '接口地址 / Base URL (选填)')
+          "
+        />
 
-        <v-card-actions class="px-6 py-4 ga-2">
-          <v-btn
-            variant="tonal"
-            class="text-none"
-            prepend-icon="mdi-lan-connect"
+        <KitSwitch
+          v-model="editingPlatform.enabled"
+          :label="t('balance.dialog.enabled', '启用此平台')"
+        />
+
+        <KitAlert v-if="testResult" :tone="testResult.ok ? 'success' : 'error'">
+          {{ testResult.message }}
+        </KitAlert>
+      </div>
+
+      <template #footer>
+        <div class="d-flex align-center justify-space-between ga-2 w-100 flex-wrap">
+          <KitButton
+            variant="secondary"
+            icon="mdi-lan-connect"
             :loading="testingConnection"
             @click="testConnection"
           >
             {{ t('balance.dialog.test', '测试连通性') }}
-          </v-btn>
-          <v-spacer />
-          <v-btn variant="text" class="text-none" @click="showEditModal = false">
-            {{ t('balance.dialog.cancel', '取消') }}
-          </v-btn>
-          <v-btn
-            color="primary"
-            variant="flat"
-            class="text-none"
-            :loading="savingPlatform"
-            @click="savePlatform"
-          >
-            {{ t('balance.dialog.save', '保存') }}
-          </v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+          </KitButton>
+          <div class="d-flex align-center ga-2">
+            <KitButton variant="ghost" @click="showEditModal = false">
+              {{ t('balance.dialog.cancel', '取消') }}
+            </KitButton>
+            <KitButton variant="primary" :loading="savingPlatform" @click="savePlatform">
+              {{ t('balance.dialog.save', '保存') }}
+            </KitButton>
+          </div>
+        </div>
+      </template>
+    </KitModal>
 
     <!-- Quick Add Profile Dialog -->
-    <v-dialog v-model="showQuickProfileDialog" max-width="420px">
-      <v-card class="rounded-2xl">
-        <v-card-title
-          class="px-6 pt-5 pb-3 font-weight-bold d-flex align-center justify-space-between"
+    <KitModal
+      v-model="showQuickProfileDialog"
+      :max-width="420"
+      :title="t('balance.profiles.add_profile', '新建 Profile')"
+    >
+      <KitTextField
+        v-model="quickProfileName"
+        :label="t('balance.profiles.name', 'Profile 名称')"
+        placeholder="如：个人主账号 / 公司工作账号"
+        autofocus
+        @keyup.enter="handleCreateQuickProfile"
+      />
+      <template #footer>
+        <KitButton variant="ghost" @click="showQuickProfileDialog = false">
+          {{ t('balance.dialog.cancel', '取消') }}
+        </KitButton>
+        <KitButton
+          variant="primary"
+          :loading="creatingQuickProfile"
+          @click="handleCreateQuickProfile"
         >
-          <span>{{ t('balance.profiles.add_profile', '新建 Profile') }}</span>
-          <v-btn
-            icon="mdi-close"
-            size="small"
-            variant="text"
-            @click="showQuickProfileDialog = false"
-          />
-        </v-card-title>
-        <v-divider />
-        <v-card-text class="px-6 py-4">
-          <v-text-field
-            v-model="quickProfileName"
-            density="comfortable"
-            variant="outlined"
-            :label="t('balance.profiles.name', 'Profile 名称')"
-            placeholder="如：个人主账号 / 公司工作账号"
-            hide-details
-            autofocus
-            @keyup.enter="handleCreateQuickProfile"
-          />
-        </v-card-text>
-        <v-divider />
-        <v-card-actions class="px-6 py-4 ga-2">
-          <v-spacer />
-          <v-btn variant="text" class="text-none" @click="showQuickProfileDialog = false">
-            {{ t('balance.dialog.cancel', '取消') }}
-          </v-btn>
-          <v-btn
-            color="primary"
-            variant="flat"
-            class="text-none"
-            :loading="creatingQuickProfile"
-            @click="handleCreateQuickProfile"
-          >
-            {{ t('balance.dialog.save', '创建') }}
-          </v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+          {{ t('balance.dialog.save', '创建') }}
+        </KitButton>
+      </template>
+    </KitModal>
 
     <!-- Global Toast Notification -->
-    <v-snackbar v-model="snackbar.show" :color="snackbar.color" timeout="2500" location="top right">
+    <div v-if="snackbar.show" class="balance-toast kit-surface">
       {{ snackbar.text }}
-    </v-snackbar>
+    </div>
   </div>
 </template>
 
@@ -1827,5 +1660,16 @@ onUnmounted(() => {
 
 .bg-error-lighten {
   background: rgba(var(--v-theme-error), 0.08);
+}
+
+.balance-toast {
+  position: fixed;
+  top: 72px;
+  right: 24px;
+  padding: 10px 18px;
+  border-radius: var(--kit-radius-md);
+  box-shadow: var(--kit-shadow-md);
+  font-size: var(--kit-text-body);
+  z-index: 2000;
 }
 </style>

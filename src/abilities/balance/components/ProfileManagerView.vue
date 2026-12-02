@@ -1,9 +1,21 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, inject, type Ref } from 'vue'
+import { ref, computed, onMounted, onUnmounted, inject, type Ref } from 'vue'
 import type { BalanceConfig, BalanceProfile, BalanceProviderType, PlatformConfig } from '../types'
 import AbilityIcon from '../../../main/ui/components/AbilityIcon.vue'
 import { translate, translateTemplate } from '../../../main/ui/i18n'
 import { WEB_LOGIN } from '../shared'
+import {
+  KitAlert,
+  KitButton,
+  KitCaption,
+  KitCard,
+  KitChip,
+  KitDivider,
+  KitGrid,
+  KitModal,
+  KitTextField,
+  KitTitle
+} from '@ui/kit'
 
 defineOptions({ name: 'ProfileManagerView' })
 
@@ -34,9 +46,17 @@ const editingProfile = ref<{ id?: string; name: string }>({ id: '', name: '' })
 const savingProfile = ref(false)
 
 const toast = ref({ show: false, text: '', color: 'success' })
+let toastTimer: ReturnType<typeof setTimeout> | undefined
 function showToast(text: string, color = 'success'): void {
   toast.value = { show: true, text, color }
+  if (toastTimer) clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => {
+    toast.value.show = false
+  }, 2500)
 }
+onUnmounted(() => {
+  if (toastTimer) clearTimeout(toastTimer)
+})
 
 const PROVIDERS: Array<{
   key: BalanceProviderType
@@ -337,347 +357,293 @@ onMounted(() => {
     <!-- Header Toolbar -->
     <div class="d-flex align-center justify-space-between flex-wrap ga-3 pt-1">
       <div class="d-flex align-center ga-3">
-        <v-btn
-          icon="mdi-arrow-left"
-          size="small"
+        <KitButton
+          icon-only
+          size="sm"
           variant="tonal"
-          color="primary"
+          icon="mdi-arrow-left"
           :title="t('balance.profiles.back_to_dashboard', '返回看板')"
           @click="emit('close')"
         />
-        <div class="profile-title-icon rounded-lg d-flex align-center justify-center elevation-2">
-          <v-icon icon="mdi-account-group-outline" size="28" color="primary" />
+        <div class="profile-title-icon rounded-lg d-flex align-center justify-center">
+          <v-icon icon="mdi-account-group-outline" size="26" color="primary" />
         </div>
         <div>
-          <h1 class="text-h5 font-weight-bold mb-0">
+          <KitTitle level="page">
             {{ t('balance.profiles.title', 'Profile 账户管理') }}
-          </h1>
-          <p class="text-caption text-medium-emphasis mb-0">
+          </KitTitle>
+          <KitCaption>
             {{
               t(
                 'balance.profiles.subtitle',
                 '统一管理 Browser Profile 隔离容器，一个 Profile 内可登录多家平台'
               )
             }}
-          </p>
+          </KitCaption>
         </div>
       </div>
 
       <!-- Actions -->
       <div class="d-flex align-center flex-wrap ga-2">
-        <v-btn
-          color="primary"
-          variant="flat"
-          class="text-none"
-          prepend-icon="mdi-plus"
-          @click="openAddDialog"
-        >
+        <KitButton variant="primary" icon="mdi-plus" @click="openAddDialog">
           {{ t('balance.profiles.add_profile', '新建 Profile') }}
-        </v-btn>
+        </KitButton>
 
-        <v-btn
-          variant="tonal"
-          class="text-none"
-          prepend-icon="mdi-refresh"
+        <KitButton
+          variant="secondary"
+          icon="mdi-refresh"
           :loading="loading"
           @click="checkAllProfiles"
         >
           {{ t('balance.profiles.check_all', '全部检测') }}
-        </v-btn>
+        </KitButton>
 
-        <v-btn
-          variant="tonal"
-          class="text-none"
-          prepend-icon="mdi-view-dashboard-outline"
-          @click="emit('close')"
-        >
+        <KitButton variant="secondary" icon="mdi-view-dashboard-outline" @click="emit('close')">
           {{ t('balance.profiles.back_to_dashboard', '返回看板') }}
-        </v-btn>
+        </KitButton>
       </div>
     </div>
 
     <!-- Stats Summary Row -->
-    <v-row class="ma-0 ga-3 ga-md-0" dense>
-      <v-col cols="12" sm="4">
-        <v-card variant="tonal" class="rounded-xl stat-card pa-4" color="primary">
-          <div class="d-flex align-center justify-space-between mb-1">
-            <span class="text-caption text-uppercase font-weight-bold">Profile 容器总数</span>
-            <v-icon icon="mdi-account-box-multiple-outline" size="small" />
-          </div>
-          <div class="text-h5 font-weight-bold">{{ stats.profileCount }} 个</div>
-        </v-card>
-      </v-col>
+    <KitGrid :min-col="220" :gap="12">
+      <KitCard variant="surface" padding="md" class="stat-card">
+        <div class="d-flex align-center justify-space-between mb-1">
+          <KitCaption class="text-uppercase font-weight-bold">Profile 容器总数</KitCaption>
+          <v-icon icon="mdi-account-box-multiple-outline" size="small" color="primary" />
+        </div>
+        <div class="text-h5 font-weight-bold">{{ stats.profileCount }} 个</div>
+      </KitCard>
 
-      <v-col cols="12" sm="4">
-        <v-card variant="tonal" class="rounded-xl stat-card pa-4" color="success">
-          <div class="d-flex align-center justify-space-between mb-1">
-            <span class="text-caption text-uppercase font-weight-bold">已登录厂商凭据</span>
-            <v-icon icon="mdi-shield-check-outline" size="small" />
-          </div>
-          <div class="text-h5 font-weight-bold">
-            {{ stats.loggedInCount }}
-            <span class="text-caption font-weight-regular text-medium-emphasis">
-              / {{ stats.totalVendors }} 项
-            </span>
-          </div>
-        </v-card>
-      </v-col>
+      <KitCard variant="surface" padding="md" class="stat-card">
+        <div class="d-flex align-center justify-space-between mb-1">
+          <KitCaption class="text-uppercase font-weight-bold">已登录厂商凭据</KitCaption>
+          <v-icon icon="mdi-shield-check-outline" size="small" color="success" />
+        </div>
+        <div class="text-h5 font-weight-bold">
+          {{ stats.loggedInCount }}
+          <KitCaption class="d-inline">/ {{ stats.totalVendors }} 项</KitCaption>
+        </div>
+      </KitCard>
 
-      <v-col cols="12" sm="4">
-        <v-card variant="tonal" class="rounded-xl stat-card pa-4" color="info">
-          <div class="d-flex align-center justify-space-between mb-1">
-            <span class="text-caption text-uppercase font-weight-bold">关联平台卡片</span>
-            <v-icon icon="mdi-link-variant" size="small" />
-          </div>
-          <div class="text-h5 font-weight-bold">{{ stats.boundPlatformCount }} 张</div>
-        </v-card>
-      </v-col>
-    </v-row>
+      <KitCard variant="surface" padding="md" class="stat-card">
+        <div class="d-flex align-center justify-space-between mb-1">
+          <KitCaption class="text-uppercase font-weight-bold">关联平台卡片</KitCaption>
+          <v-icon icon="mdi-link-variant" size="small" color="info" />
+        </div>
+        <div class="text-h5 font-weight-bold">{{ stats.boundPlatformCount }} 张</div>
+      </KitCard>
+    </KitGrid>
 
     <!-- Profiles List -->
     <div class="d-flex flex-column ga-4">
-      <v-card
+      <KitCard
         v-for="prof in profiles"
         :key="prof.id"
-        variant="outlined"
-        class="profile-card rounded-2xl pa-4 d-flex flex-column ga-3"
+        variant="surface"
+        padding="md"
+        class="profile-card"
       >
-        <!-- Profile Header -->
-        <div class="d-flex align-center justify-space-between flex-wrap ga-2">
-          <div class="d-flex align-center ga-3">
-            <div class="profile-avatar rounded-xl d-flex align-center justify-center">
-              <v-icon icon="mdi-folder-account-outline" size="24" color="primary" />
+        <div class="d-flex flex-column ga-3">
+          <!-- Profile Header -->
+          <div class="d-flex align-center justify-space-between flex-wrap ga-2">
+            <div class="d-flex align-center ga-3">
+              <div class="profile-avatar rounded-xl d-flex align-center justify-center">
+                <v-icon icon="mdi-folder-account-outline" size="24" color="primary" />
+              </div>
+              <div>
+                <div class="d-flex align-center ga-2 flex-wrap">
+                  <KitTitle level="sub">{{ prof.name }}</KitTitle>
+                  <KitChip size="inline" tone="primary" class="font-mono">
+                    ID: {{ prof.id }}
+                  </KitChip>
+                  <KitChip
+                    v-if="prof.id === 'default'"
+                    size="inline"
+                    tone="success"
+                    variant="solid"
+                  >
+                    系统默认
+                  </KitChip>
+                </div>
+                <KitCaption class="font-mono">{{ prof.partition }}</KitCaption>
+              </div>
             </div>
-            <div>
-              <div class="d-flex align-center ga-2 flex-wrap">
-                <span class="text-subtitle-1 font-weight-bold">{{ prof.name }}</span>
-                <v-chip size="small" variant="tonal" color="primary" class="balance-chip font-mono">
-                  ID: {{ prof.id }}
-                </v-chip>
-                <v-chip
-                  v-if="prof.id === 'default'"
-                  size="small"
-                  color="teal"
-                  variant="flat"
-                  class="balance-chip"
-                >
-                  系统默认
-                </v-chip>
-              </div>
-              <div class="text-caption text-medium-emphasis font-mono">
-                {{ prof.partition }}
-              </div>
+
+            <!-- Top Action Buttons for Profile -->
+            <div class="d-flex align-center ga-1">
+              <KitButton
+                icon-only
+                size="sm"
+                variant="ghost"
+                icon="mdi-refresh"
+                :loading="checkingProfile[prof.id]"
+                :title="t('balance.profiles.check_status', '检测状态')"
+                @click="checkSingleProfile(prof.id)"
+              />
+              <KitButton
+                icon-only
+                size="sm"
+                variant="ghost"
+                icon="mdi-pencil"
+                :title="t('balance.profiles.edit_profile', '编辑名称')"
+                @click="openEditDialog(prof)"
+              />
+              <KitButton
+                v-if="prof.id !== 'default' || profiles.length > 1"
+                icon-only
+                size="sm"
+                variant="danger"
+                icon="mdi-delete-outline"
+                title="删除 Profile"
+                @click="deleteProfile(prof)"
+              />
             </div>
           </div>
 
-          <!-- Top Action Buttons for Profile -->
-          <div class="d-flex align-center ga-1">
-            <v-btn
-              icon="mdi-refresh"
-              size="small"
-              variant="text"
-              :loading="checkingProfile[prof.id]"
-              :title="t('balance.profiles.check_status', '检测状态')"
-              @click="checkSingleProfile(prof.id)"
-            />
-            <v-btn
-              icon="mdi-pencil"
-              size="small"
-              variant="text"
-              :title="t('balance.profiles.edit_profile', '编辑名称')"
-              @click="openEditDialog(prof)"
-            />
-            <v-btn
-              v-if="prof.id !== 'default' || profiles.length > 1"
-              icon="mdi-delete-outline"
-              size="small"
-              variant="text"
-              color="error"
-              title="删除 Profile"
-              @click="deleteProfile(prof)"
-            />
+          <!-- Bound Platforms Tags -->
+          <div class="d-flex align-center flex-wrap ga-2">
+            <KitCaption>关联卡片:</KitCaption>
+            <template v-if="getBoundPlatforms(prof.id).length">
+              <KitChip
+                v-for="p in getBoundPlatforms(prof.id)"
+                :key="p.id"
+                size="inline"
+                variant="outline"
+              >
+                <AbilityIcon :icon="p.icon || 'gi:settings'" :size="14" class="mr-1" />
+                {{ p.name }}
+              </KitChip>
+            </template>
+            <KitCaption v-else class="text-disabled">（暂无关联卡片）</KitCaption>
           </div>
-        </div>
 
-        <!-- Bound Platforms Tags -->
-        <div class="d-flex align-center flex-wrap ga-1">
-          <span class="text-caption text-medium-emphasis mr-1">关联卡片:</span>
-          <template v-if="getBoundPlatforms(prof.id).length">
-            <v-chip
-              v-for="p in getBoundPlatforms(prof.id)"
-              :key="p.id"
-              size="small"
-              variant="outlined"
-              class="balance-chip"
+          <KitDivider />
+
+          <!-- Providers Grid for this Profile -->
+          <div class="providers-grid">
+            <div
+              v-for="prov in PROVIDERS"
+              :key="prov.key"
+              class="provider-item rounded-xl pa-3 d-flex flex-column justify-space-between ga-2"
+              :class="{
+                'is-logged-in': prof.providers?.[prov.key]?.isLoggedIn
+              }"
             >
-              <AbilityIcon :icon="p.icon || 'gi:settings'" :size="14" class="mr-1" />
-              {{ p.name }}
-            </v-chip>
-          </template>
-          <span v-else class="text-caption text-disabled">（暂无关联卡片）</span>
-        </div>
+              <!-- Provider Title & Status -->
+              <div class="d-flex align-center justify-space-between ga-2">
+                <div class="d-flex align-center ga-2">
+                  <v-icon
+                    :icon="
+                      prov.key === 'openai'
+                        ? 'mdi-creation'
+                        : prov.key === 'mimo'
+                          ? 'mdi-cellphone-cog'
+                          : prov.key === 'bigmodel'
+                            ? 'mdi-brain'
+                            : prov.key === 'stepfun'
+                              ? 'mdi-stairs-up'
+                              : 'mdi-google'
+                    "
+                    size="20"
+                    :color="prov.color"
+                  />
+                  <span class="font-weight-bold">{{ prov.name }}</span>
+                </div>
 
-        <v-divider />
-
-        <!-- Providers Grid for this Profile -->
-        <div class="providers-grid">
-          <div
-            v-for="prov in PROVIDERS"
-            :key="prov.key"
-            class="provider-item rounded-xl pa-3 d-flex flex-column justify-space-between ga-2"
-            :class="{
-              'is-logged-in': prof.providers?.[prov.key]?.isLoggedIn
-            }"
-          >
-            <!-- Provider Title & Status -->
-            <div class="d-flex align-center justify-space-between ga-2">
-              <div class="d-flex align-center ga-2">
-                <v-icon
-                  :icon="
-                    prov.key === 'openai'
-                      ? 'mdi-creation'
-                      : prov.key === 'mimo'
-                        ? 'mdi-cellphone-cog'
-                        : prov.key === 'bigmodel'
-                          ? 'mdi-brain'
-                          : prov.key === 'stepfun'
-                            ? 'mdi-stairs-up'
-                            : 'mdi-google'
-                  "
-                  size="20"
-                  :color="prov.color"
-                />
-                <span class="text-body-2 font-weight-bold">{{ prov.name }}</span>
+                <!-- Status Chip -->
+                <KitChip
+                  v-if="prof.providers?.[prov.key]?.isLoggedIn"
+                  size="inline"
+                  tone="success"
+                  variant="solid"
+                  icon="mdi-check"
+                >
+                  已登录
+                </KitChip>
+                <KitChip v-else size="inline" tone="warning"> 未登录 </KitChip>
               </div>
 
-              <!-- Status Chip -->
-              <v-chip
-                v-if="prof.providers?.[prov.key]?.isLoggedIn"
-                size="small"
-                color="success"
-                variant="flat"
-                class="balance-chip font-weight-medium"
-              >
-                <v-icon icon="mdi-check" size="12" class="mr-1" />
-                已登录
-              </v-chip>
-              <v-chip
-                v-else
-                size="small"
-                variant="tonal"
-                color="warning"
-                class="balance-chip font-weight-medium"
-              >
-                未登录
-              </v-chip>
-            </div>
+              <!-- Provider Action Buttons -->
+              <div class="d-flex align-center flex-wrap ga-2 pt-1">
+                <KitButton
+                  size="sm"
+                  :variant="prof.providers?.[prov.key]?.isLoggedIn ? 'tonal' : 'primary'"
+                  icon="mdi-login"
+                  :loading="loggingIn[prof.id] === prov.key"
+                  @click="handleLogin(prof.id, prov.key)"
+                >
+                  {{ prof.providers?.[prov.key]?.isLoggedIn ? '重新登录' : '登录授权' }}
+                </KitButton>
 
-            <!-- Provider Action Buttons -->
-            <div class="d-flex align-center flex-wrap ga-2 pt-1">
-              <v-btn
-                color="primary"
-                :variant="prof.providers?.[prov.key]?.isLoggedIn ? 'tonal' : 'flat'"
-                class="text-none"
-                prepend-icon="mdi-login"
-                :loading="loggingIn[prof.id] === prov.key"
-                @click="handleLogin(prof.id, prov.key)"
-              >
-                {{ prof.providers?.[prov.key]?.isLoggedIn ? '重新登录' : '登录授权' }}
-              </v-btn>
+                <KitButton
+                  size="sm"
+                  variant="secondary"
+                  icon="mdi-open-in-new"
+                  @click="openConsoleWindow(prof.id, prov.key, prov.name)"
+                >
+                  控制台
+                </KitButton>
 
-              <v-btn
-                variant="outlined"
-                class="text-none"
-                prepend-icon="mdi-open-in-new"
-                @click="openConsoleWindow(prof.id, prov.key, prov.name)"
-              >
-                控制台
-              </v-btn>
-
-              <v-btn
-                v-if="prof.providers?.[prov.key]?.isLoggedIn"
-                variant="text"
-                color="error"
-                class="text-none"
-                prepend-icon="mdi-logout"
-                title="注销此厂商"
-                @click="handleLogoutProvider(prof.id, prov.key)"
-              >
-                注销
-              </v-btn>
+                <KitButton
+                  v-if="prof.providers?.[prov.key]?.isLoggedIn"
+                  size="sm"
+                  variant="danger"
+                  icon="mdi-logout"
+                  title="注销此厂商"
+                  @click="handleLogoutProvider(prof.id, prov.key)"
+                >
+                  注销
+                </KitButton>
+              </div>
             </div>
           </div>
         </div>
-      </v-card>
+      </KitCard>
     </div>
 
     <!-- Add/Edit Profile Dialog -->
-    <v-dialog v-model="showEditDialog" max-width="480px">
-      <v-card class="rounded-2xl">
-        <v-card-title
-          class="px-6 pt-5 pb-3 font-weight-bold d-flex align-center justify-space-between"
-        >
-          <span>{{
-            isNewProfile
-              ? t('balance.profiles.add_profile', '新建 Profile')
-              : t('balance.profiles.edit_profile', '编辑 Profile')
-          }}</span>
-          <v-btn icon="mdi-close" size="small" variant="text" @click="showEditDialog = false" />
-        </v-card-title>
+    <KitModal
+      v-model="showEditDialog"
+      :max-width="480"
+      :title="
+        isNewProfile
+          ? t('balance.profiles.add_profile', '新建 Profile')
+          : t('balance.profiles.edit_profile', '编辑 Profile')
+      "
+    >
+      <div class="d-flex flex-column ga-4">
+        <KitTextField
+          v-model="editingProfile.name"
+          :label="t('balance.profiles.name', 'Profile 名称')"
+          :placeholder="t('balance.profiles.name_placeholder', '如：个人主账号 / 公司工作账号')"
+          autofocus
+          @keyup.enter="saveProfile"
+        />
 
-        <v-divider />
+        <KitAlert tone="info">
+          {{
+            t(
+              'balance.profiles.select_hint',
+              '同一个 Profile 下的会话与 Cookie 在各厂商间互不冲突、自由共享'
+            )
+          }}
+        </KitAlert>
+      </div>
 
-        <v-card-text class="px-6 py-4 d-flex flex-column ga-4">
-          <v-text-field
-            v-model="editingProfile.name"
-            density="comfortable"
-            variant="outlined"
-            :label="t('balance.profiles.name', 'Profile 名称')"
-            :placeholder="t('balance.profiles.name_placeholder', '如：个人主账号 / 公司工作账号')"
-            hide-details
-            autofocus
-            @keyup.enter="saveProfile"
-          />
-
-          <v-alert
-            type="info"
-            variant="tonal"
-            density="comfortable"
-            class="rounded-lg text-caption"
-          >
-            {{
-              t(
-                'balance.profiles.select_hint',
-                '同一个 Profile 下的会话与 Cookie 在各厂商间互不冲突、自由共享'
-              )
-            }}
-          </v-alert>
-        </v-card-text>
-
-        <v-divider />
-
-        <v-card-actions class="px-6 py-4 ga-2">
-          <v-spacer />
-          <v-btn variant="text" class="text-none" @click="showEditDialog = false">
-            {{ t('balance.dialog.cancel', '取消') }}
-          </v-btn>
-          <v-btn
-            color="primary"
-            variant="flat"
-            class="text-none"
-            :loading="savingProfile"
-            @click="saveProfile"
-          >
-            {{ t('balance.dialog.save', '保存') }}
-          </v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+      <template #footer>
+        <KitButton variant="ghost" @click="showEditDialog = false">
+          {{ t('balance.dialog.cancel', '取消') }}
+        </KitButton>
+        <KitButton variant="primary" :loading="savingProfile" @click="saveProfile">
+          {{ t('balance.dialog.save', '保存') }}
+        </KitButton>
+      </template>
+    </KitModal>
 
     <!-- Global Toast -->
-    <v-snackbar v-model="toast.show" :color="toast.color" timeout="2500" location="top right">
+    <div v-if="toast.show" class="profile-toast kit-surface" :data-tone="toast.color">
       {{ toast.text }}
-    </v-snackbar>
+    </div>
   </div>
 </template>
 
@@ -734,5 +700,15 @@ onMounted(() => {
 .provider-item.is-logged-in {
   background: rgba(var(--v-theme-success), 0.04);
   border-color: rgba(var(--v-theme-success), 0.3);
+}
+.profile-toast {
+  position: fixed;
+  top: 72px;
+  right: 24px;
+  padding: 10px 18px;
+  border-radius: var(--kit-radius-md);
+  box-shadow: var(--kit-shadow-md);
+  font-size: var(--kit-text-body);
+  z-index: 2000;
 }
 </style>

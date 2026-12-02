@@ -5,6 +5,7 @@ import type { TransformResult } from '../parser/variableParser'
 import { translate, translateTemplate } from '@ui/i18n'
 import { downloadTextToLocal, downloadUrlToLocal } from '../../../main/ui/composables/download'
 import { fence } from '../markdown'
+import { KitButton, KitTitle } from '@ui/kit'
 
 const props = defineProps<{
   results: TransformResult[]
@@ -125,7 +126,7 @@ defineExpose({ toMarkdown })
   <div v-if="results.length" class="pg-final">
     <div class="d-flex align-center ga-2 pa-2 pg-final-heading" @click="collapsed = !collapsed">
       <v-icon>{{ collapsed ? 'mdi-chevron-right' : 'mdi-chevron-down' }}</v-icon>
-      <span class="text-subtitle-2 font-weight-medium">{{ t('pg.finalResponse') }}</span>
+      <KitTitle level="sub">{{ t('pg.finalResponse') }}</KitTitle>
     </div>
 
     <div v-if="!collapsed" class="pg-final-body pa-2 d-flex flex-column ga-1">
@@ -133,27 +134,25 @@ defineExpose({ toMarkdown })
         <div class="pg-result-item">
           <div class="d-flex align-center ga-2 pg-result-header">
             <span class="text-body-2 font-weight-medium">{{ r.label }}</span>
-            <v-spacer />
-            <v-btn
+            <div class="flex-grow-1" />
+            <KitButton
               v-if="r.label === 'Raw Response' && !r.children?.length"
-              size="small"
-              variant="flat"
-              icon
+              icon-only
+              size="sm"
+              variant="ghost"
+              icon="mdi-download"
               :title="t('pg.downloadResponse')"
               @click="r.value && downloadText(r.value)"
-            >
-              <v-icon>mdi-download</v-icon>
-            </v-btn>
-            <v-btn
+            />
+            <KitButton
               v-if="r.children?.length"
-              size="small"
-              variant="flat"
-              icon
+              icon-only
+              size="sm"
+              variant="ghost"
+              icon="mdi-refresh"
               :title="t('pg.retryTask')"
               @click="emit('retry', r.label)"
-            >
-              <v-icon>mdi-refresh</v-icon>
-            </v-btn>
+            />
           </div>
 
           <div v-if="!r.children?.length && r.kind === 'text'" class="pg-result-text-wrap">
@@ -166,14 +165,15 @@ defineExpose({ toMarkdown })
             >
               {{ r.value }}
             </div>
-            <v-btn
+            <KitButton
               v-if="r.value.length > TEXT_COLLAPSE_LEN"
-              variant="text"
+              size="sm"
+              variant="ghost"
               class="mt-1"
               @click="toggleText(`t${i}`)"
             >
               {{ textExpanded(`t${i}`) ? t('pg.collapse') : t('pg.expandAll') }}
-            </v-btn>
+            </KitButton>
           </div>
           <div
             v-if="!r.children?.length && r.kind === 'img' && r.images"
@@ -185,14 +185,14 @@ defineExpose({ toMarkdown })
               class="d-flex flex-column align-center ga-1 pg-img-cell"
             >
               <img :src="url" :alt="`${r.label || 'Image'} ${j + 1}`" class="pg-result-img" />
-              <v-btn
+              <KitButton
+                size="sm"
                 variant="tonal"
-                prepend-icon="mdi-download"
-                class="text-none"
+                icon="mdi-download"
                 @click="downloadMedia(url, 'image/jpeg')"
               >
                 {{ t('pg.download') }}
-              </v-btn>
+              </KitButton>
             </div>
           </div>
           <div
@@ -200,28 +200,28 @@ defineExpose({ toMarkdown })
             class="mt-1 d-flex align-center ga-2 flex-wrap"
           >
             <audio controls :src="r.audioSrc" class="pg-media" />
-            <v-btn
+            <KitButton
+              size="sm"
               variant="tonal"
-              prepend-icon="mdi-download"
-              class="text-none"
+              icon="mdi-download"
               @click="downloadMedia(r.value, r.audioType)"
             >
               {{ t('pg.download') }}
-            </v-btn>
+            </KitButton>
           </div>
           <div
             v-if="!r.children?.length && r.kind === 'video' && r.videoSrc"
             class="mt-1 d-flex align-center ga-2 flex-wrap"
           >
             <video controls :src="r.videoSrc" class="pg-media" />
-            <v-btn
+            <KitButton
+              size="sm"
               variant="tonal"
-              prepend-icon="mdi-download"
-              class="text-none"
+              icon="mdi-download"
               @click="downloadMedia(r.value, r.videoType)"
             >
               {{ t('pg.download') }}
-            </v-btn>
+            </KitButton>
           </div>
 
           <div v-if="r.children?.length" class="pl-3 mt-1 d-flex flex-column ga-1">
@@ -238,14 +238,15 @@ defineExpose({ toMarkdown })
                   >
                     {{ c.value }}
                   </div>
-                  <v-btn
+                  <KitButton
                     v-if="c.value.length > TEXT_COLLAPSE_LEN"
-                    variant="text"
+                    size="sm"
+                    variant="ghost"
                     class="mt-1"
                     @click="toggleText(`t${i}c${ci}`)"
                   >
                     {{ textExpanded(`t${i}c${ci}`) ? t('pg.collapse') : t('pg.expandAll') }}
-                  </v-btn>
+                  </KitButton>
                 </div>
                 <div v-if="c.kind === 'img' && c.images" class="d-flex flex-wrap gap-2 mt-1">
                   <div
@@ -254,14 +255,14 @@ defineExpose({ toMarkdown })
                     class="d-flex flex-column align-center ga-1 pg-img-cell"
                   >
                     <img :src="url" :alt="`${c.label || 'Image'} ${j + 1}`" class="pg-result-img" />
-                    <v-btn
+                    <KitButton
+                      size="sm"
                       variant="tonal"
-                      prepend-icon="mdi-download"
-                      class="text-none"
+                      icon="mdi-download"
                       @click="downloadMedia(url, 'image/jpeg')"
                     >
                       {{ t('pg.download') }}
-                    </v-btn>
+                    </KitButton>
                   </div>
                 </div>
                 <div
@@ -269,28 +270,28 @@ defineExpose({ toMarkdown })
                   class="mt-1 d-flex align-center ga-2 flex-wrap"
                 >
                   <audio controls :src="c.audioSrc" class="pg-media" />
-                  <v-btn
+                  <KitButton
+                    size="sm"
                     variant="tonal"
-                    prepend-icon="mdi-download"
-                    class="text-none"
+                    icon="mdi-download"
                     @click="downloadMedia(c.value, c.audioType)"
                   >
                     {{ t('pg.download') }}
-                  </v-btn>
+                  </KitButton>
                 </div>
                 <div
                   v-if="c.kind === 'video' && c.videoSrc"
                   class="mt-1 d-flex align-center ga-2 flex-wrap"
                 >
                   <video controls :src="c.videoSrc" class="pg-media" />
-                  <v-btn
+                  <KitButton
+                    size="sm"
                     variant="tonal"
-                    prepend-icon="mdi-download"
-                    class="text-none"
+                    icon="mdi-download"
                     @click="downloadMedia(c.value, c.videoType)"
                   >
                     {{ t('pg.download') }}
-                  </v-btn>
+                  </KitButton>
                 </div>
               </div>
             </template>

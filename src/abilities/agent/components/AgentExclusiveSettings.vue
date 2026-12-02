@@ -8,6 +8,7 @@ defineOptions({ name: 'cockpit-settings-agent-exclusive' })
 import { computed, inject, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 import { translate, translateTemplate } from '@ui/i18n'
+import { KitHint, KitSection, KitTextField } from '@ui/kit'
 
 const props = defineProps<{ cfg: { exclusive?: { idleMin?: number } } }>()
 const emit = defineEmits<{ patch: [patch: { exclusive: { idleMin?: number } }] }>()
@@ -54,42 +55,40 @@ function save(): void {
 </script>
 
 <template>
-  <v-card v-agent-forbidden rounded="lg" variant="tonal">
-    <v-card-title class="pt-4">{{ t('agent.excl.title', '独占') }}</v-card-title>
-    <v-card-subtitle class="excl-wrap">
-      {{
-        t(
-          'agent.excl.desc',
-          '同一份存档 / 资源同一时刻只让一个玩家使用。多个 AI 之间冲突会被直接拒绝（不排队、不抢占），你可以随时一键接管。'
-        )
-      }}
-    </v-card-subtitle>
-    <v-card-text class="pt-4 pb-6">
-      <v-text-field
+  <KitSection
+    v-agent-forbidden
+    variant="card"
+    :title="t('agent.excl.title', '独占')"
+    :hint="
+      t(
+        'agent.excl.desc',
+        '同一份存档 / 资源同一时刻只让一个玩家使用。多个 AI 之间冲突会被直接拒绝（不排队、不抢占），你可以随时一键接管。'
+      )
+    "
+    icon="mdi-lock-clock"
+  >
+    <div class="d-flex flex-column ga-2">
+      <KitTextField
         v-model="text"
         :label="t('agent.excl.idle', '空闲多久自动释放（分钟）')"
-        :hint="
-          note || t('agent.excl.idle_hint', 'AI 不再操作后多久释放它占用的资源，会话结束会立即释放')
-        "
-        :error="!!note"
-        persistent-hint
         suffix="min"
         type="number"
+        numeric
         :min="MIN"
         :max="MAX"
-        variant="outlined"
+        :error="note || false"
         class="excl-field"
         @blur="save"
         @keydown.enter="save"
       />
-    </v-card-text>
-  </v-card>
+      <KitHint v-if="!note">
+        {{ t('agent.excl.idle_hint', 'AI 不再操作后多久释放它占用的资源，会话结束会立即释放') }}
+      </KitHint>
+    </div>
+  </KitSection>
 </template>
 
 <style scoped>
-.excl-wrap {
-  white-space: normal;
-}
 /* 数值输入行：留出呼吸，不要贴着卡片边 */
 .excl-field {
   max-width: 280px;
