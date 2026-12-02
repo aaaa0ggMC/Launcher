@@ -1,16 +1,18 @@
 /**
- * @ui/kit —— Launcher 内置 UI 库（框架代码，不是 ability）。
+ * @ui/kit —— Launcher 统一设计系统与内置 UI 组件库（框架代码）。
  *
- * 唯一 barrel，**显式导出**（不用 glob）：导入路径稳定，tree-shaking 友好，
- * 精简构建（toggle.json）也不会误伤。ability 里这样用：
+ * 唯一 barrel，显式导出：导入路径稳定，tree-shaking 友好。
  *
- *   import { KitPage, KitSmartRow, KitSettingRow } from '@ui/kit'
- *
- * 设计规范见 docs/launcher-ui.md（每个积木「什么时候用 / 不要用什么」）。
+ *   import {
+ *     KitPage, KitSection, KitCard, KitGrid, KitDivider,
+ *     KitButton, KitTextField, KitSelect, KitSwitch, KitSlider,
+ *     KitNumberStepper, KitSegmented, KitTabs, KitSettingRow,
+ *     KitChip, KitAlert, KitEmpty, KitCircleStat
+ *   } from '@ui/kit'
  */
 import './kit.css'
 
-// 排版引擎（纯函数，可单测；其余积木都建在它上面）
+// 排版引擎（纯函数，可单测）
 export {
   deriveMinWidth,
   estimateTextWidth,
@@ -31,29 +33,53 @@ export {
   type RowSlot
 } from './layout/engine'
 
-// 网格令牌（所有尺寸从令牌算）
+// 网格与断点令牌
 export { BREAKPOINTS, GRID, grid, narrowQuery } from './layout/tokens'
 
-// 布局地基
+// 布局与容器
 export { default as KitGrid } from './layout/KitGrid.vue'
 export { default as KitPage } from './layout/KitPage.vue'
 export { default as KitSection } from './layout/KitSection.vue'
 export { default as KitSmartRow } from './layout/KitSmartRow.vue'
 export { default as KitRowItem } from './layout/KitRowItem.vue'
 export { default as KitRowGroup } from './layout/KitRowGroup.vue'
+export { default as KitCard } from './components/KitCard.vue'
+export { default as KitDivider } from './components/KitDivider.vue'
 
-// 设置行特化（P0）
-export { default as KitNumberStepper } from './components/KitNumberStepper.vue'
-export { default as KitSettingRow } from './components/KitSettingRow.vue'
-export { default as KitCircleStat } from './components/KitCircleStat.vue'
+// 交互控件
+export {
+  default as KitButton,
+  type KitButtonSize,
+  type KitButtonVariant
+} from './components/KitButton.vue'
 export { default as KitTextField } from './components/KitTextField.vue'
 export { default as KitSelect } from './components/KitSelect.vue'
-export { default as KitSlider } from './components/KitSlider.vue'
 export { default as KitSwitch } from './components/KitSwitch.vue'
-export { default as KitEmpty } from './components/KitEmpty.vue'
+export { default as KitSlider } from './components/KitSlider.vue'
+export { default as KitNumberStepper } from './components/KitNumberStepper.vue'
+export { default as KitSegmented, type SegmentedOption } from './components/KitSegmented.vue'
+export { default as KitTabs, type KitTabItem } from './components/KitTabs.vue'
+export { default as KitSettingRow } from './components/KitSettingRow.vue'
+
+// 反馈与数据展示
+export { default as KitAlert, type KitAlertTone } from './components/KitAlert.vue'
 export { default as KitChip } from './components/KitChip.vue'
+export { default as KitCircleStat } from './components/KitCircleStat.vue'
+export { default as KitEmpty } from './components/KitEmpty.vue'
+export { default as KitPlaceholder } from './components/KitPlaceholder.vue'
 export { default as KitTruncated } from './components/KitTruncated.vue'
 export { default as KitBuildStamp } from './components/KitBuildStamp.vue'
+export { default as KitDebugOutline } from './components/KitDebugOutline.vue'
+
+// 排版原语
+export { default as KitTitle } from './components/KitTitle.vue'
+export { default as KitProse } from './components/KitProse.vue'
+export { default as KitCaption } from './components/KitCaption.vue'
+export { default as KitHint } from './components/KitHint.vue'
+export { default as KitCodeInline } from './components/KitCodeInline.vue'
+export { default as KitImport } from './components/KitImport.vue'
+
+// 测量 / 断点 / 材质 / 适配原语
 export {
   useTruncatable,
   isTruncatedProbe,
@@ -62,16 +88,6 @@ export {
   type Truncatable,
   type TruncateProbe
 } from './composables/useTruncatable'
-export { default as KitTitle } from './components/KitTitle.vue'
-export { default as KitProse } from './components/KitProse.vue'
-export { default as KitCaption } from './components/KitCaption.vue'
-export { default as KitHint } from './components/KitHint.vue'
-export { default as KitCodeInline } from './components/KitCodeInline.vue'
-export { default as KitImport } from './components/KitImport.vue'
-export { default as KitDebugOutline } from './components/KitDebugOutline.vue'
-export { default as KitPlaceholder } from './components/KitPlaceholder.vue'
-
-// 测量 / 断点 / 材质 / 适配原语
 export {
   appVh,
   useAdaptive,
@@ -84,7 +100,7 @@ export { installKitSurface, useKitSurface } from './composables/useKitSurface'
 export { useFitBox } from './composables/useFitBox'
 export { circleDiameter, fitRatio, fitScale, fitState, type FitState } from './layout/fit'
 
-// 行内上下文类型（给要读取行状态的调用方）
+// 行内上下文与对齐/密度工具
 export { smartRowKey, rowGroupKey, DEFAULT_SLOT } from './layout/smart-row-context'
 export {
   clusterLines,

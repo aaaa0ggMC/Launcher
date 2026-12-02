@@ -1,29 +1,29 @@
 <script setup lang="ts">
 /**
- * KitEmpty —— 空状态（v-empty-state 的薄封装）。
+ * KitEmpty —— 统一空状态组件。
  *
- * 观感已由 global.css 的 .v-empty-state* 规则统一（主色圆底 + 半粗标题 + 弱化说明），
- * 这里只补三件页面作者每次都要的：actions 插槽、语义 icon 表、以及「可操作」形态。
- * 不要在手写大图标空状态（SPEC「空状态」）。
+ * 居中呈现柔和主色圆形图标徽章 + 标题 + 说明文字 + 操作插槽，
+ * 彻底摆脱各页手写空状态与 Vuetify v-empty-state 的间距失控问题。
  */
 import { computed } from 'vue'
 import { useKitSurface } from '../composables/useKitSurface'
 
 const props = withDefaults(
   defineProps<{
-    /** mdi 图标；缺省按 kind 查语义表 */
     icon?: string
-    /** 场景语义：查内置 icon 表 */
     kind?: 'list' | 'search' | 'error' | 'network' | 'file' | 'music' | 'chat' | 'custom'
     title?: string
     text?: string
+    compact?: boolean
   }>(),
-  { kind: 'custom' }
+  {
+    kind: 'custom',
+    compact: false
+  }
 )
 
 useKitSurface()
 
-/** 语义 icon 表：这个页面本来该有什么，就取那个图标（SPEC「空状态」） */
 const KIND_ICONS: Record<string, string> = {
   list: 'mdi-playlist-remove',
   search: 'mdi-magnify-close',
@@ -35,29 +35,75 @@ const KIND_ICONS: Record<string, string> = {
   custom: 'mdi-inbox-outline'
 }
 
-const icon = computed(() => props.icon || KIND_ICONS[props.kind] || KIND_ICONS.custom)
+const resolvedIcon = computed(() => props.icon || KIND_ICONS[props.kind] || KIND_ICONS.custom)
 </script>
 
 <template>
-  <v-empty-state class="kit-empty" :icon="icon" :title="title" :text="text">
-    <template v-if="$slots.actions" #default>
-      <div class="kit-empty__actions">
-        <slot name="actions" />
-      </div>
-    </template>
-  </v-empty-state>
+  <div class="kit-empty" :class="{ 'kit-empty--compact': compact }">
+    <div class="kit-empty__badge">
+      <v-icon :size="compact ? 22 : 28">{{ resolvedIcon }}</v-icon>
+    </div>
+    <div v-if="title" class="kit-empty__title">{{ title }}</div>
+    <div v-if="text" class="kit-empty__text">{{ text }}</div>
+    <div v-if="$slots.actions" class="kit-empty__actions">
+      <slot name="actions" />
+    </div>
+  </div>
 </template>
 
 <style scoped>
 .kit-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+  padding: 28px 20px;
   min-width: 0;
 }
 
-/* actions 居中 + 可换行；按钮遵守 SPEC「文字按钮默认密度」 */
+.kit-empty--compact {
+  padding: 16px 14px;
+  gap: 6px;
+}
+
+.kit-empty__badge {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: rgba(var(--v-theme-primary), 0.12);
+  border: 1px solid rgba(var(--v-theme-primary), 0.2);
+  color: rgb(var(--v-theme-primary));
+  margin-bottom: 4px;
+}
+
+.kit-empty--compact .kit-empty__badge {
+  width: 44px;
+  height: 44px;
+}
+
+.kit-empty__title {
+  font-size: var(--kit-text-md);
+  font-weight: 600;
+  color: rgb(var(--v-theme-on-surface));
+  line-height: 1.4;
+}
+
+.kit-empty__text {
+  font-size: var(--kit-text-sm);
+  color: rgba(var(--v-theme-on-surface-variant), 0.85);
+  line-height: 1.55;
+  max-width: 42ch;
+}
+
 .kit-empty__actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 8px;
+  margin-top: 6px;
 }
 </style>

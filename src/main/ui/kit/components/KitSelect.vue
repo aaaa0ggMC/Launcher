@@ -1,15 +1,14 @@
 <script setup lang="ts">
 /**
- * KitSelect —— 下拉选择。
+ * KitSelect —— 统一自研下拉选择器。
  *
- * 两档盒模型（SPEC「密度阶」/ 禁令）：
- *   input 档：v-select 原装外观（outlined + label，Vuetify 的网格是对的）；
- *   inline 档：**kit 自建触发器 + v-menu + v-list**——只用 Vuetify 的菜单与选择逻辑
- *     （公开组件），视觉层（外盒、文字、箭头、中线）全部由 kit 画。扒掉 outline 却留着
- *     它为 outline 服务的网格与内边距，只会在别人的盒模型里打补丁。
+ * 与 KitTextField / KitButton / KitNumberStepper 100% 共享同一表面与圆角体系，
+ * 浮层菜单通过 Teleport + useAnchor 精准定位，支持键盘导航（↑/↓/Enter/Esc）、
+ * 截断揭示（KitTruncated）与 Vuetify items / item-title / item-value 写法兼容。
  */
-import { computed, ref, useAttrs } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, useAttrs, watch } from 'vue'
 import { mapSelectOptions, type SelectOption } from '../composables/select-options'
+import { useAnchor } from '../composables/useAnchor'
 import { useKitSurface } from '../composables/useKitSurface'
 import { resolveDensity, useKitDensity } from '../layout/density'
 import type { KitAlign } from '../layout/align'
@@ -18,97 +17,301 @@ import KitTruncated from './KitTruncated.vue'
 defineOptions({ inheritAttrs: false })
 
 const props = defineProps<{
-  /** 密度档：input = 输入档（44px outlined，独立表单/对话框用）；inline = 行内档（35px 自建） */
-  size?: 'input' | 'inline'
+  /** 尺寸档：sm / inline = 32px，md / input = 38px，lg = 44px */
+  size?: 'sm' | 'md' | 'lg' | 'inline' | 'input'
   modelValue?: unknown
-  /** 控件内部对齐（SPEC「行内对齐」）：缺省 center */
-  align?: KitAlign
   items?: readonly unknown[]
+  label?: string
+  placeholder?: string
+  disabled?: boolean
+  align?: KitAlign
 }>()
 
 const emit = defineEmits<{ 'update:modelValue': [unknown] }>()
+
 const attrs = useAttrs()
 useKitSurface()
-/** 生效密度：显式 size > 容器上下文（KitSettingRow=inline）> input */
-const density = computed(() => resolveDensity(props.size, useKitDensity()))
 
-/** inline 档：菜单开合 */
+const triggerEl = ref<HTMLElement | null>(null)
+const menuEl = ref<HTMLElement | null>(null)
 const open = ref(false)
+const focusedIdx = ref(-1)
 
-/** item-title / item-value：与 v-select 同名 attrs 指路对象数组的取值键（缺省 title / value）。
- *  只认 {title,value} 会把 {id,name,description} 这类形状映射成全空（静态审计 A-1）：
- *  设置页「背景」下拉就是 item-title="name" + item-value="id"。 */
+const sizeClass = computed(() => {
+  if (props.size === 'sm' || props.size === 'md' || props.size === 'lg') return props.size
+  const d = resolveDensity(props.size, useKitDensity())
+  return d === 'inline' ? 'sm' : 'md'
+})
+
 const itemTitleKey = computed(() => String(attrs['item-title'] ?? 'title'))
 const itemValueKey = computed(() => String(attrs['item-value'] ?? 'value'))
 
-/** items 兼容 Vuetify 写法：字符串数组、{ title, value } 对象、item-title/item-value 指路的对象 */
 const options = computed<SelectOption[]>(() =>
   mapSelectOptions(props.items, itemTitleKey.value, itemValueKey.value)
 )
 
 const current = computed(() => options.value.find((o) => o.value === props.modelValue))
 
-function pick(v: unknown): void {
-  emit('update:modelValue', v)
-  open.value = false
-}
+const { place } = useAnchor(triggerEl, menuEl, {
+  placement: 'bottom-start',
+  active: open
+})
+
+const menuWidth = ref(200)
+
+const menuStyle = computed(() => ({
+  minWidth: `${Math.max(180, menuWidth.value)}px`
+}))
 
 const rootStyle = computed(() => ({
   '--kit-field-align': props.align ?? 'center'
 }))
+
+function toggle(): void {
+  if (props.disabled) return
+  if (open.value) {
+    close()
+    return
+  }
+  if (triggerEl.value) {
+    menuWidth.value = Math.round(triggerEl.value.getBoundingClientRect().width)
+  }
+  const idx = options.value.findIndex((o) => o.value === props.modelValue)
+  focusedIdx.value = idx >= 0 ? idx : 0
+  open.value = true
+  void nextTick(() => {
+    place()
+    menuEl.value?.focus({ preventScroll: true })
+  })
+}
+
+function close(): void {
+  open.value = false
+}
+
+function pick(v: unknown): void {
+  emit('update:modelValue', v)
+  open.value = false
+  triggerEl.value?.focus()
+}
+
+function onKeydown(ev: KeyboardEvent): void {
+  if (props.disabled) return
+  if (!open.value) {
+    if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp' || ev.key === 'Enter' || ev.key === ' ') {
+      ev.preventDefault()
+      toggle()
+    }
+    return
+  }
+  if (ev.key === 'Escape') {
+    ev.preventDefault()
+    close()
+    triggerEl.value?.focus()
+  } else if (ev.key === 'ArrowDown') {
+    ev.preventDefault()
+    if (options.value.length) focusedIdx.value = (focusedIdx.value + 1) % options.value.length
+  } else if (ev.key === 'ArrowUp') {
+    ev.preventDefault()
+    if (options.value.length)
+      focusedIdx.value = (focusedIdx.value - 1 + options.value.length) % options.value.length
+  } else if (ev.key === 'Enter' || ev.key === ' ') {
+    ev.preventDefault()
+    const opt = options.value[focusedIdx.value]
+    if (opt) pick(opt.value)
+  }
+}
+
+function onDocPointerDown(ev: PointerEvent): void {
+  const target = ev.target as Node | null
+  if (!target) return
+  if (triggerEl.value?.contains(target) || menuEl.value?.contains(target)) return
+  close()
+}
+
+watch(open, (v) => {
+  if (typeof document === 'undefined') return
+  if (v) document.addEventListener('pointerdown', onDocPointerDown, true)
+  else document.removeEventListener('pointerdown', onDocPointerDown, true)
+})
+
+onBeforeUnmount(() => {
+  if (typeof document !== 'undefined') {
+    document.removeEventListener('pointerdown', onDocPointerDown, true)
+  }
+})
 </script>
 
 <template>
-  <div v-if="density !== 'inline'" class="kit-control" :style="rootStyle">
-    <v-select
-      :model-value="modelValue"
-      :items="items"
-      density="compact"
-      variant="outlined"
-      hide-details
-      v-bind="attrs"
-      @update:model-value="emit('update:modelValue', $event)"
+  <div class="kit-select-wrap" :style="rootStyle">
+    <label v-if="label" class="kit-select__label">{{ label }}</label>
+    <button
+      ref="triggerEl"
+      type="button"
+      role="combobox"
+      class="kit-control kit-select"
+      :class="[
+        `kit-select--${sizeClass}`,
+        sizeClass === 'sm' ? 'kit-control--inline' : undefined,
+        {
+          'kit-select--open': open,
+          'kit-select--disabled': disabled,
+          'kit-select--placeholder': !current
+        }
+      ]"
+      :disabled="disabled"
+      :aria-expanded="open"
+      aria-haspopup="listbox"
+      :aria-label="(attrs['aria-label'] as string) ?? label ?? undefined"
+      @click="toggle"
+      @keydown="onKeydown"
     >
-      <template v-for="(_, n) in $slots as Record<string, unknown>" :key="n" #[n]="slotProps">
-        <slot :name="n" v-bind="slotProps ?? {}" />
-      </template>
-    </v-select>
-  </div>
+      <KitTruncated v-if="current" class="kit-select__value" :text="current.title">
+        {{ current.title }}
+      </KitTruncated>
+      <span v-else class="kit-select__placeholder">{{ placeholder || '请选择' }}</span>
+      <v-icon class="kit-select__chevron" :class="{ 'kit-select__chevron--open': open }" size="16">
+        mdi-chevron-down
+      </v-icon>
+    </button>
 
-  <!-- inline 档：kit 自绘触发器 + v-menu（公开组件） -->
-  <div v-else class="kit-control kit-control--inline" :style="rootStyle">
-    <v-menu v-model="open" :close-on-content-click="true" activator="parent">
-      <template #activator="{ props: menuProps }">
-        <button
-          v-bind="menuProps"
-          type="button"
-          class="kit-inline-select"
-          :aria-label="(attrs['aria-label'] as string) ?? undefined"
-        >
-          <!-- 选项标题可能很长：截断必须可揭示（SPEC 信息降级链档 1）——
-               包 KitTruncated 拿 title + 点按浮层；真截断时点按不再冒泡去开菜单
-               （菜单会盖住浮层），点箭头或未截断的区域仍正常开菜单 -->
-          <KitTruncated class="kit-inline-select__text" :text="current ? current.title : ''">{{
-            current ? current.title : ''
-          }}</KitTruncated>
-          <span class="kit-inline-select__arrow" aria-hidden="true">▾</span>
-        </button>
-      </template>
-      <v-list
-        density="compact"
-        class="kit-inline-menu"
-        :aria-label="(attrs['aria-label'] as string) ?? undefined"
+    <Teleport to="body">
+      <div
+        v-if="open"
+        ref="menuEl"
+        role="listbox"
+        tabindex="-1"
+        class="kit-popover kit-select-menu"
+        :style="menuStyle"
+        :aria-label="(attrs['aria-label'] as string) ?? label ?? undefined"
+        @keydown="onKeydown"
       >
-        <v-list-item
-          v-for="o in options"
-          :key="String(o.value)"
-          density="compact"
-          :active="o.value === modelValue"
-          @click="pick(o.value)"
-        >
-          <v-list-item-title>{{ o.title }}</v-list-item-title>
-        </v-list-item>
-      </v-list>
-    </v-menu>
+        <template v-if="options.length">
+          <button
+            v-for="(o, idx) in options"
+            :key="String(o.value)"
+            type="button"
+            role="option"
+            class="kit-select-option"
+            :class="{
+              'kit-select-option--selected': o.value === modelValue,
+              'kit-select-option--focused': idx === focusedIdx
+            }"
+            :aria-selected="o.value === modelValue"
+            @mouseenter="focusedIdx = idx"
+            @click="pick(o.value)"
+          >
+            <KitTruncated class="kit-select-option__label" :text="o.title">{{
+              o.title
+            }}</KitTruncated>
+            <v-icon v-if="o.value === modelValue" class="kit-select-option__check" size="16">
+              mdi-check
+            </v-icon>
+          </button>
+        </template>
+        <div v-else class="kit-select-empty">暂无选项</div>
+      </div>
+    </Teleport>
   </div>
 </template>
+
+<style scoped>
+.kit-select-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
+}
+
+.kit-select__label {
+  font-size: var(--kit-text-xs);
+  font-weight: 500;
+  color: rgba(var(--v-theme-on-surface-variant), 0.92);
+  line-height: 1.3;
+}
+
+.kit-select {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  border-radius: var(--kit-radius-md);
+  background: var(--kit-control-bg);
+  border: 1px solid var(--kit-control-border);
+  color: rgb(var(--v-theme-on-surface));
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color var(--kit-dur-fast) var(--kit-ease),
+    border-color var(--kit-dur-fast) var(--kit-ease),
+    box-shadow var(--kit-dur-fast) var(--kit-ease);
+}
+
+.kit-select--sm {
+  height: var(--kit-h-sm);
+  min-height: var(--kit-h-sm);
+  padding: 0 9px 0 10px;
+  font-size: var(--kit-text-sm);
+}
+
+.kit-select--md {
+  height: var(--kit-h-md);
+  min-height: var(--kit-h-md);
+  padding: 0 10px 0 12px;
+  font-size: var(--kit-text-base);
+}
+
+.kit-select--lg {
+  height: var(--kit-h-lg);
+  min-height: var(--kit-h-lg);
+  padding: 0 12px 0 14px;
+  font-size: var(--kit-text-md);
+}
+
+.kit-select:hover:not(:disabled) {
+  background: var(--kit-control-bg-hover);
+  border-color: var(--kit-control-border-hover);
+}
+
+.kit-select:focus-visible,
+.kit-select--open {
+  outline: none;
+  background: rgba(var(--kit-surface), 0.72);
+  border-color: rgb(var(--v-theme-primary));
+  box-shadow: var(--kit-focus-ring);
+}
+
+.kit-select--disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.kit-select__value {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.kit-select__placeholder {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  color: rgba(var(--v-theme-on-surface-variant), 0.6);
+}
+
+.kit-select__chevron {
+  flex: none;
+  color: rgba(var(--v-theme-on-surface-variant), 0.78);
+  transition: transform var(--kit-dur-fast) var(--kit-ease);
+}
+
+.kit-select__chevron--open {
+  transform: rotate(180deg);
+  color: rgb(var(--v-theme-primary));
+}
+</style>

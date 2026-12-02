@@ -305,6 +305,5 @@ onBeforeUnmount(stop)
 </script>
 
 <template>
-  
   <span ref="hostEl" style="display: none" aria-hidden="true" />
 </template>

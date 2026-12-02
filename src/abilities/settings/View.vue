@@ -19,6 +19,7 @@ import SettingsCategoryView from '@ui/components/SettingsCategoryView.vue'
 import { translate, translateTemplate } from '@ui/i18n'
 import { useNavStack } from '@ui/back-nav'
 import { scoreFields, type SearchField } from '@ui/composables/search'
+import { KitTextField } from '@ui/kit'
 import { settingsSessionMemory } from './session-memory'
 
 /**
@@ -375,18 +376,16 @@ defineExpose({ toMarkdown, onActivate, onBack })
     >
       <!-- 宽：左侧分组导航（自己滚动）；窄：顶部搜索 + 分类下拉（固定） -->
       <aside v-if="!narrow" class="settings-nav d-flex flex-column min-h-0 flex-shrink-0">
-        <v-text-field
-          v-model="query"
-          prepend-inner-icon="mdi-magnify"
-          :placeholder="translate(uiLang, 'settings.searchPlaceholder')"
-          variant="solo-filled"
-          flat
-          hide-details
-          clearable
-          rounded="lg"
-          class="flex-shrink-0 pb-2"
-          @click:clear="query = ''"
-        />
+        <div class="flex-shrink-0 pb-2">
+          <KitTextField
+            v-model="query"
+            size="md"
+            prefix-icon="mdi-magnify"
+            :placeholder="translate(uiLang, 'settings.searchPlaceholder')"
+            clearable
+            @clear="query = ''"
+          />
+        </div>
         <v-list nav class="settings-nav-list pa-0 min-h-0" bg-color="transparent">
           <template v-for="g in navGroups" :key="g.label">
             <v-list-subheader class="settings-nav-group">{{ g.label }}</v-list-subheader>

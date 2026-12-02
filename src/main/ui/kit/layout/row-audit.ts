@@ -38,11 +38,7 @@ export function edgeSpread(boxes: Box[], edge: keyof Box): number {
  * 第 3 类判定：一行元素没按声明的对齐排齐（> tolerance px）。
  * center → 中线齐；start → 顶齐；end → 底齐。
  */
-export function isAlignmentDefect(
-  boxes: Box[],
-  align: RowAlign,
-  tolerance = 1
-): boolean {
+export function isAlignmentDefect(boxes: Box[], align: RowAlign, tolerance = 1): boolean {
   if (boxes.length < 2) return false
   const spread =
     align === 'center'
@@ -67,11 +63,7 @@ export function sizeSpread(boxes: Box[], d: SizeDim): number {
  * 高度一律比（胶囊/按钮/控件的节奏底线）；宽度只对等宽数值类比
  * （调用方传 dims 决定，内容驱动宽度的 kind 不传 width）。
  */
-export function isSizeDefect(
-  boxes: Box[],
-  dims: SizeDim[] = ['height'],
-  tolerance = 1
-): boolean {
+export function isSizeDefect(boxes: Box[], dims: SizeDim[] = ['height'], tolerance = 1): boolean {
   if (boxes.length < 2) return false
   return dims.some((d) => sizeSpread(boxes, d) > tolerance + 0.001)
 }

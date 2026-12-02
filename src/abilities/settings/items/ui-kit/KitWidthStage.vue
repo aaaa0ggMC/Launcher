@@ -1,47 +1,42 @@
 <script setup lang="ts">
 /**
- * KitWidthStage —— 画廊的「宽度模拟器」：不改窗口大小就能看智能排版的退化过程。
+ * KitWidthStage —— 统一风格的宽度模拟器。
  *
- * 三种用法叠加：预设按钮（1280 / 720 / 390）、滑块微调、右边缘拖拽手柄。
- * 手柄是 `role="separator"` + 键盘可操作（左右方向键 ±8px），纯图标按钮都有 aria-label。
- *
- * 被模拟的内容渲染在一个固定宽度的盒子里，盒子才是 KitSmartRow 量的「容器宽度」——
- * 所以拖动手柄时，盒内的智能行会实时重规划（一行 → 隐藏次要元素 → 换行）。
+ * 使用 KitSegmented + KitSlider + 右缘拖拽手柄，实时调节容器宽度观察智能行退化。
+ * 修复旧版拖拽手柄错位压在左侧文字上的布局问题。
  */
 import { computed, inject, ref } from 'vue'
 import type { Ref } from 'vue'
 import { translate } from '@ui/i18n'
-import { KitCaption, KitSlider } from '@ui/kit'
+import { KitCaption, KitSegmented, KitSlider } from '@ui/kit'
 
 const props = withDefaults(
   defineProps<{
-    /** 初始宽度（px） */
     initial?: number
-    /** 最小宽度 */
     min?: number
-    /** 最大宽度 */
     max?: number
-    /** 盒子高度（px）；内容更高时内部滚 */
     height?: number
-    /** 盒子里的说明（渲染在内容上方） */
     caption?: string
   }>(),
-  { initial: 720, min: 240, max: 1280, height: 0, caption: '' }
+  { initial: 640, min: 260, max: 960, height: 0, caption: '' }
 )
 
 const uiLang = inject('cockpit:lang', ref('zh')) as Ref<string>
 const t = (key: string, fallback?: string): string => translate(uiLang.value, key, fallback)
 
-const PRESETS = [1280, 720, 390]
+const PRESETS = [
+  { label: '宽 · 720', value: 720 },
+  { label: '中 · 480', value: 480 },
+  { label: '窄 · 320', value: 320 }
+]
 
 const width = ref(Math.min(Math.max(props.initial, props.min), props.max))
 const trackEl = ref<HTMLElement | null>(null)
 const dragging = ref(false)
 
-/** 轨道可用宽度：盒子再宽也不能超出轨道 */
 const maxWidth = computed(() => {
-  const track = trackEl.value?.clientWidth ?? props.max
-  return Math.min(props.max, track)
+  const track = trackEl.value?.clientWidth
+  return track && track > props.min ? Math.min(props.max, track - 18) : props.max
 })
 
 function clampWidth(w: number): number {
@@ -52,17 +47,13 @@ function setWidth(w: number): void {
   width.value = clampWidth(w)
 }
 
-const activePreset = computed(() => PRESETS.find((p) => p === width.value) ?? null)
-
-function applyPreset(p: number | null): void {
-  if (p !== null) setWidth(p)
+function applyPreset(p: string | number): void {
+  setWidth(Number(p))
 }
 
-function onSliderInput(v: number | string): void {
-  setWidth(Number(v))
+function onSliderInput(v: number): void {
+  setWidth(v)
 }
-
-/* ── 拖拽手柄 ─────────────────────────────────────────────────────────────── */
 
 function onHandleDown(e: PointerEvent): void {
   const handle = e.currentTarget as HTMLElement | null
@@ -74,7 +65,7 @@ function onHandleDown(e: PointerEvent): void {
 function onHandleMove(e: PointerEvent): void {
   if (!dragging.value || !trackEl.value) return
   const rect = trackEl.value.getBoundingClientRect()
-  setWidth(e.clientX - rect.left)
+  setWidth(e.clientX - rect.left - 12)
 }
 
 function onHandleUp(e: PointerEvent): void {
@@ -84,11 +75,11 @@ function onHandleUp(e: PointerEvent): void {
 }
 
 function onHandleKey(e: KeyboardEvent): void {
-  const step = e.shiftKey ? 40 : 8
+  const step = e.shiftKey ? 40 : 12
   if (e.key === 'ArrowLeft') setWidth(width.value - step)
   else if (e.key === 'ArrowRight') setWidth(width.value + step)
   else if (e.key === 'Home') setWidth(props.min)
-  else if (e.key === 'End') setWidth(props.max)
+  else if (e.key === 'End') setWidth(maxWidth.value)
   else return
   e.preventDefault()
 }
@@ -103,18 +94,15 @@ const boxStyle = computed(() => ({
 <template>
   <div class="kit-stage">
     <div class="kit-stage__bar">
-      <v-btn-toggle
-        class="kit-stage__presets"
-        :model-value="activePreset"
-        density="compact"
-        variant="outlined"
-        divided
+      <KitSegmented
+        :model-value="width"
+        :options="PRESETS"
+        size="sm"
         @update:model-value="applyPreset"
-      >
-        <v-btn v-for="p in PRESETS" :key="p" :value="p" size="small">{{ p }}</v-btn>
-      </v-btn-toggle>
+      />
       <KitSlider
         class="kit-stage__slider"
+        size="sm"
         :model-value="width"
         :min="min"
         :max="maxWidth"
@@ -143,96 +131,100 @@ const boxStyle = computed(() => ({
         @pointerup="onHandleUp"
         @pointercancel="onHandleUp"
         @keydown="onHandleKey"
-      />
+      >
+        <span class="kit-stage__grip" />
+      </div>
     </div>
   </div>
 </template>
 
 <style scoped>
 .kit-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
   min-width: 0;
 }
 
 .kit-stage__bar {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  padding-bottom: 8px;
-}
-
-/* 预设按钮组不许被压窄：v-btn-group 的 overflow:hidden 让 min-width:auto 算成 0，
-   flex 收缩会把它压到内容宽以下、按钮被自己硬裁（探针 232 档实测「390」按钮
-   右缘出组 40px）。它属于行尾 chrome——宁可整组换行也不压缩。
-   用 :deep 打到 v-btn-group 本体：不依赖类名 fallthrough（实测类名规则没生效）。 */
-.kit-stage__bar :deep(.v-btn-group) {
-  flex: 0 0 auto;
-  /* 实测（探针 232 档）：v-btn-group 带 max-width:100%，被夹到容器宽 137 而内容
-     要 174 → overflow:hidden 自裁按钮（「390」右缘出组 40px）。flex:0 0 auto 救不了
-     （宽度还是被 max-width 夹住），只有让按钮在组内换行：宁可两行也不裁按钮。 */
   flex-wrap: wrap;
+  gap: 10px 12px;
 }
 
 .kit-stage__slider {
-  flex: 1 1 120px;
-  min-width: 100px;
+  flex: 1 1 160px;
+  min-width: 120px;
 }
 
 .kit-stage__num {
+  flex: none;
   min-width: 52px;
   text-align: right;
-  font-size: 0.8125rem;
+  font-size: var(--kit-text-sm);
+  font-weight: 600;
+  color: rgb(var(--v-theme-primary));
 }
 
-/* 轨道：盒子在这里面被限制宽度，超出的部分露出网格底（示意「可用宽度」） */
 .kit-stage__track {
-  position: relative;
+  display: flex;
+  align-items: stretch;
   min-width: 0;
   padding: 12px;
-  border-radius: 8px;
-  background: repeating-linear-gradient(
-    45deg,
-    rgba(var(--v-theme-on-surface), 0.04) 0 8px,
-    transparent 8px 16px
-  );
-  border: 1px dashed rgba(var(--v-theme-on-surface), 0.16);
+  border-radius: var(--kit-radius-md);
+  border: 1px dashed var(--kit-border-strong);
+  background: rgba(var(--v-theme-on-surface), 0.025);
+  overflow-x: auto;
 }
 
 .kit-stage__box {
-  max-width: 100%;
+  flex: 0 0 auto;
+  max-width: calc(100% - 16px);
   min-width: 0;
   padding: 12px;
-  border-radius: 8px;
-  background: rgb(var(--v-theme-surface));
-  border: 1px solid rgba(var(--v-theme-on-surface), 0.1);
-  overflow: hidden;
+  border-radius: var(--kit-radius-md);
+  background: rgba(var(--kit-surface), 0.86);
+  border: 1px solid var(--kit-border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-sizing: border-box;
 }
 
 .kit-stage__caption {
-  display: block; /* inline span 的 padding 伸出 line box 会压住下面的行（第 5 类碰撞实测 8px） */
-  padding-bottom: 8px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--kit-divider);
 }
 
 .kit-stage__handle {
-  position: absolute;
-  top: 12px;
-  bottom: 12px;
-  width: 14px;
-  margin-left: 12px;
-  border-radius: 4px;
-  cursor: col-resize;
-  touch-action: none;
-  background: rgba(var(--v-theme-primary), 0.18);
-  border: 1px solid rgba(var(--v-theme-primary), 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 14px;
+  margin-left: 4px;
+  border-radius: var(--kit-radius-sm);
+  cursor: ew-resize;
+  outline: none;
+  transition: background-color var(--kit-dur-fast) var(--kit-ease);
 }
 
 .kit-stage__handle:hover,
+.kit-stage__handle:focus-visible,
 .kit-stage__handle--drag {
-  background: rgba(var(--v-theme-primary), 0.32);
+  background: rgba(var(--v-theme-primary), 0.16);
 }
 
-.kit-stage__handle:focus-visible {
-  outline: 2px solid rgb(var(--v-theme-primary));
-  outline-offset: 1px;
+.kit-stage__grip {
+  width: 4px;
+  height: 36px;
+  border-radius: var(--kit-radius-pill);
+  background: rgba(var(--v-theme-on-surface-variant), 0.45);
+  transition: background-color var(--kit-dur-fast) var(--kit-ease);
+}
+
+.kit-stage__handle:hover .kit-stage__grip,
+.kit-stage__handle--drag .kit-stage__grip {
+  background: rgb(var(--v-theme-primary));
 }
 </style>

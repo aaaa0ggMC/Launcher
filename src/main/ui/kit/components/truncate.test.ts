@@ -93,12 +93,12 @@ test('原语：真截断时点按接管点击（stopPropagation），没截断�
   assert.match(src, /e\.stopPropagation\(\)/, '截断时接管点击，不冒泡给宿主')
 })
 
-test('KitSelect：inline 触发器文字接截断揭示（1-1，静态审计点名的活体缺口）', () => {
+test('KitSelect：触发器文字接截断揭示', () => {
   const src = read('KitSelect.vue')
   assert.ok(usesPrimitive(src), 'KitSelect 必须接 KitTruncated / useTruncatable')
   assert.match(
     src,
-    /<KitTruncated class="kit-inline-select__text" :text=/,
+    /<KitTruncated[\s\S]*?class="kit-select__value"[\s\S]*?:text=/,
     '触发器文字包原语且传全文（title + 点按浮层用）'
   )
 })
@@ -139,7 +139,11 @@ test('浮层里的项打开时要重判（不能停在隐藏期的死状态）',
 
 test('KitTruncated：模板根节点只有 span 一个（多根 = Fragment = class 被丢）', () => {
   const src = read('KitTruncated.vue')
-  assert.match(src, /<template>\s*<span\b/, '根级第一个节点必须是 span——注释/兄弟节点都会变 Fragment')
+  assert.match(
+    src,
+    /<template>\s*<span\b/,
+    '根级第一个节点必须是 span——注释/兄弟节点都会变 Fragment'
+  )
 })
 
 test('守卫：模板根级不许有注释——根级注释把根变 Fragment，调用方 class/attrs 被静默丢弃', () => {
@@ -166,7 +170,11 @@ test('守卫：模板根级不许有注释——根级注释把根变 Fragment�
     }
   }
   for (const r of roots) walk(r)
-  assert.deepEqual(offenders, [], `根级注释会造出 Fragment（class 被丢），违规：${offenders.join(', ')}`)
+  assert.deepEqual(
+    offenders,
+    [],
+    `根级注释会造出 Fragment（class 被丢），违规：${offenders.join(', ')}`
+  )
 })
 
 test('守卫：text-overflow: ellipsis 只允许写在 KitTruncated 原语里', () => {
@@ -195,5 +203,9 @@ test('守卫：text-overflow: ellipsis 只允许写在 KitTruncated 原语里', 
     }
   }
   for (const r of roots) walk(r)
-  assert.deepEqual(offenders, [], `ellipsis 只许 KitTruncated.vue 写，违规：${offenders.join(', ')}`)
+  assert.deepEqual(
+    offenders,
+    [],
+    `ellipsis 只许 KitTruncated.vue 写，违规：${offenders.join(', ')}`
+  )
 })

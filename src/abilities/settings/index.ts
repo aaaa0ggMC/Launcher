@@ -168,14 +168,17 @@ export default {
       label: 'UI 库',
       icon: 'mdi-widgets-outline',
       description:
-        '内置 UI 库（@ui/kit）的活示例：排版引擎、设置行、页面外壳——可交互，可拖宽度看退化',
+        'Cockpit 统一设计系统（@ui/kit）：色彩与表面令牌、全套统一交互控件、反馈组件、设置行与响应式布局',
       keywords: [
         'UI',
         '组件',
         '组件库',
+        '设计系统',
         'demo',
         '示例',
         '画廊',
+        '按钮',
+        '表单',
         '排版',
         '智能行',
         'kit',
@@ -184,77 +187,75 @@ export default {
       ],
       items: [
         {
-          key: 'smart-row',
-          label: '智能行 · 宽度模拟器',
-          icon: 'mdi-page-layout-body',
-          description: '拖动容器宽度，看同一行从「一行」到「隐藏数值框」再到「换行」',
-          keywords: [
-            '智能行',
-            '排版',
-            '宽度',
-            '模拟器',
-            '退化',
-            '隐藏',
-            '换行',
-            'smartrow',
-            'layout'
-          ],
+          key: 'design-system',
+          label: '设计令牌 · 色彩、表面与字阶',
+          icon: 'mdi-palette-swatch-outline',
+          description: '100% 驱动自主题变量的三层表面层级、语义色板、圆角阶与字号阶',
+          keywords: ['令牌', '颜色', '主题', '表面', '圆角', '字号', 'tokens', 'surface'],
           fullWidth: true,
-          component: defineAsyncComponent(() => import('./items/ui-kit/KitSmartRowDemo.vue'))
+          component: defineAsyncComponent(() => import('./items/ui-kit/KitDesignSystemDemo.vue'))
         },
         {
-          key: 'page',
-          label: '页面外壳 · 三种滚动模式',
-          icon: 'mdi-page-layout-header-footer',
-          description: 'document 整页滚 / app 页面级零滚动 / canvas 两个滚动条都在',
-          keywords: ['页面', '外壳', '滚动', '模式', 'page', 'scroll', 'canvas', 'app', 'document'],
+          key: 'controls',
+          label: '交互控件 · 按钮与表单家族',
+          icon: 'mdi-form-select',
+          description: 'Button / TextField / Select / Switch / Slider / Stepper / Segmented / Tabs',
+          keywords: [
+            '按钮',
+            '输入框',
+            '下拉',
+            '开关',
+            '滑块',
+            '步进器',
+            '分段',
+            '标签页',
+            'button',
+            'input',
+            'select',
+            'switch',
+            'slider',
+            'stepper',
+            'segmented',
+            'tabs'
+          ],
           fullWidth: true,
-          component: defineAsyncComponent(() => import('./items/ui-kit/KitPageDemo.vue'))
+          component: defineAsyncComponent(() => import('./items/ui-kit/KitControlsDemo.vue'))
+        },
+        {
+          key: 'feedback',
+          label: '反馈与展示 · 标签、横幅、指标环与空状态',
+          icon: 'mdi-bell-badge-outline',
+          description: 'KitChip / KitAlert / KitCircleStat / KitEmpty / KitPlaceholder',
+          keywords: ['标签', '胶囊', '提示', '横幅', '空状态', '环形', 'chip', 'alert', 'empty'],
+          fullWidth: true,
+          component: defineAsyncComponent(() => import('./items/ui-kit/KitFeedbackDemo.vue'))
         },
         {
           key: 'setting-row',
-          label: '设置行 · 三档并排',
+          label: '设置行 · 桌面宽栏与窄屏适配',
           icon: 'mdi-tune-variant',
-          description: '名字 + 控件 + 数值：宽屏滑块、中屏步进器、窄屏收起数值框',
+          description: '统一设置行：宽屏单行对齐、窄屏自动折行并切换滑块为步进器',
           keywords: ['设置行', '滑块', '步进器', '数值', 'settingrow', 'slider', 'stepper'],
           fullWidth: true,
           component: defineAsyncComponent(() => import('./items/ui-kit/KitSettingRowDemo.vue'))
         },
         {
-          key: 'section',
-          label: '分区卡片',
-          icon: 'mdi-card-outline',
-          description: '标题 + 操作插槽 + 默认插槽，统一 py-3 与换行兜底',
-          keywords: ['分区', '卡片', 'section', 'card', '标题', '操作'],
-          component: defineAsyncComponent(() => import('./items/ui-kit/KitSectionDemo.vue'))
-        },
-        {
-          key: 'foundation',
-          label: '网格 · 圆形 stat · 占位',
-          icon: 'mdi-grid',
-          description: '80% 内容率与网格式计算：等宽等高网格、圆形数据卡、全幅内容占位',
-          keywords: [
-            '网格',
-            '单位',
-            '圆形',
-            '占比',
-            '80%',
-            '占位',
-            'grid',
-            'circle',
-            'placeholder',
-            'token'
-          ],
+          key: 'smart-row',
+          label: '智能行 · 宽度模拟器',
+          icon: 'mdi-page-layout-body',
+          description: '拖动容器宽度，实时观察元素按优先级收起至「更多」或优雅折行',
+          keywords: ['智能行', '排版', '宽度', '模拟器', '退化', '换行', 'smartrow', 'layout'],
           fullWidth: true,
-          component: defineAsyncComponent(() => import('./items/ui-kit/KitFoundationDemo.vue'))
+          component: defineAsyncComponent(() => import('./items/ui-kit/KitSmartRowDemo.vue'))
         },
         {
-          key: 'stepper',
-          label: '数字步进器',
-          icon: 'mdi-numeric',
-          description: '文本框只当草稿：打字中途不夹取，失焦/回车/± 才落值',
-          keywords: ['步进器', '数字', 'stepper', 'number', '草稿'],
-          component: defineAsyncComponent(() => import('./items/ui-kit/KitNumberStepperDemo.vue'))
+          key: 'page',
+          label: '页面外壳与分区 · 三种滚动模式',
+          icon: 'mdi-page-layout-header-footer',
+          description: 'KitPage (document / app / canvas) 与 KitSection 卡片容器',
+          keywords: ['页面', '外壳', '分区', '卡片', '滚动', 'page', 'section', 'scroll'],
+          fullWidth: true,
+          component: defineAsyncComponent(() => import('./items/ui-kit/KitPageDemo.vue'))
         }
       ]
     },

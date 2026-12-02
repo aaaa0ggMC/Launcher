@@ -1,17 +1,13 @@
 <script setup lang="ts">
 /**
- * 画廊 · KitSmartRow —— 宽度模拟器 + 智能行退化全过程。
- *
- * 这是整个 UI 库的核心积木：同一个设置行 `[名字][slider][数值]`，
- * 拖宽度看它从「一行」→「隐藏数值框（收进行尾 ⋯）」→「名字单独一行」。
- * 右侧实时显示 planRow 的规划结果（行数 / 隐藏数），退到哪一步一目了然。
+ * 画廊 · KitSmartRow —— 响应式智能行与宽度模拟器。
+ * 全部控件采用统一 @ui/kit 原语（KitSlider / KitSelect / KitSwitch / KitChip / KitButton）。
  */
-import { computed, inject, ref } from 'vue'
-import type { Ref } from 'vue'
+import { ref } from 'vue'
 import {
+  KitButton,
+  KitCaption,
   KitChip,
-  KitDebugOutline,
-  KitProse,
   KitRowGroup,
   KitRowItem,
   KitSelect,
@@ -19,174 +15,104 @@ import {
   KitSmartRow,
   KitSwitch
 } from '@ui/kit'
-import { translate } from '@ui/i18n'
 import KitDemoCard from './KitDemoCard.vue'
 import KitWidthStage from './KitWidthStage.vue'
 
-const uiLang = inject('cockpit:lang', ref('zh')) as Ref<string>
-const t = (key: string, fallback?: string): string => translate(uiLang.value, key, fallback)
-
 const volume = ref(42)
-const quality = ref('high')
-const notify = ref(true)
-
-/** 行内探针：把 KitSmartRow 的实时规划状态报上来（demo 用，正式页面不需要） */
-const rowLines = ref(0)
-const rowHidden = ref(0)
-const rowTight = ref(false)
-function onRowState(state: { lines: number; hidden: number; tight: boolean }): void {
-  rowLines.value = state.lines
-  rowHidden.value = state.hidden
-  rowTight.value = state.tight
-}
-
-const stateText = computed(() => {
-  const parts = [
-    t('kit.gallery.lines', '{n} 行').replace('{n}', String(rowLines.value)),
-    t('kit.gallery.hiddenCount', '隐藏 {n} 个').replace('{n}', String(rowHidden.value))
-  ]
-  if (rowTight.value) parts.push(t('kit.gallery.tight', '紧凑态'))
-  return parts.join(' · ')
-})
-
-const debugOn = ref(false)
-const qualities = [
-  { title: '流畅', value: 'low' },
-  { title: '均衡', value: 'medium' },
-  { title: '高', value: 'high' }
-]
+const enabled = ref(true)
+const quality = ref('高')
+const qualityItems = ['高', '中', '低']
 </script>
 
 <template>
   <KitDemoCard
-    :title="t('kit.gallery.smartRow.title', 'KitSmartRow · 智能行')"
+    title="KitSmartRow · 智能响应式行"
+    subtitle="拖动右侧手柄或切换宽度预设，实时观察行内元素按优先级自动隐藏至「更多」或优雅折行。"
+    icon="mdi-page-layout-body"
     import-path="@ui/kit"
     :import-names="['KitSmartRow', 'KitRowItem', 'KitRowGroup']"
-    :use="
-      t(
-        'kit.gallery.smartRow.use',
-        '一行放多个控件、空间会变的场景：设置项、工具条、状态行。下限自动算，作者只标 priority。'
-      )
-    "
-    :avoid="
-      t(
-        'kit.gallery.smartRow.avoid',
-        '不要用它做多行列表；也不要给文字按钮套它——按钮组用 KitToolbar。'
-      )
-    "
+    use="适合一行放多个控件且容器宽度动态变化的工具条、状态行与设置行。"
   >
-    <!-- 布局自检：打开后本页所有元素描边、溢出容器的元素标红（默认关，仅演示） -->
-    <div class="kit-demo-debug">
-      <KitSwitch v-model="debugOn" :aria-label="t('kit.gallery.debugToggle', '布局自检开关')" />
-      <KitProse muted>
-        {{ t('kit.gallery.debugOutline', '布局自检：打开后本页所有元素描边，溢出容器的元素标红') }}
-      </KitProse>
-    </div>
-    <KitDebugOutline :active="debugOn" :interval="600" />
-
     <KitWidthStage
-      :initial="720"
-      :min="240"
-      :max="1180"
-      caption="拖动右侧手柄 / 用滑块改容器宽度，看同一行怎么退化"
+      :initial="640"
+      :min="260"
+      :max="880"
+      caption="拖动右侧手柄或使用滑块改变容器宽度"
     >
-      <!-- 设置项：名字 + 滑块 + 数值框。数值框标 secondary，窄了自动收进 ⋯ -->
-      <KitSmartRow :gap="8" @state="onRowState">
-        <KitRowGroup>
-          <KitRowItem
-            kind="label"
-            :text="t('kit.gallery.masterVolume', '主音量')"
-            truncate
-            grow
-            priority="primary"
-          />
-          <KitRowItem priority="primary" :min-width="120">
-            <KitSlider
-              v-model="volume"
-              :min="0"
-              :max="100"
-              :step="1"
-              :aria-label="t('kit.gallery.masterVolume', '主音量')"
-            />
-          </KitRowItem>
-          <KitRowItem kind="number" priority="secondary" :min-width="72" :text="`${volume}%`">
-            <span class="kit-num kit-demo-value">{{ volume }}%</span>
-          </KitRowItem>
-        </KitRowGroup>
-      </KitSmartRow>
+      <div class="smart-demo-rows">
+        <div class="smart-demo-group">
+          <KitCaption>① 数值与滑块（窄宽时次要读数自动收起）</KitCaption>
+          <KitSmartRow>
+            <KitRowItem kind="label" text="主音量" truncate grow />
+            <KitRowItem :min-width="140">
+              <KitSlider v-model="volume" size="inline" :min="0" :max="100" aria-label="主音量" />
+            </KitRowItem>
+            <KitRowItem kind="number" priority="secondary" :min-width="44">
+              <span class="kit-num">{{ volume }}%</span>
+            </KitRowItem>
+          </KitSmartRow>
+        </div>
 
-      <KitProse muted class="kit-demo-state">
-        <v-icon icon="mdi-information-outline" size="14" />
-        <span>{{ stateText }}</span>
-      </KitProse>
+        <div class="smart-demo-group">
+          <KitCaption>② 次要胶囊（tertiary 优先折叠进「更多」浮层）</KitCaption>
+          <KitSmartRow>
+            <KitRowItem kind="label" text="流媒体状态" truncate grow />
+            <KitRowGroup>
+              <KitRowItem :min-width="88">
+                <KitSelect
+                  v-model="quality"
+                  size="inline"
+                  :items="qualityItems"
+                  aria-label="画质"
+                />
+              </KitRowItem>
+              <KitRowItem :min-width="44">
+                <KitSwitch v-model="enabled" size="inline" aria-label="启用流媒体" />
+              </KitRowItem>
+            </KitRowGroup>
+            <KitRowItem priority="tertiary" :min-width="82">
+              <KitChip text="延迟 12ms" tone="neutral" size="inline" />
+            </KitRowItem>
+            <KitRowItem priority="tertiary" :min-width="72">
+              <KitChip text="60 FPS" tone="primary" size="inline" />
+            </KitRowItem>
+          </KitSmartRow>
+        </div>
 
-      <!-- 次要元素整行隐藏 + 「更多」浮层 -->
-      <KitSmartRow :gap="8" :label="t('kit.gallery.secondaryRow', '次要元素（tertiary 先藏）')">
-        <KitRowItem
-          kind="label"
-          :text="t('kit.gallery.status', '状态')"
-          truncate
-          grow
-        />
-        <KitRowItem kind="control" priority="primary" :min-width="120">
-          <KitSelect
-            v-model="quality"
-            :items="qualities"
-            item-title="title"
-            item-value="value"
-            :aria-label="t('kit.gallery.quality', '画质')"
-          />
-        </KitRowItem>
-        <KitRowItem kind="control" priority="secondary" :min-width="88">
-          <KitSwitch v-model="notify" :aria-label="t('kit.gallery.notify', '通知')" />
-        </KitRowItem>
-        <KitRowItem kind="label" priority="tertiary" :text="t('kit.gallery.latency', '延迟 12ms')">
-          <KitChip :text="t('kit.gallery.latency', '延迟 12ms')" />
-        </KitRowItem>
-        <KitRowItem kind="label" priority="tertiary" :text="t('kit.gallery.fps', '60 FPS')">
-          <KitChip :text="t('kit.gallery.fps', '60 FPS')" tone="primary" />
-        </KitRowItem>
-      </KitSmartRow>
-
-      <!-- 换行退化：名字与控件不同 Group，窄了各占一行 -->
-      <KitSmartRow :gap="8" :label="t('kit.gallery.wrapRow', '换行退化（名字与控件不同组）')">
-        <KitRowItem
-          kind="label"
-          :text="t('kit.gallery.longName', '很长的设置项名称')"
-          truncate
-          grow
-          priority="primary"
-        />
-        <KitRowItem kind="control" priority="primary" :min-width="160">
-          <v-btn variant="text" prepend-icon="mdi-cog" size="default">
-            {{ t('kit.gallery.configure', '配置') }}
-          </v-btn>
-        </KitRowItem>
-        <KitRowItem kind="number" priority="secondary" :min-width="56">
-          <span class="kit-num kit-demo-value">1.4 GB</span>
-        </KitRowItem>
-      </KitSmartRow>
+        <div class="smart-demo-group">
+          <KitCaption>③ 主项换行退化（primary 永不丢失）</KitCaption>
+          <KitSmartRow>
+            <KitRowItem kind="label" text="本地缓存与索引目录配置" truncate grow />
+            <KitRowItem :min-width="96">
+              <KitButton size="sm" variant="secondary" icon="mdi-cog-outline">配置目录</KitButton>
+            </KitRowItem>
+            <KitRowItem kind="number" priority="secondary" :min-width="56">
+              <span class="kit-num">1.4 GB</span>
+            </KitRowItem>
+          </KitSmartRow>
+        </div>
+      </div>
     </KitWidthStage>
   </KitDemoCard>
 </template>
 
 <style scoped>
-/* 截断标签走 KitRowItem 的内置 KitTruncated（text prop 即全文、带揭示）。
-   不放 slot：slot 优先后 slot 作者要自己接原语——原来那个 .kit-demo-label 裸 span
-   有 ellipsis 没揭示（且曾被 v-else 吞掉不渲染，探针四档实测出现 0 次），删掉走内置路线。 */
-.kit-demo-value {
-  white-space: nowrap;
+.smart-demo-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
-.kit-demo-debug {
+.smart-demo-group {
   display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.kit-demo-state {
-  display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: 4px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--kit-divider);
+}
+
+.smart-demo-group:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
 }
 </style>

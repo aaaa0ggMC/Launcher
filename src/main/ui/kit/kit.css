@@ -1,16 +1,79 @@
-/* ---------------------------------------------------------------------------
- * kit.css —— 积木级样式（只放「没法 scoped」的那部分）。
+/* ===========================================================================
+ * @ui/kit — Cockpit Unified Design System Stylesheet
  *
- * 主题变量仍归 color_schemes / global.css：这里一律用 --v-theme-*，不写死 hex。
- * 组件自己的样式都写在各自的 <style scoped> 里；只有 KitSmartRow 的「更多」浮层
- * 是 teleport 到 body 的（为了不被祖先的 overflow:hidden 裁掉），必须用全局样式。
- * ------------------------------------------------------------------------- */
+ * 100% 主题驱动（只用 --v-theme-* 与 --kit-* 令牌，不写死任何 hex 色值），
+ * 覆盖 10 套配色方案（深色 / 亮色 / 纯黑 / 月光 / 森林 / 极光 / 玫瑰 / 羊皮纸 / 石板 / 跟随系统）
+ * 与全局 Fuse 透明/模糊设置。
+ *
+ * 架构原则：
+ *   1. 三层表面层级：Canvas (透明) → Surface (卡片/分区) → Control Well (控件槽) → Popover (浮层)
+ *   2. 一套统一控件语言：所有尺寸档（sm/inline, md/input, lg）共用圆角、边框、填充、聚焦环与动效，
+ *      彻底告别「inline 下划线 vs Vuetify outlined 大框」的视觉割裂。
+ *   3. 零 Vuetify 控件内部补丁：表单与交互控件全部由 kit 原生渲染，盒模型完全可控。
+ * ========================================================================= */
 
-/* ---------------------------------------------------------------------------
- * 玻璃材质：所有 kit 表面只用这一组变量（值由 useKitSurface 按全局
- * fuseAlpha / fuseBlur 写入，主题切换自动跟随 --v-theme-*）。
- * 不各写各的 backdrop-filter——改样式改这里。
- * ------------------------------------------------------------------------- */
+:root {
+  /* ── 间距阶（4px 基准） ── */
+  --kit-space-1: 4px;
+  --kit-space-2: 8px;
+  --kit-space-3: 12px;
+  --kit-space-4: 16px;
+  --kit-space-5: 20px;
+  --kit-space-6: 24px;
+  --kit-space-8: 32px;
+
+  /* ── 圆角阶 ── */
+  --kit-radius-xs: 4px;
+  --kit-radius-sm: 6px;
+  --kit-radius-md: 8px;
+  --kit-radius-lg: 12px;
+  --kit-radius-xl: 16px;
+  --kit-radius-pill: 999px;
+
+  /* ── 控件高度阶 ── */
+  --kit-h-sm: 32px;
+  --kit-h-md: 38px;
+  --kit-h-lg: 44px;
+
+  /* ── 字号阶 ── */
+  --kit-text-xs: 0.75rem;
+  --kit-text-sm: 0.8125rem;
+  --kit-text-base: 0.875rem;
+  --kit-text-md: 0.9375rem;
+  --kit-text-lg: 1.0625rem;
+  --kit-text-xl: 1.25rem;
+
+  /* ── 表面与边框回落值（useKitSurface 运行时会按全局配置覆盖） ── */
+  --kit-glass-alpha: 1;
+  --kit-glass-blur: 0px;
+  --kit-surface: var(--v-theme-surface);
+  --kit-surface-variant: var(--v-theme-surface-variant);
+  --kit-border: rgba(var(--v-theme-on-surface), 0.11);
+  --kit-border-strong: rgba(var(--v-theme-on-surface), 0.2);
+  --kit-divider: rgba(var(--v-theme-on-surface), 0.08);
+
+  /* ── 控件槽表面（所有输入、下拉、步进器、分段槽统一材质） ── */
+  --kit-control-bg: rgba(var(--v-theme-on-surface), 0.048);
+  --kit-control-bg-hover: rgba(var(--v-theme-on-surface), 0.08);
+  --kit-control-bg-active: rgba(var(--v-theme-on-surface), 0.11);
+  --kit-control-border: rgba(var(--v-theme-on-surface), 0.14);
+  --kit-control-border-hover: rgba(var(--v-theme-on-surface), 0.26);
+  --kit-focus-ring: 0 0 0 3px rgba(var(--v-theme-primary), 0.2);
+
+  /* ── 阴影阶 ── */
+  --kit-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.12);
+  --kit-shadow-md: 0 6px 20px rgba(0, 0, 0, 0.2);
+  --kit-shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.3);
+
+  /* ── 动效曲线 ── */
+  --kit-ease: cubic-bezier(0.2, 0, 0, 1);
+  --kit-dur-fast: 120ms;
+  --kit-dur: 180ms;
+}
+
+/* ===========================================================================
+ * 表面与浮层（Teleport 到 body 的浮层必须在全局表定义）
+ * ========================================================================= */
 .kit-surface {
   background: rgba(var(--kit-surface), var(--kit-glass-alpha));
   backdrop-filter: blur(var(--kit-glass-blur));
@@ -19,26 +82,38 @@
   color: rgb(var(--v-theme-on-surface));
 }
 
-/* 「更多」溢出浮层：被 KitSmartRow 隐藏的控件 teleport 到这里，功能不丢失 */
+.kit-glass-card {
+  border-radius: var(--kit-radius-lg);
+  padding: var(--kit-space-4);
+}
+
+/* 统一浮层面板（Select 菜单 / SmartRow 溢出面板 / 截断提示） */
+.kit-popover,
 .kit-overflow {
   position: fixed;
-  z-index: 2000;
-  min-width: 200px;
+  z-index: 2050;
+  min-width: 180px;
   max-width: min(360px, calc(100vw - 16px));
-  max-height: min(60vh, 480px);
+  max-height: min(60vh, 420px);
   overflow-y: auto;
   overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+  border-radius: var(--kit-radius-lg);
+  background: rgba(var(--kit-surface), max(var(--kit-glass-alpha), 0.94));
+  backdrop-filter: blur(max(var(--kit-glass-blur), 16px));
+  -webkit-backdrop-filter: blur(max(var(--kit-glass-blur), 16px));
+  border: 1px solid var(--kit-border-strong);
+  box-shadow: var(--kit-shadow-lg);
+  color: rgb(var(--v-theme-on-surface));
+}
+
+.kit-overflow {
+  min-width: 220px;
   gap: 8px;
   padding: 12px;
-  border-radius: 12px;
-  background: rgba(var(--kit-surface), var(--kit-glass-alpha));
-  backdrop-filter: blur(var(--kit-glass-blur));
-  -webkit-backdrop-filter: blur(var(--kit-glass-blur));
-  border: 1px solid var(--kit-border);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
-  color: rgb(var(--v-theme-on-surface));
 }
 
 .kit-overflow__head {
@@ -46,111 +121,159 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding-bottom: 4px;
-  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.08);
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--kit-divider);
 }
 
-.kit-overflow:focus {
+.kit-overflow:focus,
+.kit-popover:focus {
   outline: none;
 }
 
-/* 浮层里的行元素：恢复普通块级布局（KitRowItem 的 scoped 样式也兜了一层） */
 .kit-overflow > * {
   flex: none;
 }
 
-/* 截断揭示浮层（KitTruncated 点按出全文）：和「更多」浮层同一套玻璃样式，
-   定位走 useAnchor（页面缩放下口径一致）。SPEC「信息降级链」档 1 的触摸腿。 */
+/* Select 下拉项（Teleport 到 body，放全局表） */
+.kit-select-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: var(--kit-radius-md);
+  background: transparent;
+  color: rgb(var(--v-theme-on-surface));
+  font-family: inherit;
+  font-size: var(--kit-text-base);
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color var(--kit-dur-fast) var(--kit-ease),
+    color var(--kit-dur-fast) var(--kit-ease);
+}
+
+.kit-select-option:hover,
+.kit-select-option--focused {
+  background: var(--kit-control-bg-hover);
+}
+
+.kit-select-option--selected {
+  background: rgba(var(--v-theme-primary), 0.14);
+  color: rgb(var(--v-theme-primary));
+  font-weight: 500;
+}
+
+.kit-select-option--selected:hover,
+.kit-select-option--selected.kit-select-option--focused {
+  background: rgba(var(--v-theme-primary), 0.2);
+}
+
+.kit-select-option--disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.kit-select-option__label {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.kit-select-option__check {
+  flex: none;
+  color: rgb(var(--v-theme-primary));
+}
+
+.kit-select-empty {
+  padding: 12px 10px;
+  text-align: center;
+  font-size: var(--kit-text-sm);
+  color: rgba(var(--v-theme-on-surface-variant), 0.8);
+}
+
+/* 截断揭示浮层（KitTruncated 点按出全文） */
 .kit-truncate-tip {
   position: fixed;
   z-index: 2100;
   min-width: 120px;
   max-width: min(360px, calc(100vw - 16px));
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: rgba(var(--kit-surface), var(--kit-glass-alpha));
-  backdrop-filter: blur(var(--kit-glass-blur));
-  -webkit-backdrop-filter: blur(var(--kit-glass-blur));
-  border: 1px solid var(--kit-border);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  padding: 8px 12px;
+  border-radius: var(--kit-radius-md);
+  background: rgba(var(--kit-surface), max(var(--kit-glass-alpha), 0.96));
+  backdrop-filter: blur(max(var(--kit-glass-blur), 16px));
+  -webkit-backdrop-filter: blur(max(var(--kit-glass-blur), 16px));
+  border: 1px solid var(--kit-border-strong);
+  box-shadow: var(--kit-shadow-lg);
   color: rgb(var(--v-theme-on-surface));
-  font-size: 0.875rem;
+  font-size: var(--kit-text-sm);
   line-height: 1.5;
   white-space: normal;
   word-break: break-word;
 }
 
-/* 玻璃卡片：gallery / 需要浮起的内容面（吃全局透明与模糊配置） */
-.kit-glass-card {
-  border-radius: 12px;
-  padding: 12px;
-}
-
-.kit-setting-row__value {
-  font-size: 0.9375rem;
-  font-variant-numeric: tabular-nums;
-  /* 右对齐贴行尾（SPEC「行内对齐」数值档）：它的 item 是 flex 盒，
-     不推的话文字会留在 item 左侧、离行尾空一截（实测差 15px）。 */
-  margin-inline-start: auto;
-}
-
-/* 设置行：行标签与行内控件文字同一个字号令牌（SPEC「字号阶」设置行 = 0.9375rem）。
-   实测修复前：行标签 16px（继承 .v-application 的 1rem）而行内控件 14px——
-   用户看到的就是「下拉里的 dark 字样比同行文字小」。 */
-.kit-setting-row__label {
-  font-size: 0.9375rem;
-  line-height: 1.5;
-}
-
-/* 等宽数值（设置行右侧的数值、步进器输入）——读数不跳 */
+/* ===========================================================================
+ * 排版原语
+ * ========================================================================= */
 .kit-num {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-/* ---------------------------------------------------------------------------
- * 排版积木（P0-1：gallery 里不允许再出现未被 kit 包裹的可见元素）。
- * 全部走 --v-theme-*（10 套主题）+ 网格令牌；窄屏自动降档。
- * ------------------------------------------------------------------------- */
 .kit-title {
-  font-size: 1rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--kit-text-lg);
   font-weight: 600;
-  line-height: 1.4;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
   color: rgb(var(--v-theme-on-surface));
   min-width: 0;
 }
 
+.kit-title--page {
+  font-size: var(--kit-text-xl);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
 .kit-title--sub {
-  font-size: 0.9375rem;
+  font-size: var(--kit-text-md);
+  font-weight: 600;
 }
 
 .kit-title__icon {
-  opacity: 0.8;
+  color: rgb(var(--v-theme-primary));
+  opacity: 0.92;
   flex: none;
 }
 
 .kit-prose {
-  font-size: 0.875rem;
+  font-size: var(--kit-text-base);
   line-height: 1.6;
-  color: rgba(var(--v-theme-on-surface-variant), 0.92);
+  color: rgba(var(--v-theme-on-surface-variant), 0.95);
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
 .kit-caption {
-  font-size: 0.75rem;
+  font-size: var(--kit-text-xs);
   line-height: 1.5;
-  color: rgba(var(--v-theme-on-surface-variant), 0.8);
+  color: rgba(var(--v-theme-on-surface-variant), 0.82);
   min-width: 0;
 }
 
-/* ✓/✗ 提示行：tone=ok 用 success、warn 用 warning（不再手写图标 + 颜色） */
 .kit-hint {
   display: flex;
   align-items: flex-start;
   gap: 6px;
-  font-size: 0.8125rem;
-  line-height: 1.55;
+  font-size: var(--kit-text-sm);
+  line-height: 1.5;
   min-width: 0;
 }
 
@@ -167,34 +290,42 @@
   color: rgb(var(--v-theme-warning));
 }
 
+.kit-hint--error {
+  color: rgb(var(--v-theme-error));
+}
+
+.kit-hint--info {
+  color: rgb(var(--v-theme-info));
+}
+
 .kit-hint--plain {
   color: rgba(var(--v-theme-on-surface-variant), 0.9);
 }
 
-/* 行内代码 */
 .kit-code {
   font-family: 'Noto Sans Mono CJK SC', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.8125rem;
-  padding: 1px 5px;
-  border-radius: 4px;
+  font-size: var(--kit-text-sm);
+  padding: 2px 6px;
+  border-radius: var(--kit-radius-xs);
   background: rgba(var(--v-theme-on-surface), 0.08);
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
   color: rgb(var(--v-theme-on-surface));
   overflow-wrap: anywhere;
 }
 
-/* import 行：带图标 + 等宽，gallery 里每个积木的导入方式 */
 .kit-import {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  max-width: 100%;
   min-width: 0;
-  padding: 3px 8px;
-  border-radius: 6px;
-  background: rgba(var(--v-theme-primary), 0.1);
-  border: 1px solid rgba(var(--v-theme-primary), 0.22);
+  padding: 5px 10px;
+  border-radius: var(--kit-radius-md);
+  background: rgba(var(--v-theme-primary), 0.08);
+  border: 1px solid rgba(var(--v-theme-primary), 0.2);
   font-family: 'Noto Sans Mono CJK SC', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.75rem;
-  line-height: 1.5;
+  font-size: var(--kit-text-xs);
+  line-height: 1.45;
   color: rgb(var(--v-theme-on-surface));
   overflow-wrap: anywhere;
 }
@@ -204,280 +335,64 @@
   flex: none;
 }
 
-/* 窄屏降档：标题小一档、正文降到 caption 档、行内代码缩小 */
-@media (max-width: 720px) {
-  .kit-title {
-    font-size: 0.9375rem;
-  }
-
-  .kit-title--sub {
-    font-size: 0.875rem;
-  }
-
-  .kit-prose {
-    font-size: 0.8125rem;
-  }
-
-  .kit-code {
-    font-size: 0.75rem;
-  }
-
-  .kit-import {
-    font-size: 0.6875rem;
-  }
-}
-
-/* ---------------------------------------------------------------------------
- * 布局自检（KitDebugOutline，默认关）：所有元素描边 + 溢出容器的元素标红。
- * 打开方式：gallery「UI 库」第一项顶部的「布局自检」开关。
- * ------------------------------------------------------------------------- */
-.kit-debug-on * {
-  outline: 1px solid rgba(var(--v-theme-primary), 0.3);
-  outline-offset: -1px;
-}
-
-/* 只标真正被裁的那一个元素（不加后代规则——那会把「一个容器溢出」放大成整页全红） */
-.kit-debug-on .kit-debug-overflow {
-  outline: 1px solid rgb(var(--v-theme-error)) !important;
-  outline-offset: -1px;
-  background: rgba(var(--v-theme-error), 0.14) !important;
-}
-
-/* ---------------------------------------------------------------------------
- * 控件层（KitTextField / KitSelect / KitSlider / KitSwitch / KitNumberStepper）
- *
- * 两档盒模型（SPEC「密度阶」）：
- *   input 档（44px，对话框 / 独立表单）——继续用 Vuetify 的 v-text-field / v-select
- *     原装外观（有 outline、有 label，Vuetify 的网格是对的）。只碰 .v-field 根类
- *     （公开的组件根类，不是 __internal 子元素）：圆角、玻璃面、字号、描边不透明度。
- *   inline 档（35px，设置行）——**kit 自己的 markup**：一个 flex 行 + 原生 <input> +
- *     自绘单位 / 自绘按钮。盒模型完全归我们，对齐 / 尺寸 / 单位位置从此是确定的，
- *     不依赖 Vuetify 任何内部类。扒掉 outline 却留着它为 outline 服务的那套网格和
- *     内边距，只会在别人的盒模型里打补丁、补丁互相打架（那次「彻底回归」的由来）。
- *
- * SPEC 禁令：**inline 档的自建盒模型优先，禁止为 inline 档去覆盖 Vuetify 内部类**。
- * 唯一例外是滑块（v-slider 是唯一还得用 Vuetify 的 inline 控件），见下面白名单注释。
- * ------------------------------------------------------------------------- */
-
-/* 控件根盒：flex + 中线对齐（--kit-field-align 由组件的 align prop 写入，默认 center） */
+/* ===========================================================================
+ * 控件通用根盒与行内对齐
+ * ========================================================================= */
 .kit-control {
   display: flex;
   align-items: var(--kit-field-align, center);
   min-width: 0;
-  min-height: 44px;
-  /* 自绘底线（inline 档的 1px border-bottom）算进高度里，否则带边框的控件比不带的高 1px */
+  min-height: var(--kit-h-md);
   box-sizing: border-box;
-  /* 字号锚在 body-2（0.875rem）：Vuetify 的控件高度由字号推算，不锚住就会随宿主字号漂 */
-  font-size: calc(0.875rem * var(--kit-fit-scale, 1));
+  font-size: calc(var(--kit-text-base) * var(--kit-fit-scale, 1));
+  color: rgb(var(--v-theme-on-surface));
 }
 
-/* ── input 档：只碰 .v-field 根类（公开根类，非 __internal）────────────────── */
-.kit-control .v-field {
-  border-radius: 8px;
-  background: rgba(var(--kit-surface), var(--kit-glass-alpha));
-  backdrop-filter: blur(var(--kit-glass-blur));
-  -webkit-backdrop-filter: blur(var(--kit-glass-blur));
-  /* Vuetify 暴露的 CSS 变量（VField.sass:324），在根类上改即可，不用碰 __outline */
-  --v-field-border-opacity: 0.28;
-  /* 80% 内容率：useFitBox 量出的 scale 从这里注入（Vuetify 把字号写在 .v-field 上） */
-  font-size: calc(0.875rem * var(--kit-fit-scale, 1));
-}
-
-/* ── inline 档：kit 自建 flex 行（不碰任何 Vuetify 内部类）────────────────────
-   注意 CSS 里的 px 是**布局像素**，界面缩放（uiScale 1.1）会把视觉尺寸再乘 1.1：
-   布局 32px → 视觉 35px。SPEC 密度阶记的是视觉值（用户看到的）。 */
+.kit-control--sm,
 .kit-control--inline {
-  min-height: 32px;
-  /* 自绘底线：替代 Vuetify 的 underlined 变体（那个变体会改 affix 对齐） */
-  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.28);
+  min-height: var(--kit-h-sm);
 }
 
-.kit-control--inline:focus-within {
-  border-bottom-color: rgb(var(--v-theme-primary));
+.kit-control--lg {
+  min-height: var(--kit-h-lg);
+}
+
+.kit-control--fill {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
 }
 
 .kit-inline-row {
   display: flex;
   align-items: var(--kit-field-align, center);
-  gap: 2px;
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-/* 原生 input：盒模型完全归我们 */
-.kit-inline-input {
-  flex: 1 1 auto;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  line-height: inherit;
-  outline: none;
-}
-
-.kit-inline-input::placeholder {
-  color: rgba(var(--v-theme-on-surface), 0.5);
-}
-
-.kit-inline-input:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-/* 数值：右对齐 + 等宽 + 位宽随字号（em），单位紧贴、位数变化不位移 */
-.kit-inline-input--num {
-  flex: 0 0 auto;
-  width: 4em;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-/* 自绘单位：紧贴数字（父盒是 kit 自己的 flex 行，没有 Vuetify 的 affix 间隙） */
-.kit-unit {
-  margin: 0;
-  padding: 0;
-  line-height: inherit;
-  font-size: inherit;
-  white-space: nowrap;
-  opacity: 0.85;
-}
-
-/* inline 档下拉触发器（kit 自绘，v-menu 只负责菜单行为） */
-.kit-inline-select {
-  display: flex;
-  align-items: center;
   gap: 4px;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  line-height: inherit;
-  cursor: pointer;
-}
-
-/* .kit-inline-select__text 的省略号样式归 KitTruncated 原语（类挂在原语根上），
-   这里不再重复写——重复就是两份会漂的实现（chip.test.ts 钉的口径）。 */
-
-.kit-inline-select__arrow {
-  flex: 0 0 auto;
-  opacity: 0.7;
-  font-size: 0.875em;
-}
-
-/* inline 档菜单（v-list 是公开组件，用公开类配色） */
-.kit-inline-menu {
-  max-height: 60vh;
-  overflow-y: auto;
-}
-
-/* ── 滑块（唯一还得用 Vuetify 的 inline 控件）────────────────────────────────
-   白名单说明（为什么不能删）：v-slider 没有 kit 自绘替代品（轨道填充、圆点拖拽、
-   键盘可达性都重写不划算），所以保留**最小限度**的内部覆盖：
-   ① 轨道 4px / 圆点 16px——尺寸从网格令牌算，删了就用 Vuetify 默认 6px/20px，和
-      行内其它控件不成比例；
-   ② .kit-control--fill 让根盒吃满控件槽——v-slider 默认没有 flex/width，在 flex 容器里
-      按内容宽收缩，轨道会溢出盒子被裁（用户看到过「右边一个点」）；
-   ③ .kit-control .v-slider { min-height } ——把滑块拉到和行内其它控件同高。
-   除此之外不碰 v-slider 任何内部结构（对齐由我们自己的 flex 盒保证）。 */
-.kit-control .v-slider {
-  /* min-height 只是下限——Vuetify 的 compact 滑块自己就有 39px，会把行撑高。
-     钉高度（打在 .v-slider 根类上，不碰它的子元素）让行内档统一。
-     布局 32px → 视觉 35px（zoom 1.1）。 */
-  height: 32px;
-}
-
-.kit-control--fill {
   flex: 1 1 auto;
   min-width: 0;
 }
 
-.kit-control--fill .v-slider {
-  flex: 1 1 auto;
-  min-width: 0;
+.kit-setting-row__label {
+  font-size: var(--kit-text-base);
+  font-weight: 500;
+  line-height: 1.45;
+  color: rgb(var(--v-theme-on-surface));
 }
 
-.kit-control .v-slider-track {
-  height: 4px;
+.kit-setting-row__desc {
+  font-size: var(--kit-text-xs);
+  line-height: 1.45;
+  color: rgba(var(--v-theme-on-surface-variant), 0.85);
 }
 
-.kit-control .v-slider-thumb,
-.kit-control .v-slider-thumb__surface {
-  width: 16px;
-  height: 16px;
+.kit-setting-row__value {
+  font-size: var(--kit-text-sm);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: rgba(var(--v-theme-on-surface-variant), 0.95);
+  margin-inline-start: auto;
 }
 
-/* ── 开关：不碰 .v-selection-control__* 内部类────────────────────────────────
-   以前把 wrapper 拉到 44px 是为了防「轨道被 .kit-row-item 的 overflow:hidden 裁掉」。
-   现在从根上治：.kit-row-item 只有真需要截断的项才 overflow:hidden（见「智能行」），
-   控件项不裁，Vuetify 轨道那 ~5px 的故意越界就裁不到它。 */
-.kit-control .v-switch,
-.kit-control .v-selection-control {
-  min-height: 32px;
-}
-
-/* ── 步进器：inline 档是 kit 自建行；input 档继续用 v-text-field ─────────────── */
-.kit-stepper__btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 40px;
-  min-height: 32px;
-  padding: 0;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-}
-
-.kit-stepper__btn:hover {
-  background: rgba(var(--v-theme-on-surface), 0.08);
-}
-
-.kit-stepper__btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.kit-stepper__field {
-  flex: 0 0 auto;
-}
-
-/* 窄屏：控件降一档（SPEC「密度阶」tight 档） */
-@media (max-width: 720px) {
-  .kit-control {
-    min-height: 36px;
-  }
-
-  /* tight 档控件必须真到 36：Vuetify .v-field（v-select / v-text-field）内容高 40，
-     min-height 压不住 → 同行里下拉 40 开关 36 滑块 36（探针第 4 类实测高差 4px，
-     「同类元素尺寸不一致」）。字段是单行的，定高 36 正好贴档。 */
-  .kit-control .v-field {
-    height: 36px;
-  }
-
-  .kit-control--inline {
-    min-height: 28px;
-  }
-
-  .kit-control .v-slider {
-    height: 28px;
-  }
-
-  .kit-stepper__btn {
-    min-height: 28px;
-  }
-}
-
-/* 行内对齐（SPEC「行内对齐」）：默认 center，可用组件 align prop 覆盖。
-   走 CSS 变量链：元素没传 align 时跟行的，行没传时回落 center——
-   覆盖因此是少数、有理由、看得见（自检里会标出来）。 */
+/* ── 行内对齐变量链 ── */
 .kit-smart-row__line {
   align-items: var(--kit-row-align, center);
 }
@@ -486,9 +401,43 @@
   align-self: var(--kit-item-align, var(--kit-row-align, center));
 }
 
-/* 布局自检 · 行内对齐视图（KitDebugOutline mode 含 align，默认关）：
-   行中线用虚线画出来，偏差 >1px 的元素标黄并把偏差写在 data-kit-align-dev 里，
-   覆盖了行默认对齐的标紫（自检默认只标「偏离默认」的，覆盖的另标）。 */
+/* ── 窄屏适配 ── */
+@media (max-width: 720px) {
+  .kit-title {
+    font-size: var(--kit-text-md);
+  }
+
+  .kit-title--page {
+    font-size: var(--kit-text-lg);
+  }
+
+  .kit-title--sub {
+    font-size: var(--kit-text-base);
+  }
+
+  .kit-prose {
+    font-size: var(--kit-text-sm);
+  }
+
+  .kit-code {
+    font-size: var(--kit-text-xs);
+  }
+}
+
+/* ===========================================================================
+ * 布局自检（KitDebugOutline，默认关闭）
+ * ========================================================================= */
+.kit-debug-on * {
+  outline: 1px solid rgba(var(--v-theme-primary), 0.3);
+  outline-offset: -1px;
+}
+
+.kit-debug-on .kit-debug-overflow {
+  outline: 1px solid rgb(var(--v-theme-error)) !important;
+  outline-offset: -1px;
+  background: rgba(var(--v-theme-error), 0.14) !important;
+}
+
 .kit-debug-on .kit-debug-align {
   outline: 1px dashed rgba(var(--v-theme-primary), 0.5);
   outline-offset: 0;
@@ -508,20 +457,16 @@
   outline: 1px solid rgb(var(--v-theme-error)) !important;
 }
 
-/* 左缘 / 右缘不齐：同一条行里换行后首个元素左缘不同线、或末个元素右缘不贴行尾 */
 .kit-debug-on .kit-debug-edge--bad {
   outline: 1px dotted rgb(var(--v-theme-error)) !important;
   outline-offset: 1px;
 }
 
-/* 截断标记（SPEC「信息降级链」自检腿）：被 ellipsis 的元素描一种边，
-   让用户一眼看出「这页哪里有信息被降级」——降级不可怕，看不见才可怕 */
 .kit-debug-on .kit-debug-truncated {
   outline: 1px dashed rgb(var(--v-theme-info)) !important;
   outline-offset: -1px;
 }
 
-/* 同类不同尺寸：同一行里同 kind 的元素高度不一致（差异只能来自密度阶） */
 .kit-debug-on .kit-debug-size--bad {
   outline: 1px dashed rgb(var(--v-theme-warning)) !important;
   outline-offset: 2px;

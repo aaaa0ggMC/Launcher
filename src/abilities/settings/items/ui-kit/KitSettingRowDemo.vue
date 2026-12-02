@@ -1,205 +1,138 @@
 <script setup lang="ts">
 /**
- * 画廊 · KitSettingRow —— 设置行 `[名字][控件][数值]`，三档宽度并排。
- * 三条同一份数据、三个固定宽度：宽屏滑块 + 数值、中屏步进器 + 数值、窄屏步进器（数值收起）。
+ * 画廊 · KitSettingRow —— 设置行标准组合（宽栏与窄栏实时对比）。
  */
-import { computed, inject, ref } from 'vue'
-import type { Ref } from 'vue'
-import { KitGrid, KitSelect, KitSettingRow } from '@ui/kit'
-import { translate } from '@ui/i18n'
+import { ref } from 'vue'
+import {
+  KitButton,
+  KitCaption,
+  KitCard,
+  KitGrid,
+  KitSelect,
+  KitSettingRow,
+  KitSwitch,
+  KitTitle
+} from '@ui/kit'
 import KitDemoCard from './KitDemoCard.vue'
 
-const uiLang = inject('cockpit:lang', ref('zh')) as Ref<string>
-const t = (key: string, fallback?: string): string => translate(uiLang.value, key, fallback)
-
-const volume = ref(42)
+const volume = ref(62)
 const scale = ref(110)
 const scheme = ref('dark')
-/** 选项标题故意放一条超长的：inline 触发器被压窄时会 ellipsis——截断必须可揭示
- *  （SPEC 信息降级链档 1），画廊拿它当活体样本（和标签的「很长的设置项名称」同思路）。 */
+const hwAccel = ref(true)
+
 const schemes = [
-  { title: 'dark · 深色主题（超长选项标题：截断时必须能揭示全文）', value: 'dark' },
-  'light',
-  'pureblack',
-  'moonlight',
-  'forest',
-  'aurora'
+  { title: '深色 · Dark（超长选项示例：截断后可悬浮或点按揭示全文）', value: 'dark' },
+  { title: '亮色 · Light', value: 'light' },
+  { title: '月光 · Moonlight', value: 'moonlight' },
+  { title: '森林 · Forest', value: 'forest' },
+  { title: '极光 · Aurora', value: 'aurora' }
 ]
-
-/** 三档并排：宽 / 中 / 窄。列宽按 480:320:232 的比例（fr），容器变窄时同比收缩，
- *  等高 + 底部留白一致由 KitGrid 的 align-stretch 与栏距令牌保证。
- *  每档都自述当前状态（state）：拆两行是引擎设计好的退化，不是坏了——
- *   宽/中：一行 `[标签][控件][数值]`；窄：标签独占一行、控件落第二行，数值（secondary）
- *   装不下先收进行尾「更多」。 */
-const stages = computed(() => [
-  {
-    width: 480,
-    narrow: false,
-    label: t('kit.gallery.wide', '宽'),
-    state: t('kit.gallery.settingRow.stateWide', '一行：标签 + 控件 + 数值')
-  },
-  {
-    width: 320,
-    narrow: false,
-    label: t('kit.gallery.mid', '中'),
-    state: t('kit.gallery.settingRow.stateMid', '一行：标签 + 步进器 + 数值（滑块换步进器）')
-  },
-  {
-    width: 232,
-    narrow: true,
-    label: t('kit.gallery.tight', '窄'),
-    state: t(
-      'kit.gallery.settingRow.stateTight',
-      '窄屏退化：标签独占一行，控件落第二行（刻意设计）'
-    )
-  }
-])
-
-/** 每行的对齐档标记（SPEC「行内对齐」：下拉/输入=左，数值=右） */
-const alignTags = computed(() => ({
-  slider: t('kit.gallery.alignLeft', '值·左'),
-  num: t('kit.gallery.alignRight', '值·右'),
-  select: t('kit.gallery.alignLeft', '值·左'),
-  btn: t('kit.gallery.alignLeft', '值·左')
-}))
 </script>
 
 <template>
   <KitDemoCard
-    :title="t('kit.gallery.settingRow.title', 'KitSettingRow · 设置行')"
+    title="KitSettingRow · 统一设置行"
+    subtitle="左文右控的规范化设置行：宽屏单行对齐、窄屏自动折行并切换滑块为步进器，不再出现重复数值或错位底线。"
+    icon="mdi-tune-variant"
     import-path="@ui/kit"
-    :import-names="['KitSettingRow', 'KitNumberStepper']"
-    :use="
-      t(
-        'kit.gallery.settingRow.use',
-        '设置项的标准形态：名字 + 控件 + 数值。内置「禁通栏 slider、移动端默认步进器」两条硬禁令，直接挂进设置页的 v-row/v-col 网格。'
-      )
-    "
-    :avoid="
-      t(
-        'kit.gallery.settingRow.avoid',
-        '不要在设置页手写 justify-space-between + v-slider 三件套——那是仓里 140 处的重复来源。'
-      )
-    "
+    :import-names="['KitSettingRow', 'KitSwitch', 'KitSelect', 'KitButton']"
+    use="所有设置页条目统一用 KitSettingRow，天然保持标签字号、说明灰阶、控件高度与分割线一致。"
   >
-    <KitGrid cols="minmax(0, 1.55fr) minmax(0, 1.03fr) minmax(0, 0.75fr)" :gap="12">
-      <div v-for="s in stages" :key="s.width" class="kit-demo-stagecol">
-        <div class="kit-demo-stagecol__head">
-          <span>{{ s.label }} · {{ s.width }}px</span>
-          <span class="kit-demo-stagecol__state">{{ s.state }}</span>
+    <KitGrid cols="minmax(0, 1.4fr) minmax(0, 1fr)" :gap="14">
+      <KitCard variant="subtle" padding="md">
+        <div class="sr-head">
+          <KitTitle level="sub">桌面宽栏</KitTitle>
+          <KitCaption>单行排布 · 滑块带右侧读数</KitCaption>
         </div>
-        <div class="kit-demo-stagecol__box" :style="{ maxWidth: `${s.width}px` }">
-          <div class="kit-demo-tagged">
-            <KitSettingRow
-              v-model="volume"
-              :label="t('kit.gallery.masterVolume', '主音量')"
-              :min="0"
-              :max="100"
-              unit="%"
-              slider
-              :narrow="s.narrow"
-              :hint="t('kit.gallery.settingRow.hint', '拖动或点 ± 都能改')"
-            />
-            <span class="kit-demo-tagged__tag">{{ alignTags.slider }}</span>
-          </div>
-          <div class="kit-demo-tagged">
-            <KitSettingRow
-              v-model="scale"
-              :label="t('kit.gallery.uiScale', '界面缩放')"
-              :min="80"
-              :max="180"
-              :step="10"
-              unit="%"
-              :narrow="s.narrow"
-            />
-            <span class="kit-demo-tagged__tag">{{ alignTags.num }}</span>
-          </div>
-          <div class="kit-demo-tagged">
-            <KitSettingRow
-              :label="t('kit.gallery.theme', '配色方案')"
-              :desc="t('kit.gallery.settingRow.themeDesc', '长选项标题：截断时点按或悬浮看全文')"
-              :narrow="s.narrow"
-            >
-              <KitSelect
-                v-model="scheme"
-                :items="schemes"
-                :aria-label="t('kit.gallery.theme', '配色方案')"
-              />
-            </KitSettingRow>
-            <span class="kit-demo-tagged__tag">{{ alignTags.select }}</span>
-          </div>
-          <div class="kit-demo-tagged">
-            <KitSettingRow
-              :label="t('kit.gallery.optionalRow', '可整行隐藏的次要设置')"
-              secondary
-              :narrow="s.narrow"
-              value="1.4 GB"
-            >
-              <v-btn variant="text" prepend-icon="mdi-folder-open-outline" size="default">
-                {{ t('kit.gallery.pickDir', '选择目录') }}
-              </v-btn>
-            </KitSettingRow>
-            <span class="kit-demo-tagged__tag">{{ alignTags.btn }}</span>
-          </div>
+        <div class="sr-list">
+          <KitSettingRow
+            v-model="volume"
+            label="主音量"
+            desc="全局提示音与媒体输出基准"
+            :min="0"
+            :max="100"
+            unit="%"
+            slider
+            divider
+            :narrow="false"
+          />
+          <KitSettingRow
+            v-model="scale"
+            label="界面缩放"
+            desc="步进器内置读数，不再右侧重复显示"
+            :min="80"
+            :max="180"
+            :step="10"
+            unit="%"
+            divider
+            :narrow="false"
+          />
+          <KitSettingRow label="配色方案" desc="10 套主题实时切换" divider :narrow="false">
+            <KitSelect v-model="scheme" :items="schemes" aria-label="配色方案" />
+          </KitSettingRow>
+          <KitSettingRow label="硬件加速" desc="启用 GPU 合成与玻璃模糊" divider :narrow="false">
+            <KitSwitch v-model="hwAccel" aria-label="硬件加速" />
+          </KitSettingRow>
+          <KitSettingRow label="缓存目录" value="1.4 GB" :narrow="false">
+            <KitButton size="sm" variant="secondary" icon="mdi-folder-open-outline">
+              选择目录
+            </KitButton>
+          </KitSettingRow>
         </div>
-      </div>
+      </KitCard>
+
+      <KitCard variant="subtle" padding="md">
+        <div class="sr-head">
+          <KitTitle level="sub">窄屏 / 移动档</KitTitle>
+          <KitCaption>滑块自动退化为步进器 · 触控友好</KitCaption>
+        </div>
+        <div class="sr-list">
+          <KitSettingRow
+            v-model="volume"
+            label="主音量"
+            :min="0"
+            :max="100"
+            unit="%"
+            slider
+            divider
+            :narrow="true"
+          />
+          <KitSettingRow
+            v-model="scale"
+            label="界面缩放"
+            :min="80"
+            :max="180"
+            :step="10"
+            unit="%"
+            divider
+            :narrow="true"
+          />
+          <KitSettingRow label="配色方案" divider :narrow="true">
+            <KitSelect v-model="scheme" :items="schemes" aria-label="配色方案" />
+          </KitSettingRow>
+          <KitSettingRow label="硬件加速" :narrow="true">
+            <KitSwitch v-model="hwAccel" aria-label="硬件加速" />
+          </KitSettingRow>
+        </div>
+      </KitCard>
     </KitGrid>
   </KitDemoCard>
 </template>
 
 <style scoped>
-.kit-demo-stagecol {
+.sr-head {
   display: flex;
-  flex-direction: column;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
   gap: 6px;
-  min-width: 0;
-  /* 等高：KitGrid 的 align-stretch 已经把列拉成一样高，这里把内容往下推 */
-  height: 100%;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--kit-divider);
 }
 
-/* 每档自述状态：拆两行是刻意退化，不是坏了 */
-.kit-demo-stagecol__head {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.kit-demo-stagecol__state {
-  font-size: 0.6875rem;
-  line-height: 1.4;
-  opacity: 0.7;
-}
-
-/* 行尾对齐档小标记：绝对定位浮在行尾，不占行宽（列宽宣称值不变） */
-.kit-demo-tagged {
-  position: relative;
-}
-
-.kit-demo-tagged__tag {
-  position: absolute;
-  right: 0;
-  bottom: -1px;
-  padding: 0 3px;
-  border-radius: 3px;
-  font-size: 0.625rem;
-  line-height: 1.5;
-  opacity: 0.75;
-  background: rgba(var(--v-theme-on-surface), 0.1);
-  pointer-events: none;
-}
-
-.kit-demo-stagecol__box {
-  flex: 1 1 auto;
-  max-width: 100%;
-  min-width: 0;
+.sr-list {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  /* 底部留白 = 一个栏距（2 个网格单位）：三列一致，最后一项不贴底边 */
-  padding: 8px 8px 8px;
-  border-radius: 8px;
-  border: 1px solid rgba(var(--v-theme-on-surface), 0.1);
-  background: rgba(var(--kit-surface), var(--kit-glass-alpha));
-  backdrop-filter: blur(var(--kit-glass-blur));
 }
 </style>
