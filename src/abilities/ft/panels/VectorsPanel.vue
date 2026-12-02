@@ -4,6 +4,7 @@ import type { Ref } from 'vue'
 import type { FtUiState, FtVector } from '../types'
 import { translate } from '@ui/i18n'
 import { copyExportText, pickExportTarget } from '@ui/composables/export'
+import { KitAlert, KitButton } from '@ui/kit'
 
 const state = inject('ft:state') as FtUiState
 const apply = inject('ft:applyVectors') as (
@@ -185,15 +186,21 @@ async function exportVectors(): Promise<void> {
 <template>
   <div class="vec-edit">
     <div class="vec-edit__actions">
-      <v-btn variant="tonal" prepend-icon="mdi-check" @click="update">
+      <KitButton variant="tonal" size="sm" icon="mdi-check" @click="update">
         {{ t('ft.edit.update') }}
-      </v-btn>
-      <v-btn variant="tonal" prepend-icon="mdi-file-import" :loading="loading" @click="loadFile">
+      </KitButton>
+      <KitButton
+        variant="secondary"
+        size="sm"
+        icon="mdi-file-import"
+        :loading="loading"
+        @click="loadFile"
+      >
         {{ t('ft.edit.loadFile') }}
-      </v-btn>
+      </KitButton>
     </div>
 
-    <div v-if="error" class="vec-edit__error">{{ error }}</div>
+    <KitAlert v-if="error" tone="error">{{ error }}</KitAlert>
 
     <div class="vec-table">
       <div class="vec-table__hint">{{ t('ft.edit.axisHint') }}</div>
@@ -215,16 +222,14 @@ async function exportVectors(): Promise<void> {
             <input v-model="r.period" class="vec-input" inputmode="decimal" spellcheck="false" />
             <input v-model="r.theta0" class="vec-input" inputmode="decimal" spellcheck="false" />
             <input v-model="r.phi0" class="vec-input" inputmode="decimal" spellcheck="false" />
-            <v-btn
-              icon
-              size="x-small"
-              variant="text"
-              color="error"
+            <KitButton
+              icon-only
+              size="sm"
+              variant="ghost"
+              icon="mdi-close"
               :title="t('ft.edit.removeRow')"
               @click="removeRow(i)"
-            >
-              <v-icon size="14">mdi-close</v-icon>
-            </v-btn>
+            />
           </div>
           <div v-if="draft.length === 0" class="vec-table__empty">
             {{ t('ft.edit.empty') }}
@@ -234,14 +239,20 @@ async function exportVectors(): Promise<void> {
     </div>
 
     <div class="vec-edit__add">
-      <v-btn variant="tonal" prepend-icon="mdi-plus" @click="addRow">
+      <KitButton variant="secondary" size="sm" icon="mdi-plus" @click="addRow">
         {{ t('ft.edit.addRow') }}
-      </v-btn>
+      </KitButton>
     </div>
     <div class="vec-edit__export">
-      <v-btn variant="tonal" prepend-icon="mdi-export" :loading="exporting" @click="exportVectors">
+      <KitButton
+        variant="secondary"
+        size="sm"
+        icon="mdi-export"
+        :loading="exporting"
+        @click="exportVectors"
+      >
         {{ t('ft.edit.export') }}
-      </v-btn>
+      </KitButton>
     </div>
   </div>
 </template>
@@ -316,7 +327,7 @@ async function exportVectors(): Promise<void> {
 .vec-table__head,
 .vec-table__row {
   display: grid;
-  grid-template-columns: 1.6rem 1fr 1fr 1fr 1fr 1fr 1.6rem;
+  grid-template-columns: 1.6rem 1fr 1fr 1fr 1fr 1fr 2rem;
   gap: 6px;
   align-items: center;
 }

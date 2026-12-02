@@ -3,6 +3,7 @@ import { inject, ref } from 'vue'
 import type { Ref } from 'vue'
 import type { FtUiState } from '../types'
 import { translate } from '@ui/i18n'
+import { KitButton } from '@ui/kit'
 
 export interface FtPresetMeta {
   name: string
@@ -33,19 +34,19 @@ const PRESET_ICONS: Record<string, string> = {
 
 <template>
   <div class="preset-grid">
-    <v-btn
+    <KitButton
       v-for="p in presets"
       :key="p.name"
-      variant="tonal"
-      :color="state.currentPreset === p.name ? 'primary' : ''"
+      :variant="state.currentPreset === p.name ? 'tonal' : 'secondary'"
+      :active="state.currentPreset === p.name"
+      :icon="PRESET_ICONS[p.name]"
       :loading="loading && state.currentPreset === p.name"
       :title="t('ft.presetDesc.' + p.name, p.description)"
-      class="preset-btn"
+      block
       @click="loadPreset(p.name)"
     >
-      <v-icon v-if="PRESET_ICONS[p.name]" start :size="18">{{ PRESET_ICONS[p.name] }}</v-icon>
-      <span class="preset-btn__label">{{ t('ft.preset.' + p.name, p.name) }}</span>
-    </v-btn>
+      {{ t('ft.preset.' + p.name, p.name) }}
+    </KitButton>
   </div>
 </template>
 
@@ -53,18 +54,6 @@ const PRESET_ICONS: Record<string, string> = {
 .preset-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-
-.preset-btn {
-  width: 100%;
-  min-height: 44px;
-  padding-inline: 12px;
-}
-
-.preset-btn__label {
-  font-size: 0.9rem;
-  font-weight: 500;
-  letter-spacing: 0.02em;
+  gap: 8px;
 }
 </style>

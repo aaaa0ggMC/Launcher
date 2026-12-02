@@ -3,6 +3,7 @@ import { inject, ref } from 'vue'
 import type { Ref } from 'vue'
 import type { FtUiState } from '../types'
 import { translate } from '@ui/i18n'
+import { KitButton, KitCheckbox, KitSlider, KitSwitch } from '@ui/kit'
 
 const state = inject('ft:state') as FtUiState
 const emit = defineEmits<{ repaint: []; resetView: [] }>()
@@ -15,81 +16,41 @@ const t = (key: string, fallback?: string): string => translate(uiLang.value, ke
   <div class="d-flex flex-column ga-3">
     <!-- playback row -->
     <div class="ctrl-actions">
-      <v-btn
-        variant="tonal"
-        :color="state.running ? '' : 'success'"
-        :prepend-icon="state.running ? 'mdi-pause' : 'mdi-play'"
+      <KitButton
+        :variant="state.running ? 'secondary' : 'primary'"
+        :icon="state.running ? 'mdi-pause' : 'mdi-play'"
         class="ctrl-actions__primary"
         @click="state.running = !state.running"
       >
         {{ state.running ? t('ft.ctrl.pause') : t('ft.ctrl.play') }}
-      </v-btn>
-      <v-btn variant="tonal" prepend-icon="mdi-eraser" @click="emit('repaint')">
+      </KitButton>
+      <KitButton variant="secondary" icon="mdi-eraser" @click="emit('repaint')">
         {{ t('ft.ctrl.repaint') }}
-      </v-btn>
-      <v-btn variant="tonal" prepend-icon="mdi-crosshairs-gps" @click="emit('resetView')">
+      </KitButton>
+      <KitButton variant="secondary" icon="mdi-crosshairs-gps" @click="emit('resetView')">
         {{ t('ft.ctrl.resetView') }}
-      </v-btn>
+      </KitButton>
     </div>
 
     <!-- toggles -->
-    <div class="d-flex flex-column ga-1">
-      <v-switch
-        v-model="state.follow"
-        density="compact"
-        hide-details
-        color="primary"
-        :label="t('ft.ctrl.follow')"
-      />
-      <v-switch
-        v-model="state.neon"
-        density="compact"
-        hide-details
-        color="primary"
-        :label="t('ft.ctrl.neon')"
-      />
-      <v-switch
+    <div class="d-flex flex-column ga-2">
+      <KitSwitch v-model="state.follow" size="sm" :label="t('ft.ctrl.follow')" />
+      <KitSwitch v-model="state.neon" size="sm" :label="t('ft.ctrl.neon')" />
+      <KitSwitch
         :model-value="state.mode === '3d'"
-        density="compact"
-        hide-details
-        color="primary"
+        size="sm"
         :label="t('ft.ctrl.mode3d')"
         @update:model-value="state.mode = $event ? '3d' : '2d'"
       />
     </div>
 
     <!-- display toggles -->
-    <div class="d-flex flex-wrap ga-1">
-      <v-checkbox
-        v-model="state.show.vectors"
-        density="compact"
-        hide-details
-        :label="t('ft.ctrl.vectors')"
-      />
-      <v-checkbox
-        v-model="state.show.cover"
-        density="compact"
-        hide-details
-        :label="t('ft.ctrl.cover')"
-      />
-      <v-checkbox
-        v-model="state.show.coords"
-        density="compact"
-        hide-details
-        :label="t('ft.ctrl.coords')"
-      />
-      <v-checkbox
-        v-model="state.show.track"
-        density="compact"
-        hide-details
-        :label="t('ft.ctrl.track')"
-      />
-      <v-checkbox
-        v-model="state.show.final"
-        density="compact"
-        hide-details
-        :label="t('ft.ctrl.final')"
-      />
+    <div class="d-flex flex-wrap ga-3">
+      <KitCheckbox v-model="state.show.vectors" :label="t('ft.ctrl.vectors')" />
+      <KitCheckbox v-model="state.show.cover" :label="t('ft.ctrl.cover')" />
+      <KitCheckbox v-model="state.show.coords" :label="t('ft.ctrl.coords')" />
+      <KitCheckbox v-model="state.show.track" :label="t('ft.ctrl.track')" />
+      <KitCheckbox v-model="state.show.final" :label="t('ft.ctrl.final')" />
     </div>
 
     <!-- sliders -->
@@ -99,30 +60,14 @@ const t = (key: string, fallback?: string): string => translate(uiLang.value, ke
           <span class="ft-slider__label">{{ t('ft.ctrl.speed') }}</span>
           <span class="ft-slider__value font-family-mono">{{ state.runSpeed.toFixed(2) }}</span>
         </div>
-        <v-slider
-          v-model="state.runSpeed"
-          :min="0.05"
-          :max="4"
-          :step="0.05"
-          color="primary"
-          density="compact"
-          hide-details
-        />
+        <KitSlider v-model="state.runSpeed" size="sm" :min="0.05" :max="4" :step="0.05" />
       </div>
       <div class="ft-slider">
         <div class="ft-slider__head">
           <span class="ft-slider__label">{{ t('ft.ctrl.pointsLimit') }}</span>
           <span class="ft-slider__value font-family-mono">{{ state.verticesLimit }}</span>
         </div>
-        <v-slider
-          v-model="state.verticesLimit"
-          :min="200"
-          :max="8000"
-          :step="200"
-          color="primary"
-          density="compact"
-          hide-details
-        />
+        <KitSlider v-model="state.verticesLimit" size="sm" :min="200" :max="8000" :step="200" />
       </div>
     </div>
   </div>
@@ -164,10 +109,6 @@ const t = (key: string, fallback?: string): string => translate(uiLang.value, ke
 .ft-slider__value {
   font-size: 0.875rem;
   color: rgba(var(--v-theme-on-surface-variant), 0.9);
-}
-
-.ft-slider :deep(.v-slider) {
-  margin: 0;
 }
 
 /* Narrow screens (≤720px): two columns of text buttons do not fit a phone,

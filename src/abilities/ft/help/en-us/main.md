@@ -30,19 +30,19 @@ directly.
 | Area             | Where                              | Description                                                       |
 | ---------------- | ---------------------------------- | ----------------------------------------------------------------- |
 | Canvas           | Left side (about 2/3 of the width) | Main view, origin centered; the chain and track render here       |
-| Floating toolbar | Top-left of the canvas             | Icon buttons (below; a Touch rotate icon joins them in 3D)             |
+| Floating toolbar | Top-left of the canvas             | Icon buttons (below; a Touch rotate icon joins them in 3D)        |
 | Right panel      | Right side, ~312px wide            | Title "Fourier Transform" + collapse button + 4 sections          |
 | Collapse button  | Far right of the panel title row   | Chevron icon; collapses to a single chevron and the canvas widens |
 
 The floating toolbar at the top-left of the canvas, left to right:
 
-| Button (hover name) | Action                                                                      |
-| ------------------- | --------------------------------------------------------------------------- |
-| **Pause / Play**    | Pause or resume the simulation (shows the pause icon, green, while running) |
-| **Repaint**         | Reset time to zero, clear the track and redraw from the current vectors     |
-| **Reset view**      | Restore the default framing and zoom (pan / orbit reset too)                |
-| **Follow tip**      | Lock the camera onto the chain's tip (primary color when on)                |
-| **3D view**         | Toggle 2D / 3D (cube icon, primary color, in 3D)                            |
+| Button (hover name) | Action                                                                         |
+| ------------------- | ------------------------------------------------------------------------------ |
+| **Pause / Play**    | Pause or resume the simulation (shows the pause icon, green, while running)    |
+| **Repaint**         | Reset time to zero, clear the track and redraw from the current vectors        |
+| **Reset view**      | Restore the default framing and zoom (pan / orbit reset too)                   |
+| **Follow tip**      | Lock the camera onto the chain's tip (primary color when on)                   |
+| **3D view**         | Toggle 2D / 3D (cube icon, primary color, in 3D)                               |
 | **Touch rotate**    | 3D only: single-finger drag rotates instead of panning (primary color when on) |
 
 The right panel holds four sections: **Info**, **Controls**, **Vectors**, **Samples**; Info and
@@ -70,11 +70,11 @@ Every control is explained in [Panels explained](Panels/PanelsExplained.md).
 - **Right-drag**: orbit the view (3D only; the canvas context menu is suppressed).
 - **Touch** (finger / stylus — no left/right buttons, so the finger count decides):
 
-  | Gesture                | 2D   | 3D                             |
-  | ---------------------- | ---- | ------------------------------ |
-  | One-finger drag        | pan  | pan (orbit with Touch rotate)  |
-  | Two-finger drag        | pan  | orbit                          |
-  | Two-finger pinch/spread| zoom | zoom                           |
+  | Gesture                 | 2D   | 3D                            |
+  | ----------------------- | ---- | ----------------------------- |
+  | One-finger drag         | pan  | pan (orbit with Touch rotate) |
+  | Two-finger drag         | pan  | orbit                         |
+  | Two-finger pinch/spread | zoom | zoom                          |
 
 - **Touch rotate** (the rotate icon that appears in the floating toolbar in 3D only):
   when on, a single-finger drag ROTATES instead of panning, so orbiting is reachable

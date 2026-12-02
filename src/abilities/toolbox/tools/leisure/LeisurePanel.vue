@@ -2,6 +2,7 @@
 import { computed, inject, onBeforeUnmount, onDeactivated, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 import type { ToolDefinition, ToolField } from '../../types'
+import { KitButton, KitCaption, KitChip, KitTextField } from '@ui/kit'
 
 const props = defineProps<{ tool: ToolDefinition }>()
 
@@ -282,51 +283,48 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="pomodoro-panel d-flex flex-column h-100 min-h-0">
-    <!-- 工具栏：文字按钮默认密度，wrap + gap12 + padding24 -->
-    <div class="pomodoro-toolbar d-flex flex-wrap align-center ga-3 pa-6">
-      <v-text-field
-        v-model.number="focusMinutes"
+    <!-- 工具栏：统一紧凑换行布局 -->
+    <div class="pomodoro-toolbar d-flex flex-wrap align-end ga-3 pa-6">
+      <KitTextField
+        :model-value="focusMinutes"
         class="pomodoro-num"
+        size="sm"
         type="number"
+        numeric
         :min="focusRange.min"
         :max="focusRange.max"
         :label="L.focusMinutes"
-        hide-details
+        @update:model-value="focusMinutes = Number($event)"
       />
-      <v-text-field
-        v-model.number="breakMinutes"
+      <KitTextField
+        :model-value="breakMinutes"
         class="pomodoro-num"
+        size="sm"
         type="number"
+        numeric
         :min="breakRange.min"
         :max="breakRange.max"
         :label="L.breakMinutes"
-        hide-details
+        @update:model-value="breakMinutes = Number($event)"
       />
-      <v-btn
-        density="default"
-        variant="flat"
-        color="primary"
-        prepend-icon="mdi-play"
-        @click="toggle"
-      >
+      <KitButton variant="primary" icon="mdi-play" @click="toggle">
         {{ primaryLabel }}
-      </v-btn>
-      <v-btn density="default" variant="text" prepend-icon="mdi-restart" @click="reset">
+      </KitButton>
+      <KitButton variant="ghost" icon="mdi-restart" @click="reset">
         {{ L.reset }}
-      </v-btn>
-      <v-btn
-        density="default"
-        variant="text"
-        prepend-icon="mdi-counter"
+      </KitButton>
+      <KitButton
+        variant="ghost"
+        icon="mdi-counter"
         :disabled="completedFocus <= 0"
         @click="clearCount"
       >
         {{ L.clearCount }}
-      </v-btn>
-      <v-spacer />
-      <span v-if="toolDescription" class="text-body-2 text-medium-emphasis pomodoro-desc">
+      </KitButton>
+      <div class="flex-grow-1" />
+      <KitCaption v-if="toolDescription" class="pomodoro-desc">
         {{ toolDescription }}
-      </span>
+      </KitCaption>
     </div>
 
     <!-- 主区：进度环 + 状态 -->
@@ -363,13 +361,12 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="pomodoro-meta d-flex flex-wrap align-center justify-center ga-3 mt-6">
-        <v-chip density="default" class="pomodoro-chip">
-          <v-icon start icon="mdi-check-circle-outline" />
+        <KitChip tone="neutral" icon="mdi-check-circle-outline">
           {{ L.completed }}: {{ completedFocus }}
-        </v-chip>
-        <span class="text-body-2 text-medium-emphasis">
+        </KitChip>
+        <KitCaption>
           {{ L.nextPhase }}: {{ nextPhaseLabel }} {{ nextPhaseMinutes }} {{ L.minutes }}
-        </span>
+        </KitCaption>
       </div>
     </div>
   </div>

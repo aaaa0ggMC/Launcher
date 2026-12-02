@@ -14,6 +14,20 @@ import {
   type Ref
 } from 'vue'
 import { translate } from '@ui/i18n'
+import {
+  KitButton,
+  KitCaption,
+  KitCard,
+  KitChip,
+  KitProgress,
+  KitSegmented,
+  KitSelect,
+  KitSlider,
+  KitSwitch,
+  KitTextField,
+  KitTitle,
+  useKitSurface
+} from '@ui/kit'
 import type {
   ConsoleLine,
   ConsoleLineType,
@@ -26,6 +40,7 @@ import type {
 import { SCRIPT_TEMPLATES } from './templates'
 
 const uiLang = inject('cockpit:lang', ref('zh')) as Ref<string>
+useKitSurface()
 
 // ---------------------------------------------------------------------------
 // Editor State & Persistence
@@ -381,10 +396,15 @@ const MIN_CONSOLE_HEIGHT = 100
 // Toast / Notification
 const toastText = ref('')
 const toastVisible = ref(false)
+let toastTimer: ReturnType<typeof setTimeout> | undefined
 
 function showToast(msg: string): void {
   toastText.value = msg
   toastVisible.value = true
+  if (toastTimer) clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => {
+    toastVisible.value = false
+  }, 2000)
 }
 
 // ---------------------------------------------------------------------------
@@ -408,7 +428,7 @@ const durationText = computed(() => {
   return `${(ms / 1000).toFixed(1)}s`
 })
 
-const statusColor = computed(() => {
+const statusTone = computed<'primary' | 'success' | 'error' | 'warning' | 'neutral'>(() => {
   switch (status.value) {
     case 'running':
       return 'primary'
@@ -419,7 +439,7 @@ const statusColor = computed(() => {
     case 'cancelled':
       return 'warning'
     default:
-      return 'secondary'
+      return 'neutral'
   }
 })
 
@@ -970,16 +990,17 @@ onUnmounted(() => {
   window.removeEventListener('keydown', handleGlobalKeyDown)
   if (durationTimer) clearInterval(durationTimer)
   if (parseConfigTimer) clearTimeout(parseConfigTimer)
+  if (toastTimer) clearTimeout(toastTimer)
 })
 </script>
 
 <template>
   <div ref="containerRef" class="scripting-ide-root">
-    <!-- Top Action Toolbar (Single Compact Row with Default Density Buttons) -->
+    <!-- Top Action Toolbar -->
     <div class="d-flex align-center justify-space-between pb-3 pt-1 flex-nowrap ga-3 ide-top-bar">
       <!-- Left: File breadcrumb & Language badge -->
       <div class="d-flex align-center ga-3 flex-shrink-0">
-        <div class="d-flex align-center px-3 py-1.5 rounded-lg ide-breadcrumb ga-2">
+        <div class="d-flex align-center px-3 py-1 rounded-lg ide-breadcrumb kit-surface ga-2">
           <v-icon icon="mdi-code-braces" size="20" class="text-primary" />
           <span class="text-subtitle-2 font-weight-bold font-family-mono">
             {{ scriptName }}.{{ scriptLang }}
@@ -987,105 +1008,81 @@ onUnmounted(() => {
           <span v-if="isDirty" class="text-primary font-weight-bold">•</span>
         </div>
 
-        <v-btn-toggle
+        <KitSegmented
           v-model="scriptLang"
-          mandatory
-          rounded="lg"
-          variant="tonal"
-          class="ide-lang-toggle"
-        >
-          <v-btn value="ts" class="text-none font-weight-bold px-2">TS</v-btn>
-          <v-btn value="js" class="text-none font-weight-bold px-2">JS</v-btn>
-        </v-btn-toggle>
+          size="sm"
+          :options="[
+            { label: 'TS', value: 'ts' },
+            { label: 'JS', value: 'js' }
+          ]"
+        />
       </div>
 
       <!-- Center: Clean Action Buttons Group -->
       <div class="d-flex align-center ga-2 flex-wrap justify-center ide-tool-group">
-        <!-- New Script (Icon-only allowed size="small") -->
-        <v-tooltip :text="translate(uiLang, 'scripting.toolbar.newScript')" location="bottom">
-          <template #activator="{ props }">
-            <v-btn
-              v-bind="props"
-              icon="mdi-file-plus-outline"
-              size="small"
-              variant="text"
-              @click="newScript"
-            />
-          </template>
-        </v-tooltip>
+        <KitButton
+          icon-only
+          size="sm"
+          variant="ghost"
+          icon="mdi-file-plus-outline"
+          :title="translate(uiLang, 'scripting.toolbar.newScript')"
+          @click="newScript"
+        />
 
-        <!-- Open File -->
-        <v-tooltip :text="translate(uiLang, 'scripting.toolbar.openFile')" location="bottom">
-          <template #activator="{ props }">
-            <v-btn
-              v-bind="props"
-              icon="mdi-folder-open-outline"
-              size="small"
-              variant="text"
-              @click="openLocalFile"
-            />
-          </template>
-        </v-tooltip>
+        <KitButton
+          icon-only
+          size="sm"
+          variant="ghost"
+          icon="mdi-folder-open-outline"
+          :title="translate(uiLang, 'scripting.toolbar.openFile')"
+          @click="openLocalFile"
+        />
 
-        <!-- Reload from disk -->
-        <v-tooltip
+        <KitButton
           v-if="scriptPath"
-          :text="translate(uiLang, 'scripting.toolbar.reloadFromDisk')"
-          location="bottom"
-        >
-          <template #activator="{ props }">
-            <v-btn
-              v-bind="props"
-              icon="mdi-reload"
-              size="small"
-              variant="text"
-              @click="reloadFromDisk"
-            />
-          </template>
-        </v-tooltip>
+          icon-only
+          size="sm"
+          variant="ghost"
+          icon="mdi-reload"
+          :title="translate(uiLang, 'scripting.toolbar.reloadFromDisk')"
+          @click="reloadFromDisk"
+        />
 
-        <!-- Save File -->
-        <v-tooltip :text="translate(uiLang, 'scripting.toolbar.shortcutSave')" location="bottom">
-          <template #activator="{ props }">
-            <v-btn
-              v-bind="props"
-              icon="mdi-content-save-outline"
-              size="small"
-              variant="text"
-              @click="saveCurrentScript(false)"
-            />
-          </template>
-        </v-tooltip>
+        <KitButton
+          icon-only
+          size="sm"
+          variant="ghost"
+          icon="mdi-content-save-outline"
+          :title="translate(uiLang, 'scripting.toolbar.shortcutSave')"
+          @click="saveCurrentScript(false)"
+        />
 
-        <!-- Search Code (Ctrl+F) -->
-        <v-tooltip :text="translate(uiLang, 'scripting.toolbar.search')" location="bottom">
-          <template #activator="{ props }">
-            <v-btn
-              v-bind="props"
-              icon="mdi-magnify"
-              size="small"
-              variant="text"
-              @click="openSearch(false)"
-            />
-          </template>
-        </v-tooltip>
+        <KitButton
+          icon-only
+          size="sm"
+          variant="ghost"
+          icon="mdi-magnify"
+          :title="translate(uiLang, 'scripting.toolbar.search')"
+          @click="openSearch(false)"
+        />
 
-        <!-- Presets & Templates Menu (Text button: default density) -->
+        <!-- Presets & Templates Menu -->
         <v-menu location="bottom center">
           <template #activator="{ props: menuProps }">
-            <v-btn
-              v-bind="menuProps"
-              variant="text"
-              class="text-none px-3"
-              prepend-icon="mdi-code-json"
-              append-icon="mdi-chevron-down"
-            >
-              <span class="ide-btn-label">{{
-                translate(uiLang, 'scripting.toolbar.templates')
-              }}</span>
-            </v-btn>
+            <span v-bind="menuProps">
+              <KitButton
+                variant="ghost"
+                size="sm"
+                icon="mdi-code-json"
+                append-icon="mdi-chevron-down"
+              >
+                <span class="ide-btn-label">{{
+                  translate(uiLang, 'scripting.toolbar.templates')
+                }}</span>
+              </KitButton>
+            </span>
           </template>
-          <v-list density="compact" rounded="lg" class="script-menu-list">
+          <v-list density="compact" rounded="lg" class="script-menu-list kit-popover">
             <v-list-item
               v-for="t in templates"
               :key="t.id"
@@ -1100,21 +1097,22 @@ onUnmounted(() => {
           </v-list>
         </v-menu>
 
-        <!-- Saved Scripts Menu (if any) -->
+        <!-- Saved Scripts Menu -->
         <v-menu v-if="savedScripts.length > 0" location="bottom center">
           <template #activator="{ props: menuProps }">
-            <v-btn
-              v-bind="menuProps"
-              variant="text"
-              class="text-none px-3"
-              prepend-icon="mdi-folder-text-outline"
-              append-icon="mdi-chevron-down"
-            >
-              {{ translate(uiLang, 'scripting.toolbar.scriptList') }}
-              <span class="opacity-60 ml-1">({{ savedScripts.length }})</span>
-            </v-btn>
+            <span v-bind="menuProps">
+              <KitButton
+                variant="ghost"
+                size="sm"
+                icon="mdi-folder-text-outline"
+                append-icon="mdi-chevron-down"
+              >
+                {{ translate(uiLang, 'scripting.toolbar.scriptList') }}
+                <span class="opacity-60">({{ savedScripts.length }})</span>
+              </KitButton>
+            </span>
           </template>
-          <v-list density="compact" rounded="lg" class="script-menu-list">
+          <v-list density="compact" rounded="lg" class="script-menu-list kit-popover">
             <v-list-item
               v-for="s in savedScripts"
               :key="s.id"
@@ -1126,11 +1124,11 @@ onUnmounted(() => {
                 <v-icon icon="mdi-file-document-outline" size="small" class="text-primary mr-2" />
               </template>
               <template #append>
-                <v-btn
+                <KitButton
+                  icon-only
+                  size="sm"
+                  variant="danger"
                   icon="mdi-trash-can-outline"
-                  size="small"
-                  variant="text"
-                  color="error"
                   @click.stop="deleteSavedScript(s)"
                 />
               </template>
@@ -1138,22 +1136,23 @@ onUnmounted(() => {
           </v-list>
         </v-menu>
 
-        <!-- Snippets Dropdown (Text button: default density) -->
+        <!-- Snippets Dropdown -->
         <v-menu location="bottom center">
           <template #activator="{ props: menuProps }">
-            <v-btn
-              v-bind="menuProps"
-              variant="text"
-              class="text-none px-3"
-              prepend-icon="mdi-lightning-bolt-outline"
-              append-icon="mdi-chevron-down"
-            >
-              <span class="ide-btn-label">{{
-                translate(uiLang, 'scripting.toolbar.snippets')
-              }}</span>
-            </v-btn>
+            <span v-bind="menuProps">
+              <KitButton
+                variant="ghost"
+                size="sm"
+                icon="mdi-lightning-bolt-outline"
+                append-icon="mdi-chevron-down"
+              >
+                <span class="ide-btn-label">{{
+                  translate(uiLang, 'scripting.toolbar.snippets')
+                }}</span>
+              </KitButton>
+            </span>
           </template>
-          <v-list density="compact" rounded="lg" class="script-menu-list">
+          <v-list density="compact" rounded="lg" class="script-menu-list kit-popover">
             <v-list-item
               :title="translate(uiLang, 'scripting.snippets.declareConfig')"
               subtitle="export const config = { ... }"
@@ -1226,55 +1225,37 @@ onUnmounted(() => {
           </v-list>
         </v-menu>
 
-        <!-- Toggle Parameters Panel (Text button: default density) -->
-        <v-btn
-          :variant="showConfigDrawer ? 'tonal' : 'text'"
-          :color="showConfigDrawer ? 'primary' : undefined"
-          class="text-none px-3"
-          prepend-icon="mdi-tune-variant"
+        <!-- Toggle Parameters Panel -->
+        <KitButton
+          :variant="showConfigDrawer ? 'tonal' : 'ghost'"
+          :active="showConfigDrawer"
+          size="sm"
+          icon="mdi-tune-variant"
           @click="showConfigDrawer = !showConfigDrawer"
         >
           {{ translate(uiLang, 'scripting.toolbar.config') }}
-          <v-badge
-            v-if="hasConfigFields"
-            :content="configFieldKeys.length"
-            color="primary"
-            inline
-            class="ml-1"
-          />
-        </v-btn>
+          <KitChip v-if="hasConfigFields" size="inline" tone="primary">
+            {{ configFieldKeys.length }}
+          </KitChip>
+        </KitButton>
       </div>
 
-      <!-- Right: Main Run Action (Text button: default density) -->
+      <!-- Right: Main Run Action -->
       <div class="d-flex align-center ga-2 flex-shrink-0">
-        <v-btn
-          v-if="status === 'running'"
-          color="error"
-          variant="tonal"
-          class="text-none px-5"
-          prepend-icon="mdi-stop"
-          @click="stopScript"
-        >
+        <KitButton v-if="status === 'running'" variant="danger" icon="mdi-stop" @click="stopScript">
           {{ translate(uiLang, 'scripting.toolbar.stop') }}
-        </v-btn>
-        <v-btn
-          v-else
-          color="primary"
-          variant="flat"
-          class="text-none px-5 font-weight-bold"
-          prepend-icon="mdi-play"
-          @click="runScript"
-        >
+        </KitButton>
+        <KitButton v-else variant="primary" icon="mdi-play" @click="runScript">
           {{ translate(uiLang, 'scripting.toolbar.run') }}
-          <span class="text-caption ml-1 opacity-75 font-weight-regular ide-run-kbd">(Ctrl+↵)</span>
-        </v-btn>
+          <span class="text-caption opacity-75 font-weight-regular ide-run-kbd">(Ctrl+↵)</span>
+        </KitButton>
       </div>
     </div>
 
     <!-- Main Workspace Container -->
     <div class="d-flex ide-workspace-wrapper overflow-hidden ga-3">
       <!-- Left Area: Editor + Splitter + Console -->
-      <div class="d-flex flex-column ide-main-pane rounded-lg">
+      <div class="d-flex flex-column ide-main-pane kit-surface rounded-lg">
         <!-- Editor Header Info Bar -->
         <div
           class="d-flex align-center justify-space-between px-3 py-2 text-caption on-surface-variant ide-editor-topbar"
@@ -1285,18 +1266,14 @@ onUnmounted(() => {
             </span>
           </div>
           <div class="d-flex align-center ga-3">
-            <v-tooltip :text="translate(uiLang, 'scripting.toolbar.search')" location="bottom">
-              <template #activator="{ props }">
-                <v-btn
-                  v-bind="props"
-                  icon="mdi-magnify"
-                  size="small"
-                  variant="text"
-                  density="compact"
-                  @click="openSearch(false)"
-                />
-              </template>
-            </v-tooltip>
+            <KitButton
+              icon-only
+              size="sm"
+              variant="ghost"
+              icon="mdi-magnify"
+              :title="translate(uiLang, 'scripting.toolbar.search')"
+              @click="openSearch(false)"
+            />
             <div class="font-family-mono opacity-80">
               {{ lineCount }} {{ translate(uiLang, 'scripting.editor.lineCount') }}
             </div>
@@ -1306,107 +1283,105 @@ onUnmounted(() => {
         <!-- Upper Editor Body: Line Numbers + Textarea -->
         <div class="ide-code-wrapper">
           <!-- Floating Search & Replace Bar -->
-          <v-fade-transition>
-            <div
-              v-if="showSearchBar"
-              class="ide-search-box elevation-6 rounded-lg pa-2 d-flex flex-column ga-1"
-            >
-              <!-- Search Row -->
-              <div class="d-flex align-center ga-1">
-                <v-btn
-                  icon="mdi-chevron-down"
-                  size="small"
-                  variant="text"
-                  density="compact"
-                  :class="{ 'rotate-180': showReplace }"
-                  :title="translate(uiLang, 'scripting.search.toggleReplace')"
-                  @click="showReplace = !showReplace"
+          <div
+            v-if="showSearchBar"
+            class="ide-search-box kit-popover rounded-lg pa-2 d-flex flex-column ga-1"
+          >
+            <!-- Search Row -->
+            <div class="d-flex align-center ga-1">
+              <KitButton
+                icon-only
+                size="sm"
+                variant="ghost"
+                icon="mdi-chevron-down"
+                :class="{ 'rotate-180': showReplace }"
+                :title="translate(uiLang, 'scripting.search.toggleReplace')"
+                @click="showReplace = !showReplace"
+              />
+              <div class="ide-search-input-box">
+                <input
+                  ref="searchInputRef"
+                  v-model="searchQuery"
+                  type="text"
+                  class="ide-search-native-input font-family-mono"
+                  :placeholder="translate(uiLang, 'scripting.search.placeholder')"
+                  @keydown.enter="onSearchEnter"
+                  @keydown.esc.stop="closeSearch"
                 />
-                <div class="ide-search-input-box">
-                  <input
-                    ref="searchInputRef"
-                    v-model="searchQuery"
-                    type="text"
-                    class="ide-search-native-input font-family-mono"
-                    :placeholder="translate(uiLang, 'scripting.search.placeholder')"
-                    @keydown.enter="onSearchEnter"
-                    @keydown.esc.stop="closeSearch"
-                  />
-                  <span class="search-count-text text-caption opacity-70 font-family-mono">
-                    {{ matchStatusText }}
-                  </span>
-                </div>
-
-                <v-btn
-                  icon="mdi-format-letter-case"
-                  size="small"
-                  density="compact"
-                  :variant="searchCaseSensitive ? 'tonal' : 'text'"
-                  :color="searchCaseSensitive ? 'primary' : undefined"
-                  :title="translate(uiLang, 'scripting.search.caseSensitive')"
-                  @click="searchCaseSensitive = !searchCaseSensitive"
-                />
-                <v-btn
-                  icon="mdi-arrow-up"
-                  size="small"
-                  variant="text"
-                  density="compact"
-                  :disabled="matches.length === 0"
-                  :title="translate(uiLang, 'scripting.search.prev')"
-                  @click="goToPrevMatch"
-                />
-                <v-btn
-                  icon="mdi-arrow-down"
-                  size="small"
-                  variant="text"
-                  density="compact"
-                  :disabled="matches.length === 0"
-                  :title="translate(uiLang, 'scripting.search.next')"
-                  @click="goToNextMatch"
-                />
-                <v-btn
-                  icon="mdi-close"
-                  size="small"
-                  variant="text"
-                  density="compact"
-                  :title="translate(uiLang, 'scripting.search.close')"
-                  @click="closeSearch"
-                />
+                <span class="search-count-text text-caption opacity-70 font-family-mono">
+                  {{ matchStatusText }}
+                </span>
               </div>
 
-              <!-- Replace Row -->
-              <div v-if="showReplace" class="d-flex align-center ga-1 pl-7">
-                <div class="ide-search-input-box">
-                  <input
-                    v-model="replaceQuery"
-                    type="text"
-                    class="ide-search-native-input font-family-mono"
-                    :placeholder="translate(uiLang, 'scripting.search.replacePlaceholder')"
-                    @keydown.enter="replaceCurrent"
-                    @keydown.esc.stop="closeSearch"
-                  />
-                </div>
-                <v-btn
-                  icon="mdi-find-replace"
-                  size="small"
-                  variant="text"
-                  density="compact"
-                  :disabled="matches.length === 0"
-                  :title="translate(uiLang, 'scripting.search.replace')"
-                  @click="replaceCurrent"
-                />
-                <v-btn
-                  icon="mdi-file-replace-outline"
-                  size="small"
-                  variant="text"
-                  density="compact"
-                  :disabled="matches.length === 0"
-                  :title="translate(uiLang, 'scripting.search.replaceAll')"
-                  @click="replaceAll"
-                />
-              </div>
+              <KitButton
+                icon-only
+                size="sm"
+                :variant="searchCaseSensitive ? 'tonal' : 'ghost'"
+                :active="searchCaseSensitive"
+                icon="mdi-format-letter-case"
+                :title="translate(uiLang, 'scripting.search.caseSensitive')"
+                @click="searchCaseSensitive = !searchCaseSensitive"
+              />
+              <KitButton
+                icon-only
+                size="sm"
+                variant="ghost"
+                icon="mdi-arrow-up"
+                :disabled="matches.length === 0"
+                :title="translate(uiLang, 'scripting.search.prev')"
+                @click="goToPrevMatch"
+              />
+              <KitButton
+                icon-only
+                size="sm"
+                variant="ghost"
+                icon="mdi-arrow-down"
+                :disabled="matches.length === 0"
+                :title="translate(uiLang, 'scripting.search.next')"
+                @click="goToNextMatch"
+              />
+              <KitButton
+                icon-only
+                size="sm"
+                variant="ghost"
+                icon="mdi-close"
+                :title="translate(uiLang, 'scripting.search.close')"
+                @click="closeSearch"
+              />
             </div>
-          </v-fade-transition>
+
+            <!-- Replace Row -->
+            <div v-if="showReplace" class="d-flex align-center ga-1 pl-7">
+              <div class="ide-search-input-box">
+                <input
+                  v-model="replaceQuery"
+                  type="text"
+                  class="ide-search-native-input font-family-mono"
+                  :placeholder="translate(uiLang, 'scripting.search.replacePlaceholder')"
+                  @keydown.enter="replaceCurrent"
+                  @keydown.esc.stop="closeSearch"
+                />
+              </div>
+              <KitButton
+                icon-only
+                size="sm"
+                variant="ghost"
+                icon="mdi-find-replace"
+                :disabled="matches.length === 0"
+                :title="translate(uiLang, 'scripting.search.replace')"
+                @click="replaceCurrent"
+              />
+              <KitButton
+                icon-only
+                size="sm"
+                variant="ghost"
+                icon="mdi-file-replace-outline"
+                :disabled="matches.length === 0"
+                :title="translate(uiLang, 'scripting.search.replaceAll')"
+                @click="replaceAll"
+              />
+            </div>
+          </div>
 
           <div
             ref="lineNumbersRef"
@@ -1449,22 +1424,16 @@ onUnmounted(() => {
             class="d-flex align-center justify-space-between px-3 py-2 ide-console-topbar flex-wrap ga-2"
           >
             <div class="d-flex align-center ga-2">
-              <span class="text-caption font-weight-bold">
+              <KitCaption class="font-weight-bold">
                 {{ translate(uiLang, 'scripting.console.title') }}
-              </span>
-              <v-chip
-                :color="statusColor"
-                variant="tonal"
-                class="ide-status-chip font-weight-medium px-3"
+              </KitCaption>
+              <KitChip
+                size="inline"
+                :tone="statusTone"
+                :icon="status === 'running' ? 'mdi-loading' : undefined"
               >
-                <v-icon
-                  v-if="status === 'running'"
-                  icon="mdi-loading"
-                  size="small"
-                  class="animate-spin mr-1"
-                />
                 {{ statusLabel }}
-              </v-chip>
+              </KitChip>
 
               <span
                 v-if="startedAt"
@@ -1483,54 +1452,42 @@ onUnmounted(() => {
               </span>
             </div>
 
-            <!-- Console Icon Tools (size="small" allowed for icons) -->
+            <!-- Console Icon Tools -->
             <div class="d-flex align-center ga-1">
-              <v-tooltip :text="translate(uiLang, 'scripting.console.autoScroll')" location="top">
-                <template #activator="{ props }">
-                  <v-btn
-                    v-bind="props"
-                    icon="mdi-arrow-collapse-down"
-                    size="small"
-                    variant="text"
-                    :color="autoScroll ? 'primary' : undefined"
-                    @click="autoScroll = !autoScroll"
-                  />
-                </template>
-              </v-tooltip>
-
-              <v-tooltip :text="translate(uiLang, 'scripting.console.copy')" location="top">
-                <template #activator="{ props }">
-                  <v-btn
-                    v-bind="props"
-                    icon="mdi-content-copy"
-                    size="small"
-                    variant="text"
-                    @click="copyConsoleOutput"
-                  />
-                </template>
-              </v-tooltip>
-
-              <v-tooltip :text="translate(uiLang, 'scripting.console.clear')" location="top">
-                <template #activator="{ props }">
-                  <v-btn
-                    v-bind="props"
-                    icon="mdi-delete-sweep-outline"
-                    size="small"
-                    variant="text"
-                    @click="clearConsole"
-                  />
-                </template>
-              </v-tooltip>
+              <KitButton
+                icon-only
+                size="sm"
+                :variant="autoScroll ? 'tonal' : 'ghost'"
+                :active="autoScroll"
+                icon="mdi-arrow-collapse-down"
+                :title="translate(uiLang, 'scripting.console.autoScroll')"
+                @click="autoScroll = !autoScroll"
+              />
+              <KitButton
+                icon-only
+                size="sm"
+                variant="ghost"
+                icon="mdi-content-copy"
+                :title="translate(uiLang, 'scripting.console.copy')"
+                @click="copyConsoleOutput"
+              />
+              <KitButton
+                icon-only
+                size="sm"
+                variant="ghost"
+                icon="mdi-delete-sweep-outline"
+                :title="translate(uiLang, 'scripting.console.clear')"
+                @click="clearConsole"
+              />
             </div>
           </div>
 
           <!-- Progress Linear Indicator -->
-          <v-progress-linear
+          <KitProgress
             v-if="status === 'running' || progressValue !== null"
             :indeterminate="progressValue === null"
-            :model-value="progressValue ?? undefined"
-            color="primary"
-            height="3"
+            :value="progressValue ?? 0"
+            :height="3"
           />
 
           <!-- Console Stream Output Body -->
@@ -1571,30 +1528,33 @@ onUnmounted(() => {
         </div>
       </div>
 
-      <!-- Right Area: Parameter Inspector Panel (DESIGN.md compliant card) -->
-      <div v-if="showConfigDrawer" class="ide-config-panel rounded-lg">
+      <!-- Right Area: Parameter Inspector Panel -->
+      <div v-if="showConfigDrawer" class="ide-config-panel kit-surface rounded-lg">
         <!-- Config Panel Header -->
         <div class="d-flex align-center justify-space-between px-4 py-3 ide-config-topbar">
           <div class="d-flex align-center ga-2">
             <v-icon icon="mdi-tune" size="small" class="text-primary" />
-            <span class="text-subtitle-2 font-weight-bold">
+            <KitTitle level="sub">
               {{ translate(uiLang, 'scripting.config.title') }}
-            </span>
+            </KitTitle>
           </div>
 
           <div class="d-flex align-center ga-1">
-            <v-tooltip :text="translate(uiLang, 'scripting.config.reset')" location="top">
-              <template #activator="{ props }">
-                <v-btn
-                  v-bind="props"
-                  icon="mdi-restore"
-                  size="small"
-                  variant="text"
-                  @click="resetConfigDefaults"
-                />
-              </template>
-            </v-tooltip>
-            <v-btn icon="mdi-close" size="small" variant="text" @click="showConfigDrawer = false" />
+            <KitButton
+              icon-only
+              size="sm"
+              variant="ghost"
+              icon="mdi-restore"
+              :title="translate(uiLang, 'scripting.config.reset')"
+              @click="resetConfigDefaults"
+            />
+            <KitButton
+              icon-only
+              size="sm"
+              variant="ghost"
+              icon="mdi-close"
+              @click="showConfigDrawer = false"
+            />
           </div>
         </div>
 
@@ -1606,17 +1566,16 @@ onUnmounted(() => {
             class="d-flex flex-column align-center text-center py-8 px-3 ga-3 on-surface-variant opacity-80"
           >
             <v-icon icon="mdi-tune-variant" size="36" class="opacity-40 mb-1" />
-            <div class="text-subtitle-2 font-weight-bold">
+            <KitTitle level="sub">
               {{ translate(uiLang, 'scripting.config.noConfig') }}
-            </div>
-            <div class="text-caption opacity-75">
+            </KitTitle>
+            <KitCaption class="opacity-75">
               {{ translate(uiLang, 'scripting.config.noConfigHint') }}
-            </div>
-            <v-btn
+            </KitCaption>
+            <KitButton
               variant="tonal"
-              color="primary"
-              class="text-none mt-2"
-              prepend-icon="mdi-plus"
+              icon="mdi-plus"
+              class="mt-2"
               @click="
                 insertSnippet(
                   `\nexport const config = {\n  exampleParam: {\n    type: 'string',\n    label: '示例参数',\n    default: 'Hello'\n  }\n}\n`
@@ -1624,139 +1583,135 @@ onUnmounted(() => {
               "
             >
               {{ translate(uiLang, 'scripting.config.addConfig') }}
-            </v-btn>
+            </KitButton>
           </div>
 
           <!-- Dynamic Form Controls -->
-          <div v-else class="d-flex flex-column ga-4">
-            <div
+          <div v-else class="d-flex flex-column ga-3">
+            <KitCard
               v-for="(def, key) in configSchema"
               :key="key"
-              class="ide-config-field pa-3 rounded-lg"
+              variant="subtle"
+              padding="md"
+              class="ide-config-field"
             >
-              <div class="d-flex align-center justify-space-between mb-1.5">
-                <span class="text-subtitle-2 font-weight-bold">
+              <div class="d-flex align-center justify-space-between mb-1">
+                <span class="font-weight-bold">
                   {{ def.label || key }}
                 </span>
                 <span
                   v-if="def.type === 'slider'"
                   class="text-caption font-family-mono font-weight-bold text-primary px-2 py-0.5 rounded"
-                  style="background: rgba(var(--v-theme-surface), 0.6)"
                 >
                   {{ userConfigValues[key] ?? def.default ?? 0 }}
                 </span>
-                <span v-else class="text-caption font-family-mono opacity-50">{{ key }}</span>
+                <KitCaption v-else class="font-family-mono opacity-50">{{ key }}</KitCaption>
               </div>
-              <div v-if="def.description" class="text-caption on-surface-variant mb-2 opacity-75">
+              <KitCaption v-if="def.description" class="mb-2 opacity-75">
                 {{ def.description }}
-              </div>
+              </KitCaption>
 
               <!-- Boolean (Switch) -->
-              <div v-if="def.type === 'boolean'" class="px-1 py-1">
-                <v-switch
+              <div v-if="def.type === 'boolean'" class="pt-1">
+                <KitSwitch
+                  size="sm"
                   :model-value="Boolean(userConfigValues[key])"
-                  color="primary"
-                  density="comfortable"
-                  hide-details
-                  inset
                   :label="userConfigValues[key] ? '开启' : '关闭'"
-                  @update:model-value="(val) => (userConfigValues[key] = val)"
+                  @update:model-value="userConfigValues[key] = $event"
                 />
               </div>
 
               <!-- Select -->
-              <v-select
+              <KitSelect
                 v-else-if="def.type === 'select'"
-                :model-value="userConfigValues[key] as any"
+                size="sm"
+                :model-value="userConfigValues[key]"
                 :items="def.options || []"
                 item-title="label"
                 item-value="value"
-                density="comfortable"
-                variant="outlined"
-                hide-details
-                rounded="lg"
-                @update:model-value="(val) => (userConfigValues[key] = val)"
+                @update:model-value="userConfigValues[key] = $event"
               />
 
               <!-- Slider -->
-              <div v-else-if="def.type === 'slider'" class="px-1 pt-1 pb-1">
-                <v-slider
+              <div v-else-if="def.type === 'slider'" class="pt-1">
+                <KitSlider
+                  size="sm"
                   :model-value="Number(userConfigValues[key] ?? def.default ?? 0)"
                   :min="def.min ?? 0"
                   :max="def.max ?? 100"
                   :step="def.step ?? 1"
-                  color="primary"
-                  density="comfortable"
-                  hide-details
-                  @update:model-value="(val) => (userConfigValues[key] = val)"
+                  @update:model-value="userConfigValues[key] = $event"
                 />
               </div>
 
               <!-- Secret -->
-              <v-text-field
+              <KitTextField
                 v-else-if="def.type === 'secret'"
+                size="sm"
                 :model-value="String(userConfigValues[key] ?? '')"
                 :type="showSecretMap[key] ? 'text' : 'password'"
-                density="comfortable"
-                variant="outlined"
-                hide-details
-                rounded="lg"
-                :append-inner-icon="showSecretMap[key] ? 'mdi-eye-off' : 'mdi-eye'"
-                @click:append-inner="showSecretMap[key] = !showSecretMap[key]"
-                @update:model-value="(val) => (userConfigValues[key] = val)"
-              />
+                @update:model-value="userConfigValues[key] = $event"
+              >
+                <template #append>
+                  <KitButton
+                    icon-only
+                    size="sm"
+                    variant="ghost"
+                    :icon="showSecretMap[key] ? 'mdi-eye-off' : 'mdi-eye'"
+                    @click="showSecretMap[key] = !showSecretMap[key]"
+                  />
+                </template>
+              </KitTextField>
 
               <!-- Path -->
-              <v-text-field
+              <KitTextField
                 v-else-if="def.type === 'path'"
+                size="sm"
                 :model-value="String(userConfigValues[key] ?? '')"
-                density="comfortable"
-                variant="outlined"
-                hide-details
-                rounded="lg"
-                append-inner-icon="mdi-folder-open-outline"
-                @click:append-inner="pickPathForField(String(key))"
-                @update:model-value="(val) => (userConfigValues[key] = val)"
-              />
+                @update:model-value="userConfigValues[key] = $event"
+              >
+                <template #append>
+                  <KitButton
+                    icon-only
+                    size="sm"
+                    variant="ghost"
+                    icon="mdi-folder-open-outline"
+                    @click="pickPathForField(String(key))"
+                  />
+                </template>
+              </KitTextField>
 
               <!-- Number -->
-              <v-text-field
+              <KitTextField
                 v-else-if="def.type === 'number'"
+                size="sm"
                 :model-value="
-                  userConfigValues[key] !== undefined ? Number(userConfigValues[key]) : undefined
+                  userConfigValues[key] !== undefined ? String(userConfigValues[key]) : ''
                 "
                 type="number"
+                numeric
                 :min="def.min"
                 :max="def.max"
                 :step="def.step"
-                density="comfortable"
-                variant="outlined"
-                hide-details
-                rounded="lg"
-                @update:model-value="(val) => (userConfigValues[key] = Number(val))"
+                @update:model-value="userConfigValues[key] = Number($event)"
               />
 
               <!-- String -->
-              <v-text-field
+              <KitTextField
                 v-else
+                size="sm"
                 :model-value="String(userConfigValues[key] ?? '')"
                 :placeholder="def.placeholder"
-                density="comfortable"
-                variant="outlined"
-                hide-details
-                rounded="lg"
-                @update:model-value="(val) => (userConfigValues[key] = val)"
+                @update:model-value="userConfigValues[key] = $event"
               />
-            </div>
+            </KitCard>
           </div>
         </div>
       </div>
     </div>
 
     <!-- Toast Notification -->
-    <v-snackbar v-model="toastVisible" :timeout="2000" location="bottom" rounded="lg">
-      {{ toastText }}
-    </v-snackbar>
+    <div v-if="toastVisible" class="scripting-toast kit-surface">{{ toastText }}</div>
   </div>
 </template>
 
@@ -1997,6 +1952,18 @@ onUnmounted(() => {
 .script-menu-list {
   max-height: 380px;
   overflow-y: auto;
+}
+
+.scripting-toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 10px 18px;
+  border-radius: var(--kit-radius-md);
+  box-shadow: var(--kit-shadow-md);
+  font-size: var(--kit-text-body);
+  z-index: 2000;
 }
 
 @keyframes spin {

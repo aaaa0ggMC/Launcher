@@ -6,6 +6,7 @@ import { tools, toolById } from './registry'
 import type { ToolCategory, ToolDefinition } from './types'
 import ToolRunner from './components/ToolRunner.vue'
 import ToolIcon from './components/ToolIcon.vue'
+import { KitButton, KitCard, KitChip, KitEmpty, KitPage, KitTextField, KitTitle } from '@ui/kit'
 const lang = inject('cockpit:lang', ref('zh'))
 const { t } = useI18n(lang)
 const english = computed(() => lang.value !== 'zh')
@@ -105,134 +106,125 @@ defineExpose({ onActivate })
 </script>
 
 <template>
-  <div class="toolbox-page">
-    <template v-if="active">
-      <div class="tool-heading">
-        <v-btn
-          density="default"
-          variant="text"
-          prepend-icon="mdi-arrow-left"
-          @click="selected = null"
-          >{{ t('toolbox.back') }}</v-btn
-        >
-        <v-spacer />
-        <v-btn
-          density="default"
-          :variant="favoriteIds.includes(active.id) ? 'tonal' : 'text'"
-          :prepend-icon="favoriteIds.includes(active.id) ? 'mdi-star' : 'mdi-star-outline'"
-          @click="toggleFavorite(active.id)"
-          >{{
-            favoriteIds.includes(active.id) ? t('toolbox.favorited') : t('toolbox.favorite')
-          }}</v-btn
-        >
-      </div>
-      <div class="mb-6">
-        <div class="d-flex align-center ga-3 mb-3">
-          <ToolIcon :icon="active.icon" :size="32" />
-          <h1 class="text-h5 font-weight-bold">{{ title(active) }}</h1>
+  <KitPage mode="document" max-width="none" :gutter="false">
+    <div class="toolbox-page">
+      <template v-if="active">
+        <div class="tool-heading">
+          <KitButton variant="ghost" icon="mdi-arrow-left" @click="selected = null">
+            {{ t('toolbox.back') }}
+          </KitButton>
+          <div class="flex-grow-1" />
+          <KitButton
+            :variant="favoriteIds.includes(active.id) ? 'tonal' : 'ghost'"
+            :active="favoriteIds.includes(active.id)"
+            :icon="favoriteIds.includes(active.id) ? 'mdi-star' : 'mdi-star-outline'"
+            @click="toggleFavorite(active.id)"
+          >
+            {{ favoriteIds.includes(active.id) ? t('toolbox.favorited') : t('toolbox.favorite') }}
+          </KitButton>
         </div>
-        <p class="text-body-1 text-medium-emphasis">
-          {{ english ? (active.descriptionEn ?? active.description) : active.description }}
-        </p>
-      </div>
-      <ToolRunner :key="active.id" :tool="active" />
-    </template>
-    <template v-else>
-      <div class="directory-heading">
-        <div>
-          <h1 class="text-h4 font-weight-bold mb-3">{{ t('toolbox.title') }}</h1>
-          <p class="text-body-1 text-medium-emphasis">{{ t('toolbox.subtitle') }}</p>
+        <div class="mb-6">
+          <div class="d-flex align-center ga-3 mb-3">
+            <ToolIcon :icon="active.icon" :size="32" />
+            <h1 class="text-h5 font-weight-bold">{{ title(active) }}</h1>
+          </div>
+          <p class="text-body-1 text-medium-emphasis">
+            {{ english ? (active.descriptionEn ?? active.description) : active.description }}
+          </p>
         </div>
-        <v-chip
-          density="default"
-          prepend-icon="mdi-shield-check-outline"
-          color="success"
-          variant="tonal"
-          >{{ t('toolbox.offline') }}</v-chip
-        >
-      </div>
-      <v-text-field
-        v-model="query"
-        :label="t('toolbox.search')"
-        prepend-inner-icon="mdi-magnify"
-        variant="outlined"
-        clearable
-        hide-details
-        @keydown.enter="visible[0] && open(visible[0].id)"
-      />
-      <div class="category-buttons">
-        <v-btn
-          v-for="item in categories"
-          :key="item"
-          density="default"
-          :variant="category === item ? 'tonal' : 'text'"
-          :color="category === item ? 'primary' : undefined"
-          :prepend-icon="icons[item]"
-          @click="category = item"
-          >{{ t(`toolbox.category.${item}`) }}</v-btn
-        >
-      </div>
-      <div v-if="recent.length && !query && category === 'all'" class="recent-section">
-        <h2 class="text-subtitle-1 font-weight-bold mb-3">{{ t('toolbox.recent') }}</h2>
-        <div class="d-flex flex-wrap ga-3">
-          <v-btn
-            v-for="tool in recent"
-            :key="tool.id"
-            density="default"
-            variant="tonal"
-            @click="open(tool.id)"
-            ><template #prepend><ToolIcon :icon="tool.icon" :size="20" /></template
-            >{{ title(tool) }}</v-btn
+        <ToolRunner :key="active.id" :tool="active" />
+      </template>
+      <template v-else>
+        <div class="directory-heading">
+          <div>
+            <h1 class="text-h4 font-weight-bold mb-3">{{ t('toolbox.title') }}</h1>
+            <p class="text-body-1 text-medium-emphasis">{{ t('toolbox.subtitle') }}</p>
+          </div>
+          <KitChip tone="success" icon="mdi-shield-check-outline">
+            {{ t('toolbox.offline') }}
+          </KitChip>
+        </div>
+        <KitTextField
+          v-model="query"
+          :placeholder="t('toolbox.search')"
+          prefix-icon="mdi-magnify"
+          clearable
+          @keydown.enter="visible[0] && open(visible[0].id)"
+        />
+        <div class="category-buttons">
+          <KitButton
+            v-for="item in categories"
+            :key="item"
+            :variant="category === item ? 'tonal' : 'ghost'"
+            :active="category === item"
+            :icon="icons[item]"
+            @click="category = item"
+          >
+            {{ t(`toolbox.category.${item}`) }}
+          </KitButton>
+        </div>
+        <div v-if="recent.length && !query && category === 'all'" class="recent-section">
+          <KitTitle level="sub" class="mb-3">{{ t('toolbox.recent') }}</KitTitle>
+          <div class="d-flex flex-wrap ga-3">
+            <KitButton v-for="tool in recent" :key="tool.id" variant="tonal" @click="open(tool.id)">
+              <ToolIcon :icon="tool.icon" :size="20" />
+              {{ title(tool) }}
+            </KitButton>
+          </div>
+        </div>
+        <div class="d-flex align-center flex-wrap ga-3 mb-4">
+          <h2 class="text-h6">{{ t(`toolbox.category.${category}`) }}</h2>
+          <span class="text-body-2 text-medium-emphasis"
+            >{{ visible.length }} {{ t('toolbox.tools') }}</span
           >
         </div>
-      </div>
-      <div class="d-flex align-center flex-wrap ga-3 mb-4">
-        <h2 class="text-h6">{{ t(`toolbox.category.${category}`) }}</h2>
-        <span class="text-body-2 text-medium-emphasis"
-          >{{ visible.length }} {{ t('toolbox.tools') }}</span
-        >
-      </div>
-      <div class="tool-grid">
-        <v-card
-          v-for="tool in visible"
-          :key="tool.id"
-          variant="outlined"
-          class="tool-card pa-5"
-          role="button"
-          tabindex="0"
-          @click="open(tool.id)"
-          @keydown.enter.prevent="open(tool.id)"
-          @keydown.space.prevent="open(tool.id)"
-        >
-          <div class="d-flex align-center ga-3 mb-4 tool-top">
-            <ToolIcon :icon="tool.icon" :size="28" /><v-spacer /><v-btn
-              :icon="favoriteIds.includes(tool.id) ? 'mdi-star' : 'mdi-star-outline'"
-              variant="text"
-              size="small"
-              :aria-label="`${t('toolbox.favorite')}: ${title(tool)}`"
-              @click.stop="toggleFavorite(tool.id)"
-              @keydown.stop
-            />
-          </div>
-          <h3 class="text-subtitle-1 font-weight-bold mb-2 tool-title">{{ title(tool) }}</h3>
-          <p class="text-body-2 text-medium-emphasis tool-description">
-            {{ english ? (tool.descriptionEn ?? tool.description) : tool.description }}
-          </p>
-          <div class="text-caption text-medium-emphasis mt-4 tool-meta">
-            {{ t(`toolbox.category.${tool.category}`)
-            }}<span v-if="tool.dependency"> · {{ tool.dependency }}</span
-            ><span v-if="tool.network"> · {{ t('toolbox.network') }}</span>
-          </div>
-        </v-card>
-      </div>
-      <v-empty-state
-        v-if="!visible.length"
-        icon="mdi-toolbox-outline"
-        :title="t('toolbox.empty')"
-      />
-      <p class="text-caption text-medium-emphasis mt-6">{{ t('toolbox.privacyNote') }}</p>
-    </template>
-  </div>
+        <div class="tool-grid">
+          <KitCard
+            v-for="tool in visible"
+            :key="tool.id"
+            variant="interactive"
+            padding="lg"
+            class="tool-card"
+            role="button"
+            tabindex="0"
+            @click="open(tool.id)"
+            @keydown.enter.prevent="open(tool.id)"
+            @keydown.space.prevent="open(tool.id)"
+          >
+            <div class="d-flex align-center ga-3 mb-4 tool-top">
+              <ToolIcon :icon="tool.icon" :size="28" />
+              <div class="flex-grow-1" />
+              <KitButton
+                icon-only
+                size="sm"
+                variant="ghost"
+                :icon="favoriteIds.includes(tool.id) ? 'mdi-star' : 'mdi-star-outline'"
+                :aria-label="`${t('toolbox.favorite')}: ${title(tool)}`"
+                @click.stop="toggleFavorite(tool.id)"
+                @keydown.stop
+              />
+            </div>
+            <h3 class="text-subtitle-1 font-weight-bold mb-2 tool-title">{{ title(tool) }}</h3>
+            <p class="text-body-2 text-medium-emphasis tool-description">
+              {{ english ? (tool.descriptionEn ?? tool.description) : tool.description }}
+            </p>
+            <div class="text-caption text-medium-emphasis mt-4 tool-meta">
+              {{ t(`toolbox.category.${tool.category}`)
+              }}<span v-if="tool.dependency"> · {{ tool.dependency }}</span
+              ><span v-if="tool.network"> · {{ t('toolbox.network') }}</span>
+            </div>
+          </KitCard>
+        </div>
+        <KitEmpty
+          v-if="!visible.length"
+          icon="mdi-toolbox-outline"
+          :title="t('toolbox.empty')"
+          class="mt-6"
+        />
+        <p class="text-caption text-medium-emphasis mt-6">{{ t('toolbox.privacyNote') }}</p>
+      </template>
+    </div>
+  </KitPage>
 </template>
 
 <style scoped>
@@ -315,7 +307,7 @@ defineExpose({ onActivate })
   .category-buttons::-webkit-scrollbar {
     display: none;
   }
-  .category-buttons > .v-btn {
+  .category-buttons > * {
     flex-shrink: 0;
   }
   .tool-grid {
@@ -337,10 +329,10 @@ defineExpose({ onActivate })
     grid-row: 1 / span 3;
     margin-top: 2px;
   }
-  .tool-top > .v-spacer {
+  .tool-top > .flex-grow-1 {
     display: none;
   }
-  .tool-top > .v-btn {
+  .tool-top > :last-child {
     grid-column: 3;
     grid-row: 1 / span 2;
     margin-top: -6px;

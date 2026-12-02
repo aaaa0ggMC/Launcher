@@ -20,6 +20,7 @@ import { FtScene, paletteFromTheme } from './scene'
 import type { FtUiState, FtVector } from './types'
 import { useTheme } from 'vuetify'
 import { translate } from '@ui/i18n'
+import { KitButton, KitTitle, useKitSurface } from '@ui/kit'
 import InfoPanel from './panels/InfoPanel.vue'
 import ControlsPanel from './panels/ControlsPanel.vue'
 import VectorsPanel from './panels/VectorsPanel.vue'
@@ -28,6 +29,7 @@ import type { FtPresetMeta } from './panels/SamplesPanel.vue'
 
 const uiLang = inject('cockpit:lang', ref('zh')) as Ref<string>
 const t = (key: string, fallback?: string): string => translate(uiLang.value, key, fallback)
+useKitSurface()
 
 /** Current Vuetify scheme — used to theme the canvas palette. */
 const vuetifyTheme = useTheme()
@@ -61,6 +63,12 @@ const state = reactive<FtUiState>({
 
 const collapsed = ref(false)
 const openSections = ref<string[]>(['info', 'controls'])
+
+function toggleSection(id: string): void {
+  const idx = openSections.value.indexOf(id)
+  if (idx >= 0) openSections.value.splice(idx, 1)
+  else openSections.value.push(id)
+}
 const presets = ref<FtPresetMeta[]>([])
 const presetLoading = ref(false)
 
@@ -540,46 +548,57 @@ defineExpose({ toMarkdown })
     />
 
     <!-- top-left floating toolbar -->
-    <div class="ft-toolbar">
-      <v-btn
-        icon
-        variant="tonal"
-        :color="state.running ? 'success' : 'warning'"
+    <div class="ft-toolbar kit-surface">
+      <KitButton
+        icon-only
+        size="sm"
+        :variant="state.running ? 'tonal' : 'secondary'"
+        :icon="state.running ? 'mdi-pause' : 'mdi-play'"
         :title="state.running ? t('ft.ctrl.pause') : t('ft.ctrl.play')"
         @click="state.running = !state.running"
-      >
-        <v-icon>{{ state.running ? 'mdi-pause' : 'mdi-play' }}</v-icon>
-      </v-btn>
-      <v-btn icon variant="tonal" :title="t('ft.ctrl.repaint')" @click="repaint">
-        <v-icon>mdi-eraser</v-icon>
-      </v-btn>
-      <v-btn icon variant="tonal" :title="t('ft.ctrl.resetView')" @click="resetView">
-        <v-icon>mdi-crosshairs-gps</v-icon>
-      </v-btn>
-      <v-btn
-        icon
-        variant="tonal"
-        :color="state.follow ? 'primary' : ''"
+      />
+      <KitButton
+        icon-only
+        size="sm"
+        variant="secondary"
+        icon="mdi-eraser"
+        :title="t('ft.ctrl.repaint')"
+        @click="repaint"
+      />
+      <KitButton
+        icon-only
+        size="sm"
+        variant="secondary"
+        icon="mdi-crosshairs-gps"
+        :title="t('ft.ctrl.resetView')"
+        @click="resetView"
+      />
+      <KitButton
+        icon-only
+        size="sm"
+        :variant="state.follow ? 'tonal' : 'secondary'"
+        :active="state.follow"
+        icon="mdi-target"
         :title="t('ft.ctrl.follow')"
         @click="state.follow = !state.follow"
-      >
-        <v-icon>mdi-target</v-icon>
-      </v-btn>
-      <v-btn
-        icon
-        variant="tonal"
-        :color="state.mode === '3d' ? 'primary' : ''"
+      />
+      <KitButton
+        icon-only
+        size="sm"
+        :variant="state.mode === '3d' ? 'tonal' : 'secondary'"
+        :active="state.mode === '3d'"
+        :icon="state.mode === '3d' ? 'mdi-cube' : 'mdi-square-rounded'"
         :title="t('ft.ctrl.mode3d')"
         @click="toggleMode"
-      >
-        <v-icon>{{ state.mode === '3d' ? 'mdi-cube' : 'mdi-square-rounded' }}</v-icon>
-      </v-btn>
+      />
       <!-- touch-only escape hatch: orbit without a right mouse button (3D) -->
-      <v-btn
+      <KitButton
         v-if="state.mode === '3d'"
-        icon
-        variant="tonal"
-        :color="touchRotate ? 'primary' : ''"
+        icon-only
+        size="sm"
+        :variant="touchRotate ? 'tonal' : 'secondary'"
+        :active="touchRotate"
+        icon="mdi-rotate-3d-variant"
         :aria-label="t('ft.ctrl.touchRotate', '触屏旋转')"
         :title="
           touchRotate
@@ -587,66 +606,95 @@ defineExpose({ toMarkdown })
             : t('ft.ctrl.touchRotateOff', '触屏旋转：关（单指拖动平移，双指拖动旋转）')
         "
         @click="touchRotate = !touchRotate"
-      >
-        <v-icon>mdi-rotate-3d-variant</v-icon>
-      </v-btn>
+      />
     </div>
 
     <!-- right floating panel: collapses without affecting the main view -->
-    <aside class="ft-panel" :class="{ 'ft-panel--collapsed': collapsed }">
+    <aside class="ft-panel kit-surface" :class="{ 'ft-panel--collapsed': collapsed }">
       <div class="ft-panel__head">
-        <span v-if="!collapsed" class="text-subtitle-2">{{ t('ft.panelTitle') }}</span>
-        <v-btn
+        <KitTitle v-if="!collapsed" level="sub">{{ t('ft.panelTitle') }}</KitTitle>
+        <KitButton
+          icon-only
+          size="sm"
+          variant="secondary"
           :icon="collapsed ? 'mdi-chevron-left' : 'mdi-chevron-right'"
-          size="small"
-          variant="tonal"
           :title="collapsed ? t('ft.panelExpand') : t('ft.panelCollapse')"
           @click="collapsed = !collapsed"
         />
       </div>
 
       <div v-if="!collapsed" class="ft-panel__body">
-        <v-expansion-panels v-model="openSections" multiple flat class="ft-panels">
-          <v-expansion-panel value="info">
-            <v-expansion-panel-title>
-              <v-icon size="18" color="primary" class="mr-2">mdi-information-outline</v-icon>
-              {{ t('ft.section.info') }}
-            </v-expansion-panel-title>
-            <v-expansion-panel-text>
-              <InfoPanel />
-            </v-expansion-panel-text>
-          </v-expansion-panel>
+        <div class="ft-accordion">
+          <button
+            type="button"
+            class="ft-acc-btn"
+            :aria-expanded="openSections.includes('info')"
+            @click="toggleSection('info')"
+          >
+            <v-icon size="18" color="primary">mdi-information-outline</v-icon>
+            <span class="flex-grow-1 text-left">{{ t('ft.section.info') }}</span>
+            <v-icon size="16">{{
+              openSections.includes('info') ? 'mdi-chevron-up' : 'mdi-chevron-down'
+            }}</v-icon>
+          </button>
+          <div v-if="openSections.includes('info')" class="ft-acc-body">
+            <InfoPanel />
+          </div>
+        </div>
 
-          <v-expansion-panel value="controls">
-            <v-expansion-panel-title>
-              <v-icon size="18" color="primary" class="mr-2">mdi-tune-variant</v-icon>
-              {{ t('ft.section.controls') }}
-            </v-expansion-panel-title>
-            <v-expansion-panel-text>
-              <ControlsPanel @repaint="repaint" @reset-view="resetView" />
-            </v-expansion-panel-text>
-          </v-expansion-panel>
+        <div class="ft-accordion">
+          <button
+            type="button"
+            class="ft-acc-btn"
+            :aria-expanded="openSections.includes('controls')"
+            @click="toggleSection('controls')"
+          >
+            <v-icon size="18" color="primary">mdi-tune-variant</v-icon>
+            <span class="flex-grow-1 text-left">{{ t('ft.section.controls') }}</span>
+            <v-icon size="16">{{
+              openSections.includes('controls') ? 'mdi-chevron-up' : 'mdi-chevron-down'
+            }}</v-icon>
+          </button>
+          <div v-if="openSections.includes('controls')" class="ft-acc-body">
+            <ControlsPanel @repaint="repaint" @reset-view="resetView" />
+          </div>
+        </div>
 
-          <v-expansion-panel value="vectors">
-            <v-expansion-panel-title>
-              <v-icon size="18" color="primary" class="mr-2">mdi-vector-polyline</v-icon>
-              {{ t('ft.section.vectors') }}
-            </v-expansion-panel-title>
-            <v-expansion-panel-text>
-              <VectorsPanel />
-            </v-expansion-panel-text>
-          </v-expansion-panel>
+        <div class="ft-accordion">
+          <button
+            type="button"
+            class="ft-acc-btn"
+            :aria-expanded="openSections.includes('vectors')"
+            @click="toggleSection('vectors')"
+          >
+            <v-icon size="18" color="primary">mdi-vector-polyline</v-icon>
+            <span class="flex-grow-1 text-left">{{ t('ft.section.vectors') }}</span>
+            <v-icon size="16">{{
+              openSections.includes('vectors') ? 'mdi-chevron-up' : 'mdi-chevron-down'
+            }}</v-icon>
+          </button>
+          <div v-if="openSections.includes('vectors')" class="ft-acc-body">
+            <VectorsPanel />
+          </div>
+        </div>
 
-          <v-expansion-panel value="samples">
-            <v-expansion-panel-title>
-              <v-icon size="18" color="primary" class="mr-2">mdi-shape-outline</v-icon>
-              {{ t('ft.section.samples') }}
-            </v-expansion-panel-title>
-            <v-expansion-panel-text>
-              <SamplesPanel />
-            </v-expansion-panel-text>
-          </v-expansion-panel>
-        </v-expansion-panels>
+        <div class="ft-accordion">
+          <button
+            type="button"
+            class="ft-acc-btn"
+            :aria-expanded="openSections.includes('samples')"
+            @click="toggleSection('samples')"
+          >
+            <v-icon size="18" color="primary">mdi-shape-outline</v-icon>
+            <span class="flex-grow-1 text-left">{{ t('ft.section.samples') }}</span>
+            <v-icon size="16">{{
+              openSections.includes('samples') ? 'mdi-chevron-up' : 'mdi-chevron-down'
+            }}</v-icon>
+          </button>
+          <div v-if="openSections.includes('samples')" class="ft-acc-body">
+            <SamplesPanel />
+          </div>
+        </div>
       </div>
     </aside>
   </div>
@@ -696,10 +744,7 @@ defineExpose({ toMarkdown })
   display: flex;
   gap: 6px;
   padding: 6px;
-  border-radius: 12px;
-  background: rgba(var(--v-theme-surface-variant), var(--glass-a, 0.42));
-  backdrop-filter: blur(14px);
-  border: 1px solid rgba(var(--v-theme-surface-bright), 0.28);
+  border-radius: var(--kit-radius-lg);
 }
 
 /* right panel — docked beside the view (not floating), so the scene canvas
@@ -712,10 +757,7 @@ defineExpose({ toMarkdown })
   width: 312px;
   display: flex;
   flex-direction: column;
-  border-radius: 14px;
-  background: rgba(var(--v-theme-surface-variant), var(--glass-a, 0.42));
-  backdrop-filter: blur(14px);
-  border: 1px solid rgba(var(--v-theme-surface-bright), 0.28);
+  border-radius: var(--kit-radius-lg);
   z-index: 5;
 }
 
@@ -753,24 +795,27 @@ defineExpose({ toMarkdown })
   display: none;
 }
 
-.ft-panel__body :deep(.v-expansion-panels) {
-  background: transparent;
+.ft-accordion + .ft-accordion {
+  border-top: 1px solid var(--kit-divider);
 }
 
-.ft-panel__body :deep(.v-expansion-panel) {
+.ft-acc-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 6px 4px;
+  border: none;
   background: transparent;
   color: rgb(var(--v-theme-on-surface));
-}
-
-.ft-panel__body :deep(.v-expansion-panel-title) {
-  font-size: 0.85rem;
+  font-size: var(--kit-text-body);
   font-weight: 500;
-  min-height: 44px;
-  color: rgb(var(--v-theme-on-surface));
+  cursor: pointer;
 }
 
-.ft-panel__body :deep(.v-expansion-panel-text__wrapper) {
-  padding-top: 4px;
+.ft-acc-body {
+  padding: 4px 2px 12px;
 }
 
 /* ---------------------------------------------------------------------------

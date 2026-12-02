@@ -13,6 +13,18 @@ import { useI18n } from '../../../main/ui/i18n'
 import type { ToolDefinition, ToolFile, ToolResult, ToolTask } from '../types'
 import JsonTree from './JsonTree.vue'
 import { safeSvgPreview } from './svg-preview'
+import {
+  KitAlert,
+  KitButton,
+  KitCaption,
+  KitCard,
+  KitHint,
+  KitSelect,
+  KitSwitch,
+  KitTextarea,
+  KitTextField,
+  KitTitle
+} from '@ui/kit'
 const props = defineProps<{ tool: ToolDefinition }>()
 const lang = inject('cockpit:lang', ref('zh'))
 const { t } = useI18n(lang)
@@ -22,12 +34,21 @@ const result = ref<ToolResult | null>(null)
 const busy = ref(false)
 const error = ref('')
 const snack = ref('')
-const snackOpen = computed({
-  get: () => !!snack.value,
-  set: (value: boolean) => {
-    if (!value) snack.value = ''
-  }
-})
+let snackTimer: ReturnType<typeof setTimeout> | undefined
+function showSnack(msg: string): void {
+  snack.value = msg
+  if (snackTimer) clearTimeout(snackTimer)
+  snackTimer = setTimeout(() => {
+    snack.value = ''
+  }, 2200)
+}
+function strVal(key: string): string {
+  const v = values.value[key]
+  return v === undefined || v === null ? '' : String(v)
+}
+function boolVal(key: string): boolean {
+  return Boolean(values.value[key])
+}
 const taskId = ref('')
 const resetNonce = ref(0)
 let visible = true
@@ -61,6 +82,7 @@ onBeforeUnmount(() => {
   revision++
   pollGeneration++
   stopClock()
+  if (snackTimer) clearTimeout(snackTimer)
 })
 const LeisurePanel = defineAsyncComponent(() => import('../tools/leisure/LeisurePanel.vue'))
 const currentEpoch = computed(() => ({
@@ -244,7 +266,7 @@ function fileNames(key: string): string {
 async function copy(): Promise<void> {
   try {
     await navigator.clipboard.writeText(resultText.value)
-    snack.value = t('toolbox.copied')
+    showSnack(t('toolbox.copied'))
   } catch {
     error.value = t('toolbox.copyFailed')
   }
@@ -259,7 +281,7 @@ async function save(file?: ToolFile): Promise<void> {
       file ? { path, base64: file.base64 } : { path, text: resultText.value }
     )) as { ok: boolean; error?: string }
     if (!response.ok) error.value = response.error ?? t('toolbox.failed')
-    else snack.value = t('toolbox.saved')
+    else showSnack(t('toolbox.saved'))
   } catch {
     error.value = t('toolbox.failed')
   }
@@ -276,68 +298,65 @@ function preview(file: ToolFile): string | undefined {
 <template>
   <LeisurePanel v-if="tool.view === 'pomodoro'" :tool="tool" />
   <div v-else class="runner">
-    <v-card v-if="tool.view === 'epoch'" variant="tonal" class="pa-5 clock-card">
-      <div class="text-overline">{{ t('toolbox.currentEpoch') }}</div>
+    <KitCard v-if="tool.view === 'epoch'" variant="surface" padding="lg" class="clock-card">
+      <KitCaption class="mb-2">{{ t('toolbox.currentEpoch') }}</KitCaption>
       <div class="clock-values">
         <div>
-          <span class="text-body-2">{{ t('toolbox.seconds') }}</span
-          ><strong>{{ currentEpoch.seconds }}</strong>
+          <KitCaption>{{ t('toolbox.seconds') }}</KitCaption>
+          <strong>{{ currentEpoch.seconds }}</strong>
         </div>
         <div>
-          <span class="text-body-2">{{ t('toolbox.milliseconds') }}</span
-          ><strong>{{ currentEpoch.milliseconds }}</strong>
+          <KitCaption>{{ t('toolbox.milliseconds') }}</KitCaption>
+          <strong>{{ currentEpoch.milliseconds }}</strong>
         </div>
         <div>
-          <span class="text-body-2">UTC</span
-          ><strong class="text-body-1">{{ currentEpoch.UTC }}</strong>
+          <KitCaption>UTC</KitCaption>
+          <strong>{{ currentEpoch.UTC }}</strong>
         </div>
       </div>
-    </v-card>
-    <v-alert
-      v-if="tool.dependency"
-      type="info"
-      variant="tonal"
-      :text="`${t('toolbox.dependency')}: ${tool.dependency}`"
-    />
-    <v-alert v-if="tool.network" type="warning" variant="tonal" :text="t('toolbox.networkNote')" />
-    <v-card variant="outlined" class="pa-6">
-      <h2 class="text-h6 mb-5">{{ t('toolbox.input') }}</h2>
-      <v-form v-privacy="'toolbox.content'" @submit.prevent="run">
+    </KitCard>
+    <KitAlert v-if="tool.dependency" tone="info">
+      {{ `${t('toolbox.dependency')}: ${tool.dependency}` }}
+    </KitAlert>
+    <KitAlert v-if="tool.network" tone="warning">
+      {{ t('toolbox.networkNote') }}
+    </KitAlert>
+    <KitCard variant="surface" padding="lg">
+      <KitTitle level="h" class="mb-4">{{ t('toolbox.input') }}</KitTitle>
+      <form v-privacy="'toolbox.content'" @submit.prevent="run">
         <div class="tool-fields">
           <div
             v-for="field in tool.fields"
             :key="field.key"
             :class="{ 'wide-field': ['textarea', 'file', 'files'].includes(field.type) }"
           >
-            <v-textarea
-              v-if="field.type === 'textarea'"
-              v-model="values[field.key]"
-              :label="english ? (field.labelEn ?? field.label) : field.label"
-              :placeholder="field.placeholder"
-              :hint="field.hint"
-              persistent-hint
-              variant="outlined"
-              rows="6"
-              auto-grow
-            />
-            <v-select
-              v-else-if="field.type === 'select'"
-              v-model="values[field.key]"
-              :label="english ? (field.labelEn ?? field.label) : field.label"
-              :items="field.options"
-              variant="outlined"
-              :hint="field.hint"
-              persistent-hint
-            />
-            <v-switch
+            <template v-if="field.type === 'textarea'">
+              <KitTextarea
+                :model-value="strVal(field.key)"
+                :label="english ? (field.labelEn ?? field.label) : field.label"
+                :placeholder="field.placeholder"
+                :rows="6"
+                @update:model-value="values[field.key] = $event"
+              />
+              <KitHint v-if="field.hint" class="mt-1">{{ field.hint }}</KitHint>
+            </template>
+            <template v-else-if="field.type === 'select'">
+              <KitSelect
+                :model-value="values[field.key]"
+                :label="english ? (field.labelEn ?? field.label) : field.label"
+                :items="field.options"
+                @update:model-value="values[field.key] = $event"
+              />
+              <KitHint v-if="field.hint" class="mt-1">{{ field.hint }}</KitHint>
+            </template>
+            <KitSwitch
               v-else-if="field.type === 'boolean'"
-              v-model="values[field.key]"
+              :model-value="boolVal(field.key)"
               :label="english ? (field.labelEn ?? field.label) : field.label"
-              color="primary"
-              hide-details
+              @update:model-value="values[field.key] = $event"
             />
             <div v-else-if="field.type === 'file' || field.type === 'files'" class="file-field">
-              <label :for="`toolbox-${tool.id}-${field.key}`" class="text-body-1">{{
+              <label :for="`toolbox-${tool.id}-${field.key}`" class="font-weight-medium">{{
                 english ? (field.labelEn ?? field.label) : field.label
               }}</label>
               <input
@@ -348,95 +367,70 @@ function preview(file: ToolFile): string | undefined {
                 :accept="field.accept"
                 @change="readFiles(field.key, $event, field.type === 'files')"
               />
-              <div class="text-caption text-medium-emphasis">
+              <KitCaption>
                 {{ fileNames(field.key) || t('toolbox.fileHint') }}
-              </div>
+              </KitCaption>
             </div>
-            <v-text-field
+            <KitTextField
               v-else-if="field.type === 'password'"
-              v-model="values[field.key]"
               v-agent-forbidden
+              :model-value="strVal(field.key)"
               type="password"
               autocomplete="off"
               :label="english ? (field.labelEn ?? field.label) : field.label"
-              variant="outlined"
+              @update:model-value="values[field.key] = $event"
             />
-            <v-text-field
-              v-else
-              v-model="values[field.key]"
-              :type="field.type === 'number' ? 'number' : field.type === 'color' ? 'color' : 'text'"
-              :label="english ? (field.labelEn ?? field.label) : field.label"
-              :min="field.min"
-              :max="field.max"
-              :placeholder="field.placeholder"
-              :hint="field.hint"
-              persistent-hint
-              variant="outlined"
-            />
+            <template v-else>
+              <KitTextField
+                :model-value="strVal(field.key)"
+                :type="
+                  field.type === 'number' ? 'number' : field.type === 'color' ? 'color' : 'text'
+                "
+                :label="english ? (field.labelEn ?? field.label) : field.label"
+                :min="field.min"
+                :max="field.max"
+                :placeholder="field.placeholder"
+                @update:model-value="values[field.key] = $event"
+              />
+              <KitHint v-if="field.hint" class="mt-1">{{ field.hint }}</KitHint>
+            </template>
           </div>
         </div>
         <div class="d-flex ga-3 flex-wrap pt-4">
-          <v-btn
-            density="default"
-            type="submit"
-            color="primary"
-            prepend-icon="mdi-play"
-            :loading="busy"
-            >{{ t('toolbox.run') }}</v-btn
-          >
-          <v-btn
-            v-if="busy && taskId"
-            density="default"
-            variant="text"
-            prepend-icon="mdi-stop"
-            @click="cancel"
-            >{{ t('toolbox.stop') }}</v-btn
-          >
-          <v-btn
-            density="default"
-            variant="text"
-            prepend-icon="mdi-restore"
-            :disabled="busy"
-            @click="reset"
-            >{{ t('toolbox.reset') }}</v-btn
-          >
+          <KitButton type="submit" variant="primary" icon="mdi-play" :loading="busy">
+            {{ t('toolbox.run') }}
+          </KitButton>
+          <KitButton v-if="busy && taskId" variant="ghost" icon="mdi-stop" @click="cancel">
+            {{ t('toolbox.stop') }}
+          </KitButton>
+          <KitButton variant="ghost" icon="mdi-restore" :disabled="busy" @click="reset">
+            {{ t('toolbox.reset') }}
+          </KitButton>
         </div>
-      </v-form>
-    </v-card>
-    <v-alert
-      v-if="error"
-      v-privacy="'toolbox.content'"
-      type="error"
-      variant="tonal"
-      :text="error"
-    />
-    <v-card
+      </form>
+    </KitCard>
+    <KitAlert v-if="error" v-privacy="'toolbox.content'" tone="error">
+      {{ error }}
+    </KitAlert>
+    <KitCard
       v-if="result?.ok"
       v-privacy="tool.id === 'password-generator' ? 'secret' : 'toolbox.content'"
-      variant="outlined"
-      class="pa-6"
+      variant="surface"
+      padding="lg"
     >
-      <div class="d-flex align-center flex-wrap ga-3 mb-5">
-        <h2 class="text-h6">{{ t('toolbox.result') }}</h2>
-        <v-spacer />
-        <v-btn
-          v-if="resultText"
-          density="default"
-          variant="text"
-          prepend-icon="mdi-content-copy"
-          @click="copy"
-          >{{ t('toolbox.copy') }}</v-btn
-        >
-        <v-btn
-          v-if="resultText"
-          density="default"
-          variant="text"
-          prepend-icon="mdi-download"
-          @click="save()"
-          >{{ t('toolbox.saveText') }}</v-btn
-        >
+      <div class="d-flex align-center flex-wrap ga-3 mb-4">
+        <KitTitle level="h">{{ t('toolbox.result') }}</KitTitle>
+        <div class="flex-grow-1" />
+        <KitButton v-if="resultText" variant="ghost" icon="mdi-content-copy" @click="copy">
+          {{ t('toolbox.copy') }}
+        </KitButton>
+        <KitButton v-if="resultText" variant="ghost" icon="mdi-download" @click="save()">
+          {{ t('toolbox.saveText') }}
+        </KitButton>
       </div>
-      <v-alert v-if="result.note" type="info" variant="tonal" :text="result.note" class="mb-4" />
+      <KitAlert v-if="result.note" tone="info" class="mb-4">
+        {{ result.note }}
+      </KitAlert>
       <JsonTree
         v-if="tool.id === 'json-tree' && result.data !== undefined"
         :value="result.data"
@@ -444,16 +438,16 @@ function preview(file: ToolFile): string | undefined {
       />
       <pre v-if="resultText" class="result-text">{{ resultText }}</pre>
       <div v-if="result.files?.length" class="result-files mt-5">
-        <v-card v-for="(file, i) in result.files" :key="i" variant="tonal" class="pa-4">
+        <KitCard v-for="(file, i) in result.files" :key="i" variant="subtle" padding="md">
           <img v-if="preview(file)" :src="preview(file)" :alt="file.name" class="result-image" />
           <div class="text-body-2 text-break my-3">{{ file.name }}</div>
-          <v-btn density="default" variant="text" prepend-icon="mdi-download" @click="save(file)">{{
-            t('toolbox.download')
-          }}</v-btn>
-        </v-card>
+          <KitButton variant="secondary" size="sm" icon="mdi-download" @click="save(file)">
+            {{ t('toolbox.download') }}
+          </KitButton>
+        </KitCard>
       </div>
-    </v-card>
-    <v-snackbar v-model="snackOpen" :timeout="2200">{{ snack }}</v-snackbar>
+    </KitCard>
+    <div v-if="snack" class="toolbox-toast kit-surface">{{ snack }}</div>
   </div>
 </template>
 
@@ -521,6 +515,17 @@ function preview(file: ToolFile): string | undefined {
 .clock-values strong {
   font-size: 24px;
   font-variant-numeric: tabular-nums;
+}
+.toolbox-toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 10px 18px;
+  border-radius: var(--kit-radius-md);
+  box-shadow: var(--kit-shadow-md);
+  font-size: var(--kit-text-body);
+  z-index: 2000;
 }
 @media (max-width: 800px) {
   .tool-fields {
