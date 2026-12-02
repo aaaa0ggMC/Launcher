@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { KitAlert, KitButton, KitChip, KitModal, KitSegmented } from '@ui/kit'
 import { useI18n } from '../../../main/ui/i18n'
 import type { SessionUsage, ToolRisk, UsageToolCall } from '../services/usage'
 import { usageViewFor } from './plugin-ui-registry'
@@ -29,6 +30,16 @@ const data = ref<SessionUsage | null>(null)
 const loading = ref(false)
 const error = ref('')
 const branchOnly = ref(false)
+const branchMode = computed<'all' | 'branch'>({
+  get: () => (branchOnly.value ? 'branch' : 'all'),
+  set: (v) => {
+    branchOnly.value = v === 'branch'
+  }
+})
+const branchOptions = computed(() => [
+  { value: 'all', label: t('yaya.usage.all_branches', '全部分支') },
+  { value: 'branch', label: t('yaya.usage.current_branch', '当前分支') }
+])
 type ToolFilter = 'all' | 'high' | 'failed' | 'rejected'
 const toolFilter = ref<ToolFilter>('all')
 
@@ -63,19 +74,6 @@ onBeforeUnmount(() => offUsage?.())
 const sections = computed(() =>
   (data.value?.sections ?? []).map((s) => ({ section: s, view: usageViewFor(s.pluginId) }))
 )
-
-// ---- 窄屏全屏 ----
-const narrow = ref(false)
-let mql: MediaQueryList | null = null
-const updateNarrow = (): void => {
-  narrow.value = !!mql?.matches
-}
-onMounted(() => {
-  mql = window.matchMedia('(max-width: 720px)')
-  updateNarrow()
-  mql.addEventListener('change', updateNarrow)
-})
-onBeforeUnmount(() => mql?.removeEventListener('change', updateNarrow))
 
 // ---- 格式化 ----
 function fmt(n: number): string {
@@ -115,11 +113,11 @@ const chart = computed(() => {
 const peakContext = computed(() => Math.max(0, ...(data.value?.calls ?? []).map((c) => c.prompt)))
 
 // ---- 工具 ----
-const RISK_COLOR: Record<ToolRisk, string> = {
+const RISK_TONE: Record<ToolRisk, 'error' | 'warning' | 'success' | 'neutral'> = {
   high: 'error',
   medium: 'warning',
   low: 'success',
-  unknown: 'grey'
+  unknown: 'neutral'
 }
 function riskLabel(r: ToolRisk): string {
   return {
@@ -171,301 +169,315 @@ function statusIcon(s: UsageToolCall['status']): { icon: string; color: string }
 </script>
 
 <template>
-  <v-dialog v-model="open" :fullscreen="narrow" :max-width="narrow ? undefined : 820" scrollable>
-    <v-card class="usage-card yaya-pop" :rounded="narrow ? 0 : 'xl'">
-      <div class="usage-head">
-        <v-icon icon="mdi-chart-box-outline" />
-        <div class="usage-title min-w-0">
-          <div class="text-subtitle-1 font-weight-medium">
-            {{ t('yaya.usage.title', '用量统计') }}
-          </div>
-          <div class="text-caption text-medium-emphasis text-truncate">{{ sessionTitle }}</div>
-        </div>
-        <v-spacer />
-        <v-btn
+  <KitModal
+    v-model="open"
+    :max-width="820"
+    :title="t('yaya.usage.title', '用量统计')"
+    :subtitle="sessionTitle"
+    icon="mdi-chart-box-outline"
+  >
+    <div class="usage-body">
+      <div class="usage-scope">
+        <KitSegmented v-model="branchMode" :options="branchOptions" size="sm" />
+        <span class="text-caption text-medium-emphasis flex-grow-1">
+          {{
+            branchOnly
+              ? t('yaya.usage.scope_branch', '只统计正在看的这条分支')
+              : t('yaya.usage.scope_all', '包括重新生成留下的其它分支（都花了 token）')
+          }}
+        </span>
+        <KitButton
+          icon-only
+          size="sm"
+          variant="ghost"
           icon="mdi-refresh"
-          variant="text"
-          size="small"
           :loading="loading"
           :title="t('yaya.usage.refresh', '刷新')"
           :aria-label="t('yaya.usage.refresh', '刷新')"
           @click="load"
         />
-        <v-btn
-          icon="mdi-close"
-          variant="text"
-          size="small"
-          :title="t('yaya.usage.close', '关闭')"
-          :aria-label="t('yaya.usage.close', '关闭')"
-          @click="open = false"
-        />
       </div>
-      <v-divider />
 
-      <v-card-text class="usage-body">
-        <div class="usage-scope">
-          <v-btn-toggle
-            v-model="branchOnly"
-            mandatory
-            density="comfortable"
-            variant="outlined"
-            divided
-            rounded="lg"
+      <KitAlert v-if="error" tone="error" class="mt-4">{{ error }}</KitAlert>
+
+      <template v-if="totals">
+        <!-- Token -->
+        <h3 class="usage-section">{{ t('yaya.usage.tokens', 'Token') }}</h3>
+        <div class="stat-grid">
+          <div class="stat">
+            <div class="stat-label">{{ t('yaya.usage.total', '合计') }}</div>
+            <div class="stat-value">{{ fmt(totals.total) }}</div>
+            <div class="stat-sub">
+              {{ te('yaya.usage.calls', { n: String(totals.calls) }, '{n} 次模型调用') }}
+            </div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">{{ t('yaya.usage.prompt', '输入') }}</div>
+            <div class="stat-value">{{ fmt(totals.prompt) }}</div>
+            <div class="stat-sub">
+              {{ t('yaya.usage.cached', '缓存命中') }} {{ fmt(totals.cached) }} ·
+              {{ pct(totals.cached, totals.prompt) }}
+            </div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">{{ t('yaya.usage.completion', '输出') }}</div>
+            <div class="stat-value">{{ fmt(totals.completion) }}</div>
+            <div class="stat-sub">
+              {{ t('yaya.usage.reasoning', '其中推理') }} {{ fmt(totals.reasoning) }}
+            </div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">{{ t('yaya.usage.peak', '最大上下文') }}</div>
+            <div class="stat-value">{{ fmt(peakContext) }}</div>
+            <div class="stat-sub">
+              {{ te('yaya.usage.runs', { n: String(totals.runs) }, '{n} 次运行') }}
+              <template v-if="totals.subagentTokens">
+                · {{ t('yaya.usage.subagent', '子 Agent') }} {{ fmt(totals.subagentTokens) }}
+              </template>
+            </div>
+          </div>
+        </div>
+
+        <div v-if="chart.length" class="chart-wrap">
+          <div class="chart-legend text-caption text-medium-emphasis">
+            <span>{{ t('yaya.usage.chart', '每次调用的上下文') }}</span>
+            <div class="flex-grow-1" />
+            <span class="lg lg-cached" />{{ t('yaya.usage.cached', '缓存命中') }}
+            <span class="lg lg-prompt" />{{ t('yaya.usage.prompt', '输入') }}
+            <span class="lg lg-completion" />{{ t('yaya.usage.completion', '输出') }}
+          </div>
+          <svg
+            class="chart"
+            :viewBox="`0 0 ${chart.length} 1`"
+            preserveAspectRatio="none"
+            role="img"
+            :aria-label="t('yaya.usage.chart', '每次调用的上下文')"
           >
-            <v-btn :value="false">{{ t('yaya.usage.all_branches', '全部分支') }}</v-btn>
-            <v-btn :value="true">{{ t('yaya.usage.current_branch', '当前分支') }}</v-btn>
-          </v-btn-toggle>
-          <span class="text-caption text-medium-emphasis">
-            {{
-              branchOnly
-                ? t('yaya.usage.scope_branch', '只统计正在看的这条分支')
-                : t('yaya.usage.scope_all', '包括重新生成留下的其它分支（都花了 token）')
-            }}
-          </span>
+            <g v-for="b in chart" :key="b.key" class="bar" @click="jump(b.key)">
+              <title>{{ b.title }}</title>
+              <rect
+                class="bar-completion"
+                :x="b.x + 0.12"
+                :y="1 - b.prompt - b.completion"
+                width="0.76"
+                :height="b.completion"
+              />
+              <rect
+                class="bar-prompt"
+                :x="b.x + 0.12"
+                :y="1 - b.prompt"
+                width="0.76"
+                :height="b.prompt"
+              />
+              <rect
+                class="bar-cached"
+                :x="b.x + 0.12"
+                :y="1 - b.cached"
+                width="0.76"
+                :height="b.cached"
+              />
+            </g>
+          </svg>
         </div>
 
-        <v-alert v-if="error" type="error" variant="tonal" class="mt-4">{{ error }}</v-alert>
-
-        <template v-if="totals">
-          <!-- Token -->
-          <h3 class="usage-section">{{ t('yaya.usage.tokens', 'Token') }}</h3>
-          <div class="stat-grid">
-            <div class="stat">
-              <div class="stat-label">{{ t('yaya.usage.total', '合计') }}</div>
-              <div class="stat-value">{{ fmt(totals.total) }}</div>
-              <div class="stat-sub">
-                {{ te('yaya.usage.calls', { n: String(totals.calls) }, '{n} 次模型调用') }}
-              </div>
-            </div>
-            <div class="stat">
-              <div class="stat-label">{{ t('yaya.usage.prompt', '输入') }}</div>
-              <div class="stat-value">{{ fmt(totals.prompt) }}</div>
-              <div class="stat-sub">
-                {{ t('yaya.usage.cached', '缓存命中') }} {{ fmt(totals.cached) }} ·
-                {{ pct(totals.cached, totals.prompt) }}
-              </div>
-            </div>
-            <div class="stat">
-              <div class="stat-label">{{ t('yaya.usage.completion', '输出') }}</div>
-              <div class="stat-value">{{ fmt(totals.completion) }}</div>
-              <div class="stat-sub">
-                {{ t('yaya.usage.reasoning', '其中推理') }} {{ fmt(totals.reasoning) }}
-              </div>
-            </div>
-            <div class="stat">
-              <div class="stat-label">{{ t('yaya.usage.peak', '最大上下文') }}</div>
-              <div class="stat-value">{{ fmt(peakContext) }}</div>
-              <div class="stat-sub">
-                {{ te('yaya.usage.runs', { n: String(totals.runs) }, '{n} 次运行') }}
-                <template v-if="totals.subagentTokens">
-                  · {{ t('yaya.usage.subagent', '子 Agent') }} {{ fmt(totals.subagentTokens) }}
-                </template>
-              </div>
-            </div>
-          </div>
-
-          <div v-if="chart.length" class="chart-wrap">
-            <div class="chart-legend text-caption text-medium-emphasis">
-              <span>{{ t('yaya.usage.chart', '每次调用的上下文') }}</span>
-              <v-spacer />
-              <span class="lg lg-cached" />{{ t('yaya.usage.cached', '缓存命中') }}
-              <span class="lg lg-prompt" />{{ t('yaya.usage.prompt', '输入') }}
-              <span class="lg lg-completion" />{{ t('yaya.usage.completion', '输出') }}
-            </div>
-            <svg
-              class="chart"
-              :viewBox="`0 0 ${chart.length} 1`"
-              preserveAspectRatio="none"
-              role="img"
-              :aria-label="t('yaya.usage.chart', '每次调用的上下文')"
-            >
-              <g v-for="b in chart" :key="b.key" class="bar" @click="jump(b.key)">
-                <title>{{ b.title }}</title>
-                <rect
-                  class="bar-completion"
-                  :x="b.x + 0.12"
-                  :y="1 - b.prompt - b.completion"
-                  width="0.76"
-                  :height="b.completion"
-                />
-                <rect
-                  class="bar-prompt"
-                  :x="b.x + 0.12"
-                  :y="1 - b.prompt"
-                  width="0.76"
-                  :height="b.prompt"
-                />
-                <rect
-                  class="bar-cached"
-                  :x="b.x + 0.12"
-                  :y="1 - b.cached"
-                  width="0.76"
-                  :height="b.cached"
-                />
-              </g>
-            </svg>
-          </div>
-
-          <div v-if="data && data.models.length > 1" class="model-list">
-            <div v-for="m in data.models" :key="`${m.provider}/${m.model}`" class="model-row">
-              <span class="model-name text-truncate">{{
-                m.model || t('yaya.usage.unknown_model', '未知模型')
-              }}</span>
-              <span class="text-caption text-medium-emphasis">
-                {{ te('yaya.usage.calls', { n: String(m.calls) }, '{n} 次模型调用') }}
-              </span>
-              <v-spacer />
-              <span class="model-tokens">{{ fmt(m.total) }}</span>
-            </div>
-          </div>
-
-          <!-- 插件分区（如费用） -->
-          <template v-for="s in sections" :key="s.section.pluginId">
-            <h3 class="usage-section">
-              <v-icon v-if="s.section.icon" :icon="s.section.icon" size="18" />
-              {{ s.section.title }}
-            </h3>
-            <div v-if="s.section.stats?.length" class="stat-grid mb-3">
-              <div v-for="(st, i) in s.section.stats" :key="i" class="stat">
-                <div class="stat-label">{{ st.label }}</div>
-                <div class="stat-value">{{ st.value }}</div>
-                <div v-if="st.sub" class="stat-sub">{{ st.sub }}</div>
-              </div>
-            </div>
-            <component
-              :is="s.view"
-              v-if="s.view && data"
-              :plugin-id="s.section.pluginId"
-              :session-id="sessionId"
-              :section="s.section"
-              :usage="data"
-            />
-          </template>
-
-          <!-- 工具 -->
-          <h3 class="usage-section">
-            {{ t('yaya.usage.tools', '工具') }}
-            <span class="text-caption text-medium-emphasis font-weight-regular">
-              {{ te('yaya.usage.tool_calls', { n: String(totals.toolCalls) }, '共 {n} 次调用') }}
+        <div v-if="data && data.models.length > 1" class="model-list">
+          <div v-for="m in data.models" :key="`${m.provider}/${m.model}`" class="model-row">
+            <span class="model-name text-truncate">{{
+              m.model || t('yaya.usage.unknown_model', '未知模型')
+            }}</span>
+            <span class="text-caption text-medium-emphasis">
+              {{ te('yaya.usage.calls', { n: String(m.calls) }, '{n} 次模型调用') }}
             </span>
-          </h3>
-          <v-chip-group v-model="toolFilter" mandatory selected-class="text-primary" class="mb-2">
-            <v-chip value="all" variant="outlined" filter>
-              {{ t('yaya.usage.f_all', '全部') }} {{ filterCounts.all }}
-            </v-chip>
-            <v-chip value="high" variant="outlined" filter>
-              {{ t('yaya.usage.f_high', '高危') }} {{ filterCounts.high }}
-            </v-chip>
-            <v-chip value="failed" variant="outlined" filter>
-              {{ t('yaya.usage.f_failed', '失败') }} {{ filterCounts.failed }}
-            </v-chip>
-            <v-chip value="rejected" variant="outlined" filter>
-              {{ t('yaya.usage.f_rejected', '被拒绝') }} {{ filterCounts.rejected }}
-            </v-chip>
-          </v-chip-group>
-
-          <div v-if="filteredTools.length" class="tool-list">
-            <div v-for="x in filteredTools" :key="x.name" class="tool-row">
-              <div class="tool-row-head">
-                <span class="tool-name text-truncate">{{ x.name }}</span>
-                <v-chip :color="RISK_COLOR[x.risk]" size="small" variant="tonal" label>
-                  {{ riskLabel(x.risk) }}
-                </v-chip>
-                <v-spacer />
-                <span class="tool-count">× {{ x.count }}</span>
-              </div>
-              <div class="tool-bar">
-                <span :style="{ width: `${(x.count / maxToolCount) * 100}%` }" />
-              </div>
-              <div class="text-caption text-medium-emphasis">
-                {{ t('yaya.usage.ok', '成功') }} {{ x.ok }}
-                <template v-if="x.failed">
-                  · {{ t('yaya.usage.f_failed', '失败') }} {{ x.failed }}</template
-                >
-                <template v-if="x.rejected">
-                  · {{ t('yaya.usage.f_rejected', '被拒绝') }} {{ x.rejected }}
-                </template>
-                <template v-if="x.ms">
-                  · {{ t('yaya.usage.time', '耗时') }} {{ fmtMs(x.ms) }}</template
-                >
-              </div>
-            </div>
+            <div class="flex-grow-1" />
+            <span class="model-tokens">{{ fmt(m.total) }}</span>
           </div>
-          <div v-else class="text-body-2 text-medium-emphasis py-2">
-            {{ t('yaya.usage.no_tools', '没有符合条件的工具调用') }}
-          </div>
-
-          <template v-if="filteredLog.length">
-            <h4 class="usage-sub">{{ t('yaya.usage.log', '调用明细（最近的在前）') }}</h4>
-            <div class="log-list">
-              <div v-for="c in filteredLog.slice(0, logLimit)" :key="c.id" class="log-row">
-                <v-icon
-                  :icon="statusIcon(c.status).icon"
-                  :color="statusIcon(c.status).color"
-                  size="18"
-                  class="log-status"
-                />
-                <div class="log-main min-w-0">
-                  <div class="log-line">
-                    <span class="tool-name text-truncate">{{ c.name }}</span>
-                    <span class="risk-dot" :class="`is-${c.risk}`" :title="riskLabel(c.risk)" />
-                    <v-spacer />
-                    <span class="text-caption text-medium-emphasis log-meta">
-                      {{ fmtTime(c.at)
-                      }}<template v-if="c.ms !== undefined"> · {{ fmtMs(c.ms) }}</template>
-                    </span>
-                  </div>
-                  <div class="log-summary text-caption text-medium-emphasis">{{ c.summary }}</div>
-                  <div v-if="c.rejectReason" class="text-caption text-warning">
-                    {{ t('yaya.usage.reject_reason', '拒绝理由') }}：{{ c.rejectReason }}
-                  </div>
-                </div>
-                <v-btn
-                  icon
-                  size="small"
-                  variant="text"
-                  density="comfortable"
-                  class="flex-shrink-0"
-                  :title="t('yaya.usage.jump', '在对话中定位')"
-                  :aria-label="t('yaya.usage.jump', '在对话中定位')"
-                  @click="jump(c.messageId)"
-                >
-                  <v-icon icon="mdi-crosshairs-gps" size="18" />
-                </v-btn>
-              </div>
-            </div>
-            <div v-if="filteredLog.length > logLimit" class="d-flex justify-center pt-2">
-              <v-btn variant="text" @click="logLimit += LOG_PAGE">
-                {{ t('yaya.usage.more', '显示更多') }}（{{ filteredLog.length - logLimit }}）
-              </v-btn>
-            </div>
-            <div v-if="data?.truncated" class="text-caption text-medium-emphasis pt-2">
-              {{ t('yaya.usage.truncated', '只保留最近 1000 条明细；上面的汇总仍是全部') }}
-            </div>
-          </template>
-        </template>
-        <div v-else-if="loading" class="d-flex justify-center py-8">
-          <v-progress-circular indeterminate color="primary" />
         </div>
-      </v-card-text>
-    </v-card>
-  </v-dialog>
+
+        <!-- 插件分区（如费用） -->
+        <template v-for="s in sections" :key="s.section.pluginId">
+          <h3 class="usage-section">
+            <v-icon v-if="s.section.icon" :icon="s.section.icon" size="18" />
+            {{ s.section.title }}
+          </h3>
+          <div v-if="s.section.stats?.length" class="stat-grid mb-3">
+            <div v-for="(st, i) in s.section.stats" :key="i" class="stat">
+              <div class="stat-label">{{ st.label }}</div>
+              <div class="stat-value">{{ st.value }}</div>
+              <div v-if="st.sub" class="stat-sub">{{ st.sub }}</div>
+            </div>
+          </div>
+          <component
+            :is="s.view"
+            v-if="s.view && data"
+            :plugin-id="s.section.pluginId"
+            :session-id="sessionId"
+            :section="s.section"
+            :usage="data"
+          />
+        </template>
+
+        <!-- 工具 -->
+        <h3 class="usage-section">
+          {{ t('yaya.usage.tools', '工具') }}
+          <span class="text-caption text-medium-emphasis font-weight-regular">
+            {{ te('yaya.usage.tool_calls', { n: String(totals.toolCalls) }, '共 {n} 次调用') }}
+          </span>
+        </h3>
+        <div class="usage-filters mb-2" role="radiogroup">
+          <button
+            v-for="f in [
+              {
+                id: 'all' as ToolFilter,
+                label: `${t('yaya.usage.f_all', '全部')} ${filterCounts.all}`
+              },
+              {
+                id: 'high' as ToolFilter,
+                label: `${t('yaya.usage.f_high', '高危')} ${filterCounts.high}`
+              },
+              {
+                id: 'failed' as ToolFilter,
+                label: `${t('yaya.usage.f_failed', '失败')} ${filterCounts.failed}`
+              },
+              {
+                id: 'rejected' as ToolFilter,
+                label: `${t('yaya.usage.f_rejected', '被拒绝')} ${filterCounts.rejected}`
+              }
+            ]"
+            :key="f.id"
+            type="button"
+            class="filter-pill"
+            :class="{ 'is-active': toolFilter === f.id }"
+            :aria-pressed="toolFilter === f.id"
+            @click="toolFilter = f.id"
+          >
+            {{ f.label }}
+          </button>
+        </div>
+
+        <div v-if="filteredTools.length" class="tool-list">
+          <div v-for="x in filteredTools" :key="x.name" class="tool-row">
+            <div class="tool-row-head">
+              <span class="tool-name text-truncate">{{ x.name }}</span>
+              <KitChip size="inline" :tone="RISK_TONE[x.risk]">
+                {{ riskLabel(x.risk) }}
+              </KitChip>
+              <div class="flex-grow-1" />
+              <span class="tool-count">× {{ x.count }}</span>
+            </div>
+            <div class="tool-bar">
+              <span :style="{ width: `${(x.count / maxToolCount) * 100}%` }" />
+            </div>
+            <div class="text-caption text-medium-emphasis">
+              {{ t('yaya.usage.ok', '成功') }} {{ x.ok }}
+              <template v-if="x.failed">
+                · {{ t('yaya.usage.f_failed', '失败') }} {{ x.failed }}</template
+              >
+              <template v-if="x.rejected">
+                · {{ t('yaya.usage.f_rejected', '被拒绝') }} {{ x.rejected }}
+              </template>
+              <template v-if="x.ms">
+                · {{ t('yaya.usage.time', '耗时') }} {{ fmtMs(x.ms) }}</template
+              >
+            </div>
+          </div>
+        </div>
+        <div v-else class="text-body-2 text-medium-emphasis py-2">
+          {{ t('yaya.usage.no_tools', '没有符合条件的工具调用') }}
+        </div>
+
+        <template v-if="filteredLog.length">
+          <h4 class="usage-sub">{{ t('yaya.usage.log', '调用明细（最近的在前）') }}</h4>
+          <div class="log-list">
+            <div v-for="c in filteredLog.slice(0, logLimit)" :key="c.id" class="log-row">
+              <v-icon
+                :icon="statusIcon(c.status).icon"
+                :color="statusIcon(c.status).color"
+                size="18"
+                class="log-status"
+              />
+              <div class="log-main min-w-0">
+                <div class="log-line">
+                  <span class="tool-name text-truncate">{{ c.name }}</span>
+                  <span class="risk-dot" :class="`is-${c.risk}`" :title="riskLabel(c.risk)" />
+                  <div class="flex-grow-1" />
+                  <span class="text-caption text-medium-emphasis log-meta">
+                    {{ fmtTime(c.at)
+                    }}<template v-if="c.ms !== undefined"> · {{ fmtMs(c.ms) }}</template>
+                  </span>
+                </div>
+                <div class="log-summary text-caption text-medium-emphasis">{{ c.summary }}</div>
+                <div v-if="c.rejectReason" class="text-caption text-warning">
+                  {{ t('yaya.usage.reject_reason', '拒绝理由') }}：{{ c.rejectReason }}
+                </div>
+              </div>
+              <KitButton
+                icon-only
+                size="sm"
+                variant="ghost"
+                icon="mdi-crosshairs-gps"
+                class="flex-shrink-0"
+                :title="t('yaya.usage.jump', '在对话中定位')"
+                :aria-label="t('yaya.usage.jump', '在对话中定位')"
+                @click="jump(c.messageId)"
+              />
+            </div>
+          </div>
+          <div v-if="filteredLog.length > logLimit" class="d-flex justify-center pt-2">
+            <KitButton variant="ghost" @click="logLimit += LOG_PAGE">
+              {{ t('yaya.usage.more', '显示更多') }}（{{ filteredLog.length - logLimit }}）
+            </KitButton>
+          </div>
+          <div v-if="data?.truncated" class="text-caption text-medium-emphasis pt-2">
+            {{ t('yaya.usage.truncated', '只保留最近 1000 条明细；上面的汇总仍是全部') }}
+          </div>
+        </template>
+      </template>
+      <div v-else-if="loading" class="d-flex justify-center py-8">
+        <v-icon icon="mdi-loading" size="28" color="primary" class="usage-spin" />
+      </div>
+    </div>
+  </KitModal>
 </template>
 
 <style scoped>
-.usage-card {
-  display: flex;
-  flex-direction: column;
-}
-.usage-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 14px 12px 14px 20px;
-  padding-top: max(14px, env(safe-area-inset-top, 0px));
-}
 .usage-body {
-  padding: 16px 20px 24px !important;
+  padding: 4px 0 8px;
+}
+.usage-spin {
+  animation: usage-spin 0.9s linear infinite;
+}
+@keyframes usage-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.usage-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.filter-pill {
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  background: transparent;
+  color: rgb(var(--v-theme-on-surface));
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+.filter-pill:hover {
+  background: rgba(var(--v-theme-on-surface), 0.06);
+}
+.filter-pill.is-active {
+  background: rgba(var(--v-theme-primary), 0.14);
+  border-color: rgb(var(--v-theme-primary));
+  color: rgb(var(--v-theme-primary));
+  font-weight: 500;
 }
 .usage-scope {
   display: flex;

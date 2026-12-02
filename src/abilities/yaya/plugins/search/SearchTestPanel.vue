@@ -5,6 +5,7 @@
  */
 import { computed, inject, ref } from 'vue'
 import type { Ref } from 'vue'
+import { KitButton, KitTextField } from '@ui/kit'
 import { useI18n } from '@ui/i18n'
 import type { ToolCallItem } from '../../types'
 import SearchResultView from './SearchResultView.vue'
@@ -86,26 +87,22 @@ const call = computed<ToolCallItem | null>(() =>
       }}
     </span>
     <div class="d-flex align-center flex-wrap ga-2">
-      <v-text-field
+      <KitTextField
         v-model="query"
         class="test-input"
-        variant="outlined"
-        density="comfortable"
-        hide-details
         :label="t('yaya.plugin.search.test_query', '关键词')"
         :placeholder="t('yaya.plugin.search.test_placeholder', '例如：今天的天气')"
         @keydown.enter.prevent="runTest"
       />
-      <v-btn
-        color="primary"
+      <KitButton
         variant="tonal"
-        prepend-icon="mdi-magnify"
+        icon="mdi-magnify"
         :loading="running"
         :disabled="!query.trim()"
         @click="runTest"
       >
         {{ t('yaya.plugin.search.test_run', '测试') }}
-      </v-btn>
+      </KitButton>
     </div>
 
     <div v-if="result" class="test-result" :class="result.ok ? 'is-ok' : 'is-bad'" role="status">

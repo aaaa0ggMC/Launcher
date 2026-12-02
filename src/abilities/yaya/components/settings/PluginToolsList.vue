@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from '@ui/i18n'
+import { KitButton, KitChip, KitSegmented, KitSwitch, KitTextField } from '@ui/kit'
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { Ref } from 'vue'
 import type { PluginGroupInfo, PluginToolInfo } from '../../services/plugins/types'
@@ -120,6 +121,19 @@ function approvalChipText(tool: PluginToolInfo): string {
   return t('yaya.settings.tool_needs_approval', '需确认')
 }
 
+function chipTone(tool: PluginToolInfo): 'warning' | 'info' | 'neutral' {
+  const c = approvalChipColor(effectiveApproval(props.config, tool))
+  if (c === 'warning' || c === 'info') return c
+  return 'neutral'
+}
+
+const filterOptions: Array<{ value: ToolFilter; text: string }> = [
+  { value: 'all', text: t('yaya.settings.tools_filter_all', '全部') },
+  { value: 'enabled', text: t('yaya.settings.tools_filter_enabled', '已启用') },
+  { value: 'disabled', text: t('yaya.settings.tools_filter_disabled', '已禁用') },
+  { value: 'approval', text: t('yaya.settings.tools_filter_approval', '需确认') }
+]
+
 /** 全部启用 / 全部禁用当前筛选结果 */
 function bulkSetEnabled(on: boolean): void {
   for (const tool of filteredTools.value) {
@@ -177,44 +191,33 @@ onBeforeUnmount(() => {
     </div>
 
     <template v-if="tools.length > 0">
-      <v-text-field
+      <KitTextField
         v-model="query"
         :label="t('yaya.settings.tools_search', '搜索工具')"
         :placeholder="t('yaya.settings.tools_search_placeholder', '按名称或描述搜索')"
-        prepend-inner-icon="mdi-magnify"
-        variant="outlined"
+        prefix-icon="mdi-magnify"
         clearable
-        hide-details
-        @update:model-value="query = $event ?? ''"
       />
 
-      <div class="d-flex flex-wrap align-center ga-2">
-        <v-chip-group
-          v-model="filter"
-          class="tools-filter-group"
-          selected-class="text-primary"
-          mandatory
-        >
-          <v-chip
-            v-for="item in [
-              { value: 'all', text: t('yaya.settings.tools_filter_all', '全部') },
-              { value: 'enabled', text: t('yaya.settings.tools_filter_enabled', '已启用') },
-              { value: 'disabled', text: t('yaya.settings.tools_filter_disabled', '已禁用') },
-              { value: 'approval', text: t('yaya.settings.tools_filter_approval', '需确认') }
-            ]"
+      <div class="d-flex flex-wrap align-center justify-space-between ga-2">
+        <div class="tools-filter-group d-flex align-center ga-1 flex-wrap">
+          <KitChip
+            v-for="item in filterOptions"
             :key="item.value"
-            :value="item.value"
-            variant="outlined"
+            size="inline"
+            interactive
+            :active="filter === item.value"
+            :tone="filter === item.value ? 'primary' : 'neutral'"
+            :variant="filter === item.value ? 'soft' : 'outline'"
             class="chip-pad"
+            @click="filter = item.value"
           >
             {{ item.text }}
-          </v-chip>
-        </v-chip-group>
-
-        <v-spacer />
+          </KitChip>
+        </div>
 
         <div class="d-flex flex-wrap align-center ga-2">
-          <v-btn variant="text" prepend-icon="mdi-check-all" @click="bulkSetEnabled(true)">
+          <KitButton variant="ghost" icon="mdi-check-all" @click="bulkSetEnabled(true)">
             {{
               te(
                 'yaya.settings.tools_enable_all',
@@ -222,12 +225,8 @@ onBeforeUnmount(() => {
                 '全部启用（{n}）'
               )
             }}
-          </v-btn>
-          <v-btn
-            variant="text"
-            prepend-icon="mdi-close-box-multiple"
-            @click="bulkSetEnabled(false)"
-          >
+          </KitButton>
+          <KitButton variant="ghost" icon="mdi-close-box-multiple" @click="bulkSetEnabled(false)">
             {{
               te(
                 'yaya.settings.tools_disable_all',
@@ -235,8 +234,8 @@ onBeforeUnmount(() => {
                 '全部禁用（{n}）'
               )
             }}
-          </v-btn>
-          <v-btn variant="text" prepend-icon="mdi-backup-restore" @click="bulkResetApproval()">
+          </KitButton>
+          <KitButton variant="ghost" icon="mdi-backup-restore" @click="bulkResetApproval()">
             {{
               te(
                 'yaya.settings.tools_reset_approval_all',
@@ -244,7 +243,7 @@ onBeforeUnmount(() => {
                 '全部恢复默认审批（{n}）'
               )
             }}
-          </v-btn>
+          </KitButton>
         </div>
       </div>
     </template>
@@ -284,39 +283,32 @@ onBeforeUnmount(() => {
                 <span class="font-family-mono text-body-2 font-weight-medium">
                   {{ tool.wireName }}
                 </span>
-                <v-chip
-                  variant="tonal"
-                  :color="approvalChipColor(effectiveApproval(config, tool))"
+                <KitChip
+                  size="inline"
+                  variant="soft"
+                  :tone="chipTone(tool)"
                   class="chip-pad flex-shrink-0"
                 >
                   {{ approvalChipText(tool) }}
-                </v-chip>
+                </KitChip>
               </div>
               <div class="text-caption text-medium-emphasis tool-desc">
                 {{ tool.description }}
               </div>
             </div>
-            <v-btn-toggle
+            <KitSegmented
               :model-value="approvalValue(tool)"
+              size="sm"
               class="approval-toggle flex-shrink-0"
-              density="comfortable"
-              variant="outlined"
-              divided
-              mandatory
               :disabled="!tool.enabled"
-              @update:model-value="setToolApproval(config, tool, $event)"
-            >
-              <v-btn v-for="opt in approvalOptions(tool)" :key="opt.value" :value="opt.value">
-                {{ opt.text }}
-              </v-btn>
-            </v-btn-toggle>
-            <v-switch
+              :options="approvalOptions(tool).map((o) => ({ label: o.text, value: o.value }))"
+              @update:model-value="setToolApproval(config, tool, String($event))"
+            />
+            <KitSwitch
               :model-value="tool.enabled"
-              color="primary"
-              hide-details
-              density="compact"
+              size="sm"
               class="flex-shrink-0"
-              @update:model-value="setToolEnabled(config, tool, $event === true)"
+              @update:model-value="setToolEnabled(config, tool, $event)"
             />
           </div>
         </div>
@@ -369,7 +361,7 @@ onBeforeUnmount(() => {
 }
 
 /* 审批按钮文字不裁切 */
-.approval-toggle :deep(.v-btn) {
+.approval-toggle :deep(button) {
   white-space: nowrap;
 }
 </style>

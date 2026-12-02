@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import '../pop.css'
 import { useI18n } from '@ui/i18n'
+import { KitButton, KitChip, KitModal, KitSelect, KitTextField } from '@ui/kit'
 import { computed, inject, ref } from 'vue'
 import type { Ref } from 'vue'
 import type { ProviderConfig, ProviderType, YayaConfig } from '../../types'
@@ -123,6 +124,10 @@ function confirmAddProvider(): void {
 function onRowActivate(id: string): void {
   emit('selectProvider', id)
 }
+
+function onNewProviderTypeChange(val: unknown): void {
+  newProvider.value.type = String(val ?? 'openai') as ProviderType
+}
 </script>
 
 <template>
@@ -133,9 +138,9 @@ function onRowActivate(id: string): void {
           t('yaya.settings.providers_desc', '配置 OpenAI 兼容、Ollama 或 Codex Proxy 端点与密钥')
         }}
       </div>
-      <v-btn color="primary" variant="tonal" prepend-icon="mdi-plus" @click="openAddProviderDialog">
+      <KitButton variant="tonal" icon="mdi-plus" @click="openAddProviderDialog">
         {{ t('yaya.settings.add_provider', '添加服务商') }}
-      </v-btn>
+      </KitButton>
     </div>
 
     <div v-if="config.providers.length === 0" class="py-6 text-center text-medium-emphasis">
@@ -174,18 +179,18 @@ function onRowActivate(id: string): void {
         <div class="min-w-0 flex-grow-1">
           <div class="d-flex align-center flex-wrap ga-2">
             <span class="font-weight-bold text-subtitle-2">{{ provider.name }}</span>
-            <v-chip size="small" variant="tonal" class="chip-pad flex-shrink-0">
+            <KitChip size="inline" tone="neutral" variant="soft" class="chip-pad flex-shrink-0">
               {{ provider.type }}
-            </v-chip>
-            <v-chip
+            </KitChip>
+            <KitChip
               v-if="!provider.enabled"
-              size="small"
-              variant="tonal"
-              color="warning"
+              size="inline"
+              tone="warning"
+              variant="soft"
               class="chip-pad flex-shrink-0"
             >
               {{ t('yaya.settings.provider_disabled', '已停用') }}
-            </v-chip>
+            </KitChip>
           </div>
           <div class="text-caption text-medium-emphasis provider-row-sub">
             {{
@@ -203,23 +208,16 @@ function onRowActivate(id: string): void {
     </div>
 
     <!-- 添加服务商弹窗 -->
-    <v-dialog
+    <KitModal
       v-model="showAddDialog"
-      max-width="580"
-      :fullscreen="narrow"
-      transition="dialog-bottom-transition"
+      :title="t('yaya.settings.add_dialog_title', '添加服务商')"
+      :subtitle="t('yaya.settings.add_dialog_desc', '填写服务商信息，可先探测端点并拉取模型列表')"
+      icon="mdi-plus-box-outline"
+      :max-width="narrow ? undefined : 580"
     >
-      <v-card class="add-dialog-card yaya-pop pa-4 rounded-lg">
-        <v-card-title class="px-0 pt-0 text-h6 font-weight-bold d-flex align-center ga-2">
-          <v-icon icon="mdi-plus-box-outline" color="primary" />
-          <span>{{ t('yaya.settings.add_dialog_title', '添加服务商') }}</span>
-        </v-card-title>
-        <v-card-subtitle class="px-0 text-caption text-medium-emphasis">
-          {{ t('yaya.settings.add_dialog_desc', '填写服务商信息，可先探测端点并拉取模型列表') }}
-        </v-card-subtitle>
-
-        <div class="add-dialog-body d-flex flex-column ga-3 mt-4">
-          <v-text-field
+      <div class="add-dialog-card">
+        <div class="add-dialog-body d-flex flex-column ga-3">
+          <KitTextField
             v-model="newProvider.name"
             :label="t('yaya.settings.provider_name', '服务商显示名称')"
             :placeholder="
@@ -228,63 +226,54 @@ function onRowActivate(id: string): void {
                 '如 SiliconFlow 硅基流动、LM Studio 本地'
               )
             "
-            variant="outlined"
           />
 
-          <v-select
-            v-model="newProvider.type"
+          <KitSelect
+            :model-value="newProvider.type"
             :items="providerTypes"
             :label="t('yaya.settings.provider_type', '协议类型')"
-            variant="outlined"
+            @update:model-value="onNewProviderTypeChange"
           />
 
-          <v-text-field
+          <KitTextField
             v-model="newProvider.baseUrl"
             :label="t('yaya.settings.base_url', 'API Base URL')"
             placeholder="https://api.siliconflow.cn/v1 或 http://127.0.0.1:11434"
-            variant="outlined"
           />
 
-          <v-text-field
+          <KitTextField
             v-model="newProvider.apiKey"
             v-agent-forbidden
             :label="t('yaya.settings.api_key', 'API Key')"
             :placeholder="t('yaya.settings.api_key_optional_placeholder', '可选，本地端点可留空')"
             type="password"
-            variant="outlined"
           />
 
           <div class="d-flex flex-wrap align-center ga-2">
-            <v-btn
+            <KitButton
               variant="tonal"
-              prepend-icon="mdi-cloud-search-outline"
+              icon="mdi-cloud-search-outline"
               :loading="addingLoading"
               @click="testAndFetchNewProvider"
             >
               {{ t('yaya.settings.probe', '探测端点并拉取模型') }}
-            </v-btn>
+            </KitButton>
             <span v-if="addTestNotice" class="text-caption text-primary add-test-notice">
               {{ addTestNotice }}
             </span>
           </div>
         </div>
+      </div>
 
-        <v-card-actions class="px-0 pb-0 pt-4 mt-2">
-          <v-spacer />
-          <v-btn variant="text" @click="showAddDialog = false">
-            {{ t('yaya.settings.cancel', '取消') }}
-          </v-btn>
-          <v-btn
-            color="primary"
-            variant="elevated"
-            prepend-icon="mdi-check"
-            @click="confirmAddProvider"
-          >
-            {{ t('yaya.settings.confirm_add', '确认添加') }}
-          </v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+      <template #footer>
+        <KitButton variant="ghost" @click="showAddDialog = false">
+          {{ t('yaya.settings.cancel', '取消') }}
+        </KitButton>
+        <KitButton variant="primary" icon="mdi-check" @click="confirmAddProvider">
+          {{ t('yaya.settings.confirm_add', '确认添加') }}
+        </KitButton>
+      </template>
+    </KitModal>
   </div>
 </template>
 
@@ -315,7 +304,7 @@ function onRowActivate(id: string): void {
 }
 
 .add-dialog-card {
-  background: rgba(var(--v-theme-surface), 0.98);
+  width: 100%;
 }
 
 /* 窄屏（手机 ≤720px）：全屏弹窗标题/操作固定，表单区滚动 */

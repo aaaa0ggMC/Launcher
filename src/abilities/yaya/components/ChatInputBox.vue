@@ -4,11 +4,13 @@ import {
   inject,
   nextTick,
   onBeforeUnmount,
+  onMounted,
   ref,
   shallowReactive,
   toRef,
   watch
 } from 'vue'
+import { KitButton, KitTextField, useKitSurface } from '@ui/kit'
 import { useI18n } from '../../../main/ui/i18n'
 import { fields as searchFields, filterByQuery } from '../../../main/ui/composables/search'
 import type { MessageAttachment, ReasoningEffort, SearchMode, WorkflowInfo } from '../types'
@@ -96,7 +98,21 @@ const attachments = ref<MessageAttachment[]>([])
 const previews = ref<Record<string, string>>({})
 const importing = ref(false)
 const attachError = ref('')
-const textarea = ref<{ focus: () => void } | null>(null)
+const textareaEl = ref<HTMLTextAreaElement | null>(null)
+useKitSurface()
+
+function syncTextareaHeight(): void {
+  const el = textareaEl.value
+  if (!el) return
+  if (expanded.value) {
+    el.style.height = ''
+    return
+  }
+  el.style.height = 'auto'
+  el.style.height = `${Math.min(el.scrollHeight, 148)}px`
+}
+watch([draft, expanded], () => void nextTick(syncTextareaHeight))
+onMounted(() => void nextTick(syncTextareaHeight))
 
 /** 触屏：回车换行，靠发送按钮发送（手机输入法回车发送很容易误触） */
 const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
@@ -145,10 +161,9 @@ let sheetDecided = false
 let sheetInside = false
 let sheetJustDragged = false
 
-/** v-card 是组件：模板 ref 拿到的是组件实例，根 DOM 在 $el 上 */
+/** 模板 ref 挂在原生元素上 */
 function sheetCardNode(): HTMLElement | null {
-  const v = sheetCardEl.value as unknown as { $el?: HTMLElement } | null
-  return v?.$el ?? null
+  return sheetCardEl.value
 }
 
 function onSheetDocDown(e: PointerEvent): void {
@@ -268,8 +283,7 @@ function runPlusAction(action: InputMenuAction): void {
 }
 
 function nativeTextarea(): HTMLTextAreaElement | null {
-  const el = (textarea.value as unknown as { $el?: HTMLElement } | null)?.$el
-  return el?.querySelector('textarea') ?? null
+  return textareaEl.value
 }
 
 const inputContext: PluginInputContext = {
@@ -283,7 +297,7 @@ const inputContext: PluginInputContext = {
       extraActions.delete(key)
     }
   },
-  focus: () => textarea.value?.focus(),
+  focus: () => textareaEl.value?.focus(),
   selection: () => {
     const el = nativeTextarea()
     return {
@@ -311,7 +325,7 @@ const inputContext: PluginInputContext = {
 }
 
 function onInput(): void {
-  // Vuetify emits the model update after the native input event. Match the committed draft.
+  syncTextareaHeight()
   void nextTick(notifyInput)
 }
 
@@ -368,7 +382,7 @@ function keepFocus(e: PointerEvent): void {
 
 function toggleExpanded(): void {
   expanded.value = !expanded.value
-  textarea.value?.focus()
+  textareaEl.value?.focus()
 }
 
 const currentWorkflow = computed(
@@ -381,6 +395,53 @@ const wfQuery = ref('')
 /** 思考强度 / 联网搜索菜单：受控以便同样参与「关掉回焦输入框」（见 onOverlay） */
 const reasonOpen = ref(false)
 const searchOpen = ref(false)
+
+function togglePicker(which: 'plus' | 'wf' | 'reason' | 'search'): void {
+  const nextPlus = which === 'plus' ? !plusOpen.value : false
+  const nextWf = which === 'wf' ? !wfOpen.value : false
+  const nextReason = which === 'reason' ? !reasonOpen.value : false
+  const nextSearch = which === 'search' ? !searchOpen.value : false
+  plusOpen.value = nextPlus
+  wfOpen.value = nextWf
+  reasonOpen.value = nextReason
+  searchOpen.value = nextSearch
+}
+
+function closeAllMenus(): void {
+  if (!sheetMode.value) plusOpen.value = false
+  wfOpen.value = false
+  reasonOpen.value = false
+  searchOpen.value = false
+}
+
+function onPickerDocDown(e: PointerEvent): void {
+  if (!plusOpen.value && !wfOpen.value && !reasonOpen.value && !searchOpen.value) return
+  const target = e.target as HTMLElement | null
+  if (!target?.closest('.picker-wrap')) closeAllMenus()
+}
+
+function onPickerEsc(e: KeyboardEvent): void {
+  if (e.key !== 'Escape') return
+  if (
+    wfOpen.value ||
+    reasonOpen.value ||
+    searchOpen.value ||
+    (!sheetMode.value && plusOpen.value)
+  ) {
+    closeAllMenus()
+  } else if (sheetMode.value && plusOpen.value) {
+    plusOpen.value = false
+  }
+}
+
+onMounted(() => {
+  document.addEventListener('pointerdown', onPickerDocDown)
+  window.addEventListener('keydown', onPickerEsc)
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', onPickerDocDown)
+  window.removeEventListener('keydown', onPickerEsc)
+})
 // 触屏上自动聚焦会顶出键盘，只在鼠标设备上自动聚焦
 const finePointer = typeof matchMedia !== 'undefined' && matchMedia('(pointer: fine)').matches
 const filteredWorkflows = computed(() =>
@@ -399,6 +460,14 @@ watch(wfOpen, (open) => {
 function pickWorkflow(id: string): void {
   workflowId.value = id
   wfOpen.value = false
+}
+function pickReasoning(val: ReasoningEffort): void {
+  reasoning.value = val
+  reasonOpen.value = false
+}
+function pickSearch(val: SearchMode): void {
+  searchMode.value = val
+  searchOpen.value = false
 }
 function pickFirstWorkflow(): void {
   const first = filteredWorkflows.value[0]
@@ -421,7 +490,7 @@ function keepSheetInputFocus(e: FocusEvent): void {
   if (!plusOpen.value || !refocusOnClose) return
   const t = e.target
   if (t instanceof HTMLTextAreaElement || t instanceof HTMLInputElement) return
-  textarea.value?.focus()
+  textareaEl.value?.focus()
 }
 function onOverlay(open: boolean, sheet = false): void {
   if (open) {
@@ -433,7 +502,7 @@ function onOverlay(open: boolean, sheet = false): void {
   document.removeEventListener('focusin', keepSheetInputFocus, true)
   if (refocusOnClose) {
     refocusOnClose = false
-    textarea.value?.focus()
+    textareaEl.value?.focus()
   }
 }
 watch(plusOpen, (o) => {
@@ -525,7 +594,7 @@ async function importPaths(paths: string[] | null | undefined): Promise<void> {
     )
   } finally {
     importing.value = false
-    textarea.value?.focus()
+    textareaEl.value?.focus()
   }
 }
 
@@ -572,7 +641,7 @@ async function importDataFiles(files: File[]): Promise<void> {
     )
   } finally {
     importing.value = false
-    textarea.value?.focus()
+    textareaEl.value?.focus()
   }
 }
 
@@ -675,7 +744,10 @@ function loadForEdit(message: {
     hooks.reset?.()
     hooks.restore?.({ mentions: message.mentions })
   }
-  void nextTick(() => textarea.value?.focus())
+  void nextTick(() => {
+    syncTextareaHeight()
+    textareaEl.value?.focus()
+  })
 }
 
 watch(
@@ -700,20 +772,20 @@ watch(
   () => (stash = null)
 )
 
-defineExpose({ focus: () => textarea.value?.focus(), acceptShare, loadForEdit })
+defineExpose({ focus: () => textareaEl.value?.focus(), acceptShare, loadForEdit })
 </script>
 
 <template>
   <div class="input-wrap" :class="{ 'is-expanded': expanded }">
-    <div class="input-card" @dragover.prevent="onDragOver" @drop.prevent="onDrop">
+    <div class="input-card kit-surface" @dragover.prevent="onDragOver" @drop.prevent="onDrop">
       <div v-if="editing" class="edit-banner" role="status">
         <v-icon icon="mdi-pencil-outline" size="18" class="text-primary flex-shrink-0" />
         <span class="edit-banner-text">
           {{ t('yaya.input.editing', '正在编辑消息，发送后会从这里开一个新分支') }}
         </span>
-        <v-btn variant="text" @pointerdown.prevent @click="emit('cancelEdit')">
+        <KitButton variant="ghost" size="sm" @pointerdown.prevent @click="emit('cancelEdit')">
           {{ t('yaya.cancel', '取消') }}
-        </v-btn>
+        </KitButton>
       </div>
       <component
         :is="extension.component"
@@ -754,17 +826,18 @@ defineExpose({ focus: () => textarea.value?.focus(), acceptShare, loadForEdit })
             <div class="att-name text-truncate" :title="att.name">{{ att.name }}</div>
             <div class="att-size text-medium-emphasis">{{ formatSize(att.size) }}</div>
           </div>
-          <v-btn
+          <KitButton
+            icon-only
+            size="sm"
+            variant="ghost"
             icon="mdi-close"
-            variant="text"
-            size="x-small"
             :title="t('yaya.input.remove', '移除附件')"
             :aria-label="t('yaya.input.remove', '移除附件')"
             @click="remove(att.id)"
           />
         </div>
         <div v-if="importing" class="att">
-          <v-progress-circular indeterminate size="18" width="2" />
+          <v-icon icon="mdi-loading" size="18" class="input-spin" />
           <span class="text-medium-emphasis att-size">{{
             t('yaya.input.importing', '正在添加…')
           }}</span>
@@ -772,16 +845,11 @@ defineExpose({ focus: () => textarea.value?.focus(), acceptShare, loadForEdit })
       </div>
 
       <div class="text-wrap">
-        <v-textarea
-          ref="textarea"
+        <textarea
+          ref="textareaEl"
           v-model="draft"
           :placeholder="te('yaya.input.placeholder', { name: assistantName }, '给 {name} 发消息')"
           :rows="expanded ? 12 : 1"
-          :max-rows="expanded ? undefined : 6"
-          :auto-grow="!expanded"
-          no-resize
-          variant="plain"
-          hide-details
           class="input-textarea"
           @keydown="onKeyDown"
           @input="onInput"
@@ -789,11 +857,12 @@ defineExpose({ focus: () => textarea.value?.focus(), acceptShare, loadForEdit })
           @keyup="onInput"
           @paste="onPaste"
         />
-        <v-btn
+        <KitButton
           v-if="canExpand"
+          icon-only
+          size="sm"
+          variant="ghost"
           :icon="expanded ? 'mdi-arrow-collapse' : 'mdi-arrow-expand'"
-          variant="text"
-          density="comfortable"
           class="expand-btn"
           :title="expanded ? t('yaya.input.collapse', '收起') : t('yaya.input.expand', '展开编辑')"
           :aria-label="
@@ -806,185 +875,176 @@ defineExpose({ focus: () => textarea.value?.focus(), acceptShare, loadForEdit })
 
       <div class="input-tools">
         <!-- 「+」：附件与插件注入的动作（语音输入、点名…）都在这里 -->
-        <v-menu
-          v-if="!sheetMode"
-          v-model="plusOpen"
-          location="top start"
-          :close-on-content-click="false"
-          offset="8"
-        >
-          <template #activator="{ props: menuProps }">
-            <v-btn
-              v-bind="menuProps"
-              icon
-              variant="text"
-              density="comfortable"
-              class="plus-btn"
-              :class="{ 'is-open': plusOpen }"
-              :title="t('yaya.input.more', '更多：文件、语音输入、插件…')"
-              :aria-label="t('yaya.input.more', '更多：文件、语音输入、插件…')"
-              @pointerdown="keepFocus"
-            >
-              <v-icon icon="mdi-plus" />
-            </v-btn>
-          </template>
-          <v-card class="yaya-pop" rounded="xl">
+        <div v-if="!sheetMode" class="picker-wrap">
+          <KitButton
+            icon-only
+            size="sm"
+            variant="ghost"
+            icon="mdi-plus"
+            class="plus-btn"
+            :class="{ 'is-open': plusOpen }"
+            :aria-expanded="plusOpen"
+            :title="t('yaya.input.more', '更多：文件、语音输入、插件…')"
+            :aria-label="t('yaya.input.more', '更多：文件、语音输入、插件…')"
+            @pointerdown="keepFocus"
+            @click="togglePicker('plus')"
+          />
+          <div v-if="plusOpen" class="picker-pop picker-pop--plus kit-popover">
             <InputPlusPanel :actions="plusActions" @run="runPlusAction" />
-          </v-card>
-        </v-menu>
-        <v-btn
+          </div>
+        </div>
+        <KitButton
           v-else
-          icon
-          variant="text"
-          density="comfortable"
+          icon-only
+          size="sm"
+          variant="ghost"
+          icon="mdi-plus"
           class="plus-btn"
           :class="{ 'is-open': plusOpen }"
+          :aria-expanded="plusOpen"
           :title="t('yaya.input.more', '更多：文件、语音输入、插件…')"
           :aria-label="t('yaya.input.more', '更多：文件、语音输入、插件…')"
           @pointerdown="keepFocus"
           @click="plusOpen = !plusOpen"
-        >
-          <v-icon icon="mdi-plus" />
-        </v-btn>
-        <v-bottom-sheet v-if="sheetMode" v-model="plusOpen" class="plus-overlay">
-          <v-card
-            ref="sheetCardEl"
-            class="plus-sheet yaya-pop"
-            :class="{ 'is-dragging': sheetDragging }"
-            :style="sheetDragY ? { transform: `translateY(${sheetDragY}px)` } : undefined"
-          >
-            <div class="plus-sheet-handle" aria-hidden="true" />
-            <InputPlusPanel sheet :actions="plusActions" @run="runPlusAction" />
-          </v-card>
-        </v-bottom-sheet>
-        <div ref="toolbarTarget" class="plugin-input-tools" />
-        <v-menu
-          v-if="workflows.length > 1"
-          v-model="wfOpen"
-          location="top start"
-          :close-on-content-click="false"
-        >
-          <template #activator="{ props: menuProps }">
-            <button
-              v-bind="menuProps"
-              type="button"
-              class="wf-pick"
-              :title="t('yaya.input.workflow', '工作流')"
-              :aria-label="`${t('yaya.input.workflow', '工作流')}: ${currentWorkflow?.label ?? ''}`"
-              @pointerdown="keepFocus"
+        />
+        <Teleport to="body">
+          <div v-if="sheetMode && plusOpen" class="plus-sheet-scrim" @click.self="plusOpen = false">
+            <div
+              ref="sheetCardEl"
+              class="plus-sheet kit-popover"
+              :class="{ 'is-dragging': sheetDragging }"
+              :style="sheetDragY ? { transform: `translateY(${sheetDragY}px)` } : undefined"
             >
-              <v-icon icon="mdi-source-branch" size="16" />
-              <span class="wf-pick-label">{{ currentWorkflow?.label }}</span>
-              <v-icon icon="mdi-chevron-up" size="16" />
-            </button>
-          </template>
-          <v-card class="wf-card yaya-pop" max-width="360">
+              <div class="plus-sheet-handle" aria-hidden="true" />
+              <InputPlusPanel sheet :actions="plusActions" @run="runPlusAction" />
+            </div>
+          </div>
+        </Teleport>
+        <div ref="toolbarTarget" class="plugin-input-tools" />
+        <div v-if="workflows.length > 1" class="picker-wrap">
+          <button
+            type="button"
+            class="wf-pick"
+            :aria-expanded="wfOpen"
+            :title="t('yaya.input.workflow', '工作流')"
+            :aria-label="`${t('yaya.input.workflow', '工作流')}: ${currentWorkflow?.label ?? ''}`"
+            @pointerdown="keepFocus"
+            @click="togglePicker('wf')"
+          >
+            <v-icon icon="mdi-source-branch" size="16" />
+            <span class="wf-pick-label">{{ currentWorkflow?.label }}</span>
+            <v-icon icon="mdi-chevron-up" size="16" />
+          </button>
+          <div v-if="wfOpen" class="picker-pop wf-card kit-popover">
             <div class="wf-search">
-              <v-text-field
+              <KitTextField
                 v-model="wfQuery"
-                density="compact"
-                variant="outlined"
-                hide-details
+                size="sm"
                 clearable
                 :autofocus="finePointer"
-                prepend-inner-icon="mdi-magnify"
+                prefix-icon="mdi-magnify"
                 :placeholder="t('yaya.input.workflow_search', '搜索工作流')"
                 :aria-label="t('yaya.input.workflow_search', '搜索工作流')"
                 @keydown.enter.prevent="pickFirstWorkflow"
               />
             </div>
-            <v-list density="comfortable" class="wf-menu wf-scroll yaya-pop">
-              <v-list-item
+            <div class="wf-menu wf-scroll">
+              <button
                 v-for="w in filteredWorkflows"
                 :key="w.id"
-                :active="w.id === workflowId"
-                color="primary"
+                type="button"
+                class="picker-item"
+                :class="{ 'is-active': w.id === workflowId }"
                 @pointerdown.prevent
                 @click="pickWorkflow(w.id)"
               >
-                <template v-if="w.icon" #prepend>
-                  <v-icon :icon="w.icon" />
-                </template>
-                <v-list-item-title class="font-weight-medium d-flex align-center ga-2">
-                  <span class="text-truncate">{{ w.label }}</span>
-                  <span v-if="w.pluginLabel" class="wf-plugin">{{ w.pluginLabel }}</span>
-                </v-list-item-title>
-                <v-list-item-subtitle class="wf-desc">{{ w.description }}</v-list-item-subtitle>
-              </v-list-item>
+                <v-icon v-if="w.icon" :icon="w.icon" size="18" class="flex-shrink-0" />
+                <span class="picker-item-body">
+                  <span class="picker-item-title">
+                    <span class="text-truncate">{{ w.label }}</span>
+                    <span v-if="w.pluginLabel" class="wf-plugin">{{ w.pluginLabel }}</span>
+                  </span>
+                  <span v-if="w.description" class="wf-desc">{{ w.description }}</span>
+                </span>
+              </button>
               <div v-if="!filteredWorkflows.length" class="wf-empty">
                 {{ t('yaya.input.workflow_none', '没有匹配的工作流') }}
               </div>
-            </v-list>
-          </v-card>
-        </v-menu>
-        <v-menu v-model="reasonOpen" location="top start">
-          <template #activator="{ props: menuProps }">
+            </div>
+          </div>
+        </div>
+        <div class="picker-wrap">
+          <button
+            type="button"
+            class="wf-pick"
+            :aria-expanded="reasonOpen"
+            :title="t('yaya.reasoning.title', '思考强度')"
+            :aria-label="`${t('yaya.reasoning.title', '思考强度')}: ${reasoningLabel(reasoning)}`"
+            @pointerdown="keepFocus"
+            @click="togglePicker('reason')"
+          >
+            <v-icon :icon="reasoningIcon" size="16" />
+            <span class="wf-pick-label">{{ reasoningLabel(reasoning) }}</span>
+            <v-icon icon="mdi-chevron-up" size="16" />
+          </button>
+          <div v-if="reasonOpen" class="picker-pop wf-menu kit-popover">
+            <div class="picker-subheader">{{ t('yaya.reasoning.title', '思考强度') }}</div>
             <button
-              v-bind="menuProps"
-              type="button"
-              class="wf-pick"
-              :title="t('yaya.reasoning.title', '思考强度')"
-              :aria-label="`${t('yaya.reasoning.title', '思考强度')}: ${reasoningLabel(reasoning)}`"
-              @pointerdown="keepFocus"
-            >
-              <v-icon :icon="reasoningIcon" size="16" />
-              <span class="wf-pick-label">{{ reasoningLabel(reasoning) }}</span>
-              <v-icon icon="mdi-chevron-up" size="16" />
-            </button>
-          </template>
-          <v-list density="comfortable" max-width="300" class="wf-menu yaya-pop">
-            <v-list-subheader>{{ t('yaya.reasoning.title', '思考强度') }}</v-list-subheader>
-            <v-list-item
               v-for="o in REASONING_OPTIONS"
               :key="o.value"
-              :active="o.value === reasoning"
-              :prepend-icon="o.icon"
-              color="primary"
-              @pointerdown.prevent
-              @click="reasoning = o.value"
-            >
-              <v-list-item-title>{{ reasoningLabel(o.value) }}</v-list-item-title>
-              <v-list-item-subtitle v-if="o.value === 'default'" class="wf-desc">
-                {{ t('yaya.reasoning.default_hint', '不发送思考参数，按模型自己的默认') }}
-              </v-list-item-subtitle>
-            </v-list-item>
-          </v-list>
-        </v-menu>
-        <v-menu v-if="builtinSearchAvailable" v-model="searchOpen" location="top start">
-          <template #activator="{ props: menuProps }">
-            <button
-              v-bind="menuProps"
               type="button"
-              class="wf-pick"
-              :title="t('yaya.search_mode.title', '联网搜索')"
-              :aria-label="`${t('yaya.search_mode.title', '联网搜索')}: ${searchLabel(searchMode)}`"
-              @pointerdown="keepFocus"
+              class="picker-item"
+              :class="{ 'is-active': o.value === reasoning }"
+              @pointerdown.prevent
+              @click="pickReasoning(o.value)"
             >
-              <v-icon
-                :icon="searchMode === 'builtin' ? 'mdi-web' : 'mdi-magnify'"
-                size="16"
-                :color="searchMode === 'builtin' ? 'primary' : undefined"
-              />
-              <span class="wf-pick-label">{{ searchLabel(searchMode) }}</span>
-              <v-icon icon="mdi-chevron-up" size="16" />
+              <v-icon :icon="o.icon" size="18" class="flex-shrink-0" />
+              <span class="picker-item-body">
+                <span class="picker-item-title">{{ reasoningLabel(o.value) }}</span>
+                <span v-if="o.value === 'default'" class="wf-desc">
+                  {{ t('yaya.reasoning.default_hint', '不发送思考参数，按模型自己的默认') }}
+                </span>
+              </span>
             </button>
-          </template>
-          <v-list density="comfortable" max-width="320" class="wf-menu yaya-pop">
-            <v-list-subheader>{{ t('yaya.search_mode.title', '联网搜索') }}</v-list-subheader>
-            <v-list-item
+          </div>
+        </div>
+        <div v-if="builtinSearchAvailable" class="picker-wrap">
+          <button
+            type="button"
+            class="wf-pick"
+            :aria-expanded="searchOpen"
+            :title="t('yaya.search_mode.title', '联网搜索')"
+            :aria-label="`${t('yaya.search_mode.title', '联网搜索')}: ${searchLabel(searchMode)}`"
+            @pointerdown="keepFocus"
+            @click="togglePicker('search')"
+          >
+            <v-icon
+              :icon="searchMode === 'builtin' ? 'mdi-web' : 'mdi-magnify'"
+              size="16"
+              :color="searchMode === 'builtin' ? 'primary' : undefined"
+            />
+            <span class="wf-pick-label">{{ searchLabel(searchMode) }}</span>
+            <v-icon icon="mdi-chevron-up" size="16" />
+          </button>
+          <div v-if="searchOpen" class="picker-pop wf-menu kit-popover">
+            <div class="picker-subheader">{{ t('yaya.search_mode.title', '联网搜索') }}</div>
+            <button
               v-for="o in SEARCH_OPTIONS"
               :key="o.value"
-              :active="o.value === searchMode"
-              :prepend-icon="o.icon"
-              color="primary"
+              type="button"
+              class="picker-item"
+              :class="{ 'is-active': o.value === searchMode }"
               @pointerdown.prevent
-              @click="searchMode = o.value"
+              @click="pickSearch(o.value)"
             >
-              <v-list-item-title>{{ searchLabel(o.value) }}</v-list-item-title>
-              <v-list-item-subtitle class="wf-desc">{{ searchHint(o.value) }}</v-list-item-subtitle>
-            </v-list-item>
-          </v-list>
-        </v-menu>
+              <v-icon :icon="o.icon" size="18" class="flex-shrink-0" />
+              <span class="picker-item-body">
+                <span class="picker-item-title">{{ searchLabel(o.value) }}</span>
+                <span class="wf-desc">{{ searchHint(o.value) }}</span>
+              </span>
+            </button>
+          </div>
+        </div>
         <span class="hint text-disabled">
           {{
             coarse
@@ -994,24 +1054,22 @@ defineExpose({ focus: () => textarea.value?.focus(), acceptShare, loadForEdit })
                 : t('yaya.input.hint', 'Enter 发送 · Shift+Enter 换行')
           }}
         </span>
-        <v-spacer />
-        <v-btn
+        <div class="flex-grow-1" />
+        <KitButton
           v-if="isRunning"
-          color="error"
-          variant="tonal"
-          prepend-icon="mdi-stop"
+          variant="danger"
+          icon="mdi-stop"
           class="send-btn"
           :aria-label="t('yaya.stop', '停止')"
           @pointerdown="keepFocus"
           @click="emit('abort')"
         >
           <span class="btn-text">{{ t('yaya.stop', '停止') }}</span>
-        </v-btn>
-        <v-btn
+        </KitButton>
+        <KitButton
           v-if="!isRunning || canSend"
-          color="primary"
-          variant="flat"
-          :prepend-icon="isRunning ? 'mdi-debug-step-over' : 'mdi-arrow-up'"
+          variant="primary"
+          :icon="isRunning ? 'mdi-debug-step-over' : 'mdi-arrow-up'"
           class="send-btn"
           :disabled="!canSend"
           :title="
@@ -1031,7 +1089,7 @@ defineExpose({ focus: () => textarea.value?.focus(), acceptShare, loadForEdit })
           <span class="btn-text">{{
             isRunning ? t('yaya.input.interrupt_send', '打断并发送') : t('yaya.send', '发送')
           }}</span>
-        </v-btn>
+        </KitButton>
       </div>
     </div>
     <!-- 底部面板区（QQ 式）：输入条下方的挂载点，表情等底部面板 Teleport 到这里（遮不住输入条） -->
@@ -1054,12 +1112,16 @@ defineExpose({ focus: () => textarea.value?.focus(), acceptShare, loadForEdit })
   flex-direction: column;
   padding: 10px 12px 8px;
   border-radius: 20px;
-  background: rgba(var(--v-theme-surface), var(--glass-a, 0.82));
-  backdrop-filter: blur(18px) saturate(1.2);
-  -webkit-backdrop-filter: blur(18px) saturate(1.2);
-  border: 1px solid rgba(var(--v-border-color), calc(var(--v-border-opacity) * 1.5));
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
   transition: border-color 0.15s;
+}
+.input-spin {
+  animation: input-spin 0.9s linear infinite;
+}
+@keyframes input-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 .edit-banner {
   display: flex;
@@ -1091,7 +1153,7 @@ defineExpose({ focus: () => textarea.value?.focus(), acceptShare, loadForEdit })
 .expand-btn:hover {
   opacity: 1;
 }
-.text-wrap:has(.expand-btn) .input-textarea :deep(textarea) {
+.text-wrap:has(.expand-btn) .input-textarea {
   padding-right: 36px;
 }
 /* 展开态：外层由 View 撑高，编辑区吃满剩余高度 */
@@ -1110,16 +1172,66 @@ defineExpose({ focus: () => textarea.value?.focus(), acceptShare, loadForEdit })
 }
 .input-wrap.is-expanded .input-textarea {
   flex: 1 1 auto;
-}
-.input-wrap.is-expanded .input-textarea :deep(.v-input__control),
-.input-wrap.is-expanded .input-textarea :deep(.v-field),
-.input-wrap.is-expanded .input-textarea :deep(.v-field__field) {
-  height: 100%;
-}
-.input-wrap.is-expanded .input-textarea :deep(textarea) {
   height: 100% !important;
   max-height: none;
   overflow-y: auto;
+}
+.picker-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+.picker-pop {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  z-index: 60;
+  min-width: 220px;
+  max-width: min(360px, calc(100vw - 32px));
+}
+.picker-pop--plus {
+  min-width: 240px;
+}
+.picker-subheader {
+  padding: 8px 14px 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  opacity: 0.65;
+}
+.picker-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: var(--kit-radius-sm, 6px);
+  background: transparent;
+  color: rgb(var(--v-theme-on-surface));
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+.picker-item:hover {
+  background: rgba(var(--v-theme-on-surface), 0.07);
+}
+.picker-item.is-active {
+  background: rgba(var(--v-theme-primary), 0.12);
+  color: rgb(var(--v-theme-primary));
+}
+.picker-item-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.picker-item-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.875rem;
+  font-weight: 500;
 }
 .wf-pick {
   display: flex;
@@ -1195,12 +1307,23 @@ defineExpose({ focus: () => textarea.value?.focus(), acceptShare, loadForEdit })
     min-height: 40px;
   }
 }
-.input-textarea :deep(textarea) {
+.input-textarea {
+  display: block;
+  width: 100%;
+  max-height: 148px;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: transparent;
+  color: rgb(var(--v-theme-on-surface));
+  font: inherit;
   font-size: 0.95rem;
   line-height: 1.55;
   padding: 6px 6px 4px;
-  mask-image: none;
-  -webkit-mask-image: none;
+  overflow-y: auto;
+}
+.input-textarea::placeholder {
+  color: rgba(var(--v-theme-on-surface), 0.5);
 }
 .input-tools {
   display: flex;
@@ -1365,7 +1488,7 @@ defineExpose({ focus: () => textarea.value?.focus(), acceptShare, loadForEdit })
     padding: 6px 8px 4px;
     border-radius: 16px;
   }
-  .input-textarea :deep(textarea) {
+  .input-textarea {
     font-size: 0.9rem;
     padding: 4px 4px 2px;
   }
@@ -1412,13 +1535,15 @@ defineExpose({ focus: () => textarea.value?.focus(), acceptShare, loadForEdit })
 }
 </style>
 
-<style>
-/* 「+」底部弹层的遮罩：弹层整体 teleport 到 body，scoped 样式（连 data-v 属性）
-   够不到 .v-overlay，所以只能写在非 scoped 块里；类名由
-   <v-bottom-sheet class="plus-overlay"> 透传过去。遮罩不写的话，浏览器会把下滑
-   当成「滚动后面的页面」接管掉（pointercancel），拖拽在 ~10px 处就断——慢划收不起、
-   甩快了面板弹回，还会把背后的聊天页甩飞。 */
-.v-overlay.plus-overlay {
+<style scoped>
+.plus-sheet-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 2500;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  background: rgba(0, 0, 0, 0.45);
   touch-action: none;
 }
 </style>

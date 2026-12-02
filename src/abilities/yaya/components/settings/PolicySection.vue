@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from '@ui/i18n'
+import { KitHint, KitSlider, KitSwitch, KitTextField } from '@ui/kit'
 import { inject, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 import type { YayaConfig } from '../../types'
@@ -71,12 +72,10 @@ function onPreviewSteps(v: number | null): void {
           {{ t('yaya.settings.auto_approve_desc', '打开后调用工具不再逐次弹窗确认') }}
         </div>
       </div>
-      <v-switch
+      <KitSwitch
         v-model="config.autoApproveTools"
         v-agent-forbidden
-        color="primary"
-        hide-details
-        density="compact"
+        size="sm"
         class="flex-shrink-0"
       />
     </div>
@@ -96,27 +95,24 @@ function onPreviewSteps(v: number | null): void {
       </span>
     </div>
 
-    <v-text-field
-      v-model="stepsDraft"
-      :label="t('yaya.settings.max_loop_steps', '最大循环步数')"
-      :hint="t('yaya.settings.max_loop_steps_hint', '单次任务中最多连续执行的步数（1–100）')"
-      persistent-hint
-      type="number"
-      min="1"
-      max="100"
-      step="1"
-      variant="outlined"
-      class="max-w-field mt-4"
-      @blur="commitSteps"
-      @keydown.enter.prevent="commitSteps"
-    />
+    <div class="max-w-field mt-4">
+      <KitTextField
+        v-model="stepsDraft"
+        numeric
+        :label="t('yaya.settings.max_loop_steps', '最大循环步数')"
+        @blur="commitSteps"
+        @keydown.enter.prevent="commitSteps"
+      />
+      <KitHint class="mt-1">
+        {{ t('yaya.settings.max_loop_steps_hint', '单次任务中最多连续执行的步数（1–100）') }}
+      </KitHint>
+    </div>
 
     <div v-if="!assistantScope" class="mt-6">
-      <div class="d-flex align-center ga-3">
+      <div class="d-flex align-center justify-space-between ga-3">
         <span class="text-body-2 font-weight-medium">
           {{ t('yaya.settings.preview_steps', '收起时显示最近几步') }}
         </span>
-        <v-spacer />
         <span class="text-body-2 text-medium-emphasis text-right" style="min-width: 2em">
           {{ config.processPreviewSteps }}
         </span>
@@ -124,15 +120,12 @@ function onPreviewSteps(v: number | null): void {
       <div class="text-caption text-medium-emphasis mt-1 mb-2">
         {{ t('yaya.settings.preview_steps_hint', '过程卡片收起时仍预览最后几步，0 = 完全折叠') }}
       </div>
-      <v-slider
+      <KitSlider
         :model-value="config.processPreviewSteps ?? 1"
+        size="sm"
         :min="0"
         :max="stepsMax"
         :step="1"
-        show-ticks
-        color="primary"
-        hide-details
-        density="compact"
         class="preview-slider"
         :aria-label="t('yaya.settings.preview_steps', '收起时显示最近几步')"
         @update:model-value="onPreviewSteps"

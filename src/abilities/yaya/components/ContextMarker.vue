@@ -6,6 +6,7 @@
 import { computed, inject, ref } from 'vue'
 import type { Ref } from 'vue'
 import { useI18n } from '@ui/i18n'
+import { KitButton, KitModal } from '@ui/kit'
 import type { ContextState } from '../services/context'
 
 const props = defineProps<{ state: ContextState }>()
@@ -52,30 +53,28 @@ const detail = computed(() =>
         {{ label }} · {{ detail }}
       </div>
       <div class="marker-actions">
-        <v-btn v-if="compressed" variant="text" size="small" @click="showSummary = true">
+        <KitButton v-if="compressed" variant="ghost" @click="showSummary = true">
           {{ t('yaya.context.view_summary', '查看摘要') }}
-        </v-btn>
-        <v-btn variant="text" size="small" @click="emit('reset')">
+        </KitButton>
+        <KitButton variant="ghost" @click="emit('reset')">
           {{ t('yaya.context.reset', '恢复完整上下文') }}
-        </v-btn>
+        </KitButton>
       </div>
     </div>
     <div class="marker-line" />
 
-    <v-dialog v-model="showSummary" max-width="640" scrollable>
-      <v-card class="yaya-pop" rounded="xl">
-        <v-card-title class="px-6 pt-5 pb-2">
-          {{ t('yaya.context.summary_title', '较早对话的摘要') }}
-        </v-card-title>
-        <v-card-text class="px-6 summary-text">{{ state.summary }}</v-card-text>
-        <v-card-actions class="px-6 pb-5">
-          <v-spacer />
-          <v-btn variant="text" @click="showSummary = false">
-            {{ t('yaya.context.close', '关闭') }}
-          </v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+    <KitModal
+      v-model="showSummary"
+      :title="t('yaya.context.summary_title', '较早对话的摘要')"
+      :max-width="640"
+    >
+      <div class="summary-text">{{ state.summary }}</div>
+      <template #footer>
+        <KitButton variant="ghost" @click="showSummary = false">
+          {{ t('yaya.context.close', '关闭') }}
+        </KitButton>
+      </template>
+    </KitModal>
   </div>
 </template>
 

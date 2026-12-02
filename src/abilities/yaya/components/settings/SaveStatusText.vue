@@ -47,13 +47,7 @@ const text = computed(() => {
     role="status"
     aria-live="polite"
   >
-    <v-progress-circular
-      v-if="state === 'saving'"
-      indeterminate
-      size="12"
-      width="2"
-      class="save-status-spin"
-    />
+    <v-icon v-if="state === 'saving'" icon="mdi-loading" size="12" class="save-status-spin" />
     <v-icon v-else-if="state === 'error'" icon="mdi-alert-circle-outline" size="12" />
     <v-icon v-else icon="mdi-check" size="12" />
     <span class="save-status-text text-truncate">{{ text }}</span>
@@ -81,6 +75,16 @@ const text = computed(() => {
 
 .save-status--fading {
   opacity: 0;
+}
+
+.save-status-spin {
+  animation: yaya-status-spin 0.9s linear infinite;
+}
+
+@keyframes yaya-status-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .save-status-text {

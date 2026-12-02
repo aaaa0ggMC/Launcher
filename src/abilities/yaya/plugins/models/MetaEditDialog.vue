@@ -5,6 +5,7 @@
  */
 import { computed, inject, ref, watch } from 'vue'
 import type { Ref } from 'vue'
+import { KitButton, KitModal, KitSelect, KitTextField } from '@ui/kit'
 import { useI18n } from '@ui/i18n'
 import type { ModelMetaEntry } from './format'
 
@@ -130,113 +131,97 @@ async function save(): Promise<void> {
     saving.value = false
   }
 }
+const numberError = (v: string): string => {
+  const res = numberRule(v)
+  return res === true ? '' : res
+}
 </script>
 
 <template>
-  <v-dialog v-model="open" max-width="560" scrollable>
-    <v-card class="yaya-pop" rounded="xl">
-      <v-card-title class="px-6 pt-5 pb-2">
+  <KitModal
+    v-model="open"
+    :max-width="560"
+    :title="
+      isEdit
+        ? t('yaya.plugin.models.edit_title', '编辑模型元数据')
+        : t('yaya.plugin.models.add_title', '添加模型元数据')
+    "
+  >
+    <div class="d-flex flex-column ga-4">
+      <div class="meta-grid">
+        <KitSelect
+          v-model="form.providerId"
+          :items="providerItems"
+          :label="t('yaya.plugin.models.f_provider', '服务商')"
+        />
+        <KitTextField v-model="form.model" :label="t('yaya.plugin.models.f_model', '模型标识')" />
+      </div>
+      <div class="text-caption text-medium-emphasis">
         {{
-          isEdit
-            ? t('yaya.plugin.models.edit_title', '编辑模型元数据')
-            : t('yaya.plugin.models.add_title', '添加模型元数据')
+          t(
+            'yaya.plugin.models.price_hint',
+            '价格按每百万 token 计；缓存命中价格不填则按输入价格算'
+          )
         }}
-      </v-card-title>
-      <v-card-text class="px-6 d-flex flex-column ga-4">
-        <div class="meta-grid">
-          <v-select
-            v-model="form.providerId"
-            :items="providerItems"
-            :label="t('yaya.plugin.models.f_provider', '服务商')"
-            variant="outlined"
-            hide-details
-          />
-          <v-text-field
-            v-model="form.model"
-            :label="t('yaya.plugin.models.f_model', '模型标识')"
-            variant="outlined"
-            hide-details
-          />
-        </div>
-        <div class="text-caption text-medium-emphasis">
-          {{
-            t(
-              'yaya.plugin.models.price_hint',
-              '价格按每百万 token 计；缓存命中价格不填则按输入价格算'
-            )
-          }}
-        </div>
-        <div class="meta-grid three">
-          <v-text-field
-            v-model="form.input"
-            inputmode="decimal"
-            :rules="[numberRule]"
-            :label="t('yaya.plugin.models.f_input', '输入价格')"
-            variant="outlined"
-          />
-          <v-text-field
-            v-model="form.cachedInput"
-            inputmode="decimal"
-            :rules="[numberRule]"
-            :label="t('yaya.plugin.models.f_cached', '缓存命中价格')"
-            variant="outlined"
-          />
-          <v-text-field
-            v-model="form.output"
-            inputmode="decimal"
-            :rules="[numberRule]"
-            :label="t('yaya.plugin.models.f_output', '输出价格')"
-            variant="outlined"
-          />
-        </div>
-        <div class="meta-grid three">
-          <v-combobox
-            v-model="form.currency"
-            :items="['USD', 'CNY', 'EUR']"
-            :label="t('yaya.plugin.models.f_currency', '币种')"
-            variant="outlined"
-            hide-details
-          />
-          <v-text-field
-            v-model="form.contextWindow"
-            inputmode="numeric"
-            :rules="[numberRule]"
-            :label="t('yaya.plugin.models.f_context', '上下文长度')"
-            variant="outlined"
-          />
-          <v-text-field
-            v-model="form.maxOutput"
-            inputmode="numeric"
-            :rules="[numberRule]"
-            :label="t('yaya.plugin.models.f_max_output', '最大输出')"
-            variant="outlined"
-          />
-        </div>
-        <v-text-field
-          v-model="form.source"
-          :label="t('yaya.plugin.models.f_source', '来源（网址或说明）')"
+      </div>
+      <div class="meta-grid three">
+        <KitTextField
+          v-model="form.input"
+          inputmode="decimal"
+          :error="numberError(form.input)"
+          :label="t('yaya.plugin.models.f_input', '输入价格')"
+        />
+        <KitTextField
+          v-model="form.cachedInput"
+          inputmode="decimal"
+          :error="numberError(form.cachedInput)"
+          :label="t('yaya.plugin.models.f_cached', '缓存命中价格')"
+        />
+        <KitTextField
+          v-model="form.output"
+          inputmode="decimal"
+          :error="numberError(form.output)"
+          :label="t('yaya.plugin.models.f_output', '输出价格')"
+        />
+      </div>
+      <div class="meta-grid three">
+        <v-combobox
+          v-model="form.currency"
+          :items="['USD', 'CNY', 'EUR']"
+          :label="t('yaya.plugin.models.f_currency', '币种')"
+          :menu-props="{ contentClass: 'kit-popover' }"
           variant="outlined"
           hide-details
         />
-        <v-text-field
-          v-model="form.note"
-          :label="t('yaya.plugin.models.f_note', '备注')"
-          variant="outlined"
-          hide-details
+        <KitTextField
+          v-model="form.contextWindow"
+          inputmode="numeric"
+          :error="numberError(form.contextWindow)"
+          :label="t('yaya.plugin.models.f_context', '上下文长度')"
         />
-        <div v-if="error" class="text-caption text-error">{{ error }}</div>
-      </v-card-text>
-      <v-card-actions class="px-6 pb-5">
-        <v-spacer />
-        <v-btn variant="text" @click="open = false">{{
-          t('yaya.plugin.models.cancel', '取消')
-        }}</v-btn>
-        <v-btn color="primary" variant="flat" :loading="saving" @click="save">
-          {{ t('yaya.plugin.models.save', '保存') }}
-        </v-btn>
-      </v-card-actions>
-    </v-card>
-  </v-dialog>
+        <KitTextField
+          v-model="form.maxOutput"
+          inputmode="numeric"
+          :error="numberError(form.maxOutput)"
+          :label="t('yaya.plugin.models.f_max_output', '最大输出')"
+        />
+      </div>
+      <KitTextField
+        v-model="form.source"
+        :label="t('yaya.plugin.models.f_source', '来源（网址或说明）')"
+      />
+      <KitTextField v-model="form.note" :label="t('yaya.plugin.models.f_note', '备注')" />
+      <div v-if="error" class="text-caption text-error">{{ error }}</div>
+    </div>
+    <template #footer>
+      <KitButton variant="ghost" @click="open = false">{{
+        t('yaya.plugin.models.cancel', '取消')
+      }}</KitButton>
+      <KitButton variant="primary" :loading="saving" @click="save">
+        {{ t('yaya.plugin.models.save', '保存') }}
+      </KitButton>
+    </template>
+  </KitModal>
 </template>
 
 <style scoped>

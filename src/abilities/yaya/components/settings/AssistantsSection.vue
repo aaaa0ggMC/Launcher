@@ -5,6 +5,16 @@
  * 读写插件开关等字段时落到这个助手上，服务商 / MCP 服务器列表等仍是全局的。
  */
 import { useI18n } from '@ui/i18n'
+import {
+  KitButton,
+  KitChip,
+  KitDivider,
+  KitHint,
+  KitModal,
+  KitSelect,
+  KitTextField,
+  useKitSurface
+} from '@ui/kit'
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 import { useScrollMemory } from '@ui/composables/scroll-memory'
@@ -260,12 +270,42 @@ async function loadWorkflows(): Promise<void> {
   }
 }
 watch(selectedId, () => void loadWorkflows())
+useKitSurface()
+const openMenuId = ref<string | null>(null)
+function closeMenu(): void {
+  openMenuId.value = null
+}
+function toggleRowMenu(id: string): void {
+  openMenuId.value = openMenuId.value === id ? null : id
+}
+function pickMakeDefault(a: YayaAssistant): void {
+  openMenuId.value = null
+  makeDefault(a)
+}
+function pickDuplicate(a: YayaAssistant): void {
+  openMenuId.value = null
+  duplicate(a)
+}
+function pickDelete(a: YayaAssistant): void {
+  openMenuId.value = null
+  deleteTarget.value = a
+}
+function onReasoningChange(v: unknown): void {
+  if (selected.value) selected.value.reasoningEffort = String(v ?? 'default') as ReasoningEffort
+}
+function onWorkflowChange(v: unknown): void {
+  if (selected.value) selected.value.defaultWorkflow = String(v ?? 'agent')
+}
 onMounted(() => {
   void loadWorkflows()
   offConfig = window.cockpit.on('cockpit:yaya-config-changed', () => void loadWorkflows())
+  document.addEventListener('click', closeMenu)
 })
 let offConfig: (() => void) | null = null
-onBeforeUnmount(() => offConfig?.())
+onBeforeUnmount(() => {
+  offConfig?.()
+  document.removeEventListener('click', closeMenu)
+})
 const workflowItems = computed(() => {
   const items = workflows.value.map((w) => ({
     title: w.pluginLabel ? `${w.label} · ${w.pluginLabel}` : w.label,
@@ -295,19 +335,16 @@ const workflowItems = computed(() => {
         }}
       </div>
       <div class="d-flex align-center ga-2">
-        <v-text-field
+        <KitTextField
           v-model="search"
           class="flex-grow-1"
-          prepend-inner-icon="mdi-magnify"
+          prefix-icon="mdi-magnify"
           :placeholder="t('yaya.assistants.search', '搜索助手')"
-          variant="outlined"
-          density="compact"
-          hide-details
           clearable
         />
-        <v-btn color="primary" variant="tonal" prepend-icon="mdi-plus" @click="create">
+        <KitButton variant="tonal" icon="mdi-plus" @click="create">
           {{ t('yaya.assistants.create', '新建') }}
-        </v-btn>
+        </KitButton>
       </div>
 
       <div class="d-flex flex-column ga-2">
@@ -340,39 +377,41 @@ const workflowItems = computed(() => {
               {{ a.activeModel || t('yaya.assistants.follow_short', '默认模型') }}
             </div>
           </div>
-          <v-menu location="bottom end">
-            <template #activator="{ props: menuProps }">
-              <v-btn
-                v-bind="menuProps"
-                icon="mdi-dots-vertical"
-                variant="text"
-                size="small"
-                :title="t('yaya.assistants.menu', '助手操作')"
-                :aria-label="t('yaya.assistants.menu', '助手操作')"
-                @click.stop
-              />
-            </template>
-            <v-list density="compact" min-width="200" class="py-1 yaya-pop">
-              <v-list-item
+          <div class="assistant-menu-wrap flex-shrink-0" @click.stop>
+            <KitButton
+              icon-only
+              size="sm"
+              variant="ghost"
+              icon="mdi-dots-vertical"
+              :title="t('yaya.assistants.menu', '助手操作')"
+              :aria-label="t('yaya.assistants.menu', '助手操作')"
+              @click="toggleRowMenu(a.id)"
+            />
+            <div v-if="openMenuId === a.id" class="assistant-menu-pop kit-popover">
+              <button
                 v-if="config.activeAssistantId !== a.id"
-                prepend-icon="mdi-star-outline"
-                :title="t('yaya.assistants.make_default', '设为新对话默认')"
-                @click="makeDefault(a)"
-              />
-              <v-list-item
-                prepend-icon="mdi-content-copy"
-                :title="t('yaya.assistants.duplicate', '复制')"
-                @click="duplicate(a)"
-              />
-              <v-list-item
+                type="button"
+                class="assistant-menu-item"
+                @click="pickMakeDefault(a)"
+              >
+                <v-icon size="16">mdi-star-outline</v-icon>
+                <span>{{ t('yaya.assistants.make_default', '设为新对话默认') }}</span>
+              </button>
+              <button type="button" class="assistant-menu-item" @click="pickDuplicate(a)">
+                <v-icon size="16">mdi-content-copy</v-icon>
+                <span>{{ t('yaya.assistants.duplicate', '复制') }}</span>
+              </button>
+              <button
                 v-if="assistants.length > 1"
-                prepend-icon="mdi-delete-outline"
-                base-color="error"
-                :title="t('yaya.assistants.delete', '删除')"
-                @click="deleteTarget = a"
-              />
-            </v-list>
-          </v-menu>
+                type="button"
+                class="assistant-menu-item assistant-menu-item--danger"
+                @click="pickDelete(a)"
+              >
+                <v-icon size="16" color="error">mdi-delete-outline</v-icon>
+                <span>{{ t('yaya.assistants.delete', '删除') }}</span>
+              </button>
+            </div>
+          </div>
         </div>
         <div v-if="filtered.length === 0" class="text-body-2 text-medium-emphasis text-center py-6">
           {{ t('yaya.assistants.empty_search', '没有匹配的助手') }}
@@ -383,15 +422,15 @@ const workflowItems = computed(() => {
     <!-- 详情 -->
     <template v-else-if="scoped">
       <div v-if="!nav?.narrow.value || page" class="d-flex align-center ga-2">
-        <v-btn
+        <KitButton
           v-if="!nav?.narrow.value"
-          variant="text"
+          variant="ghost"
           class="text-none"
-          prepend-icon="mdi-chevron-left"
+          icon="mdi-chevron-left"
           @click="back"
         >
           {{ page ? selected.assistantName : t('yaya.assistants.back_list', '助手列表') }}
-        </v-btn>
+        </KitButton>
         <span v-if="page" class="text-subtitle-1 font-weight-bold text-truncate">{{
           pageTitle
         }}</span>
@@ -408,17 +447,18 @@ const workflowItems = computed(() => {
           >
             {{ promptPreview(selected) }}
           </div>
-          <v-btn
+          <KitButton
             v-if="config.activeAssistantId !== selected.id"
             variant="tonal"
-            prepend-icon="mdi-star-outline"
+            icon="mdi-star-outline"
             @click="makeDefault(selected)"
           >
             {{ t('yaya.assistants.make_default', '设为新对话默认') }}
-          </v-btn>
-          <v-chip v-else variant="tonal" color="primary" prepend-icon="mdi-star" class="chip-pad">
+          </KitButton>
+          <KitChip v-else size="inline" tone="primary" variant="soft" class="chip-pad">
+            <v-icon size="14" class="mr-1">mdi-star</v-icon>
             {{ t('yaya.assistants.is_default', '新对话默认用这个助手') }}
-          </v-chip>
+          </KitChip>
         </div>
         <div class="d-flex flex-column ga-2">
           <div
@@ -442,19 +482,21 @@ const workflowItems = computed(() => {
 
       <!-- 基本设置 -->
       <div v-else-if="page === 'basic'" class="d-flex flex-column ga-4">
-        <v-text-field
-          v-model="selected.assistantName"
-          :label="t('yaya.settings.assistant_name', '助手名称')"
-          :counter="32"
-          maxlength="32"
-          variant="outlined"
-        />
+        <div>
+          <KitTextField
+            v-model="selected.assistantName"
+            :label="t('yaya.settings.assistant_name', '助手名称')"
+            :maxlength="32"
+          />
+          <KitHint class="mt-1 text-right"> {{ selected.assistantName.length }} / 32 </KitHint>
+        </div>
         <ProfileSection :config="scoped" part="assistant" />
-        <v-divider />
+        <KitDivider />
         <v-select
           v-model="modelValue"
           :items="modelItems"
           :label="t('yaya.assistants.model', '模型')"
+          :menu-props="{ contentClass: 'kit-popover' }"
           :hint="
             t(
               'yaya.assistants.model_hint',
@@ -468,18 +510,17 @@ const workflowItems = computed(() => {
             <v-list-item v-bind="itemProps" :subtitle="item.raw.subtitle" />
           </template>
         </v-select>
-        <v-select
+        <KitSelect
           :model-value="selected.reasoningEffort ?? 'default'"
           :items="reasoningItems"
           :label="t('yaya.reasoning.title', '思考强度')"
-          variant="outlined"
-          hide-details
-          @update:model-value="(v: ReasoningEffort) => (selected!.reasoningEffort = v)"
+          @update:model-value="onReasoningChange"
         />
         <v-select
           :model-value="selected.searchMode ?? 'generic'"
           :items="searchItems"
           :label="t('yaya.search_mode.title', '联网搜索')"
+          :menu-props="{ contentClass: 'kit-popover' }"
           :hint="
             t(
               'yaya.search_mode.assistant_hint',
@@ -494,14 +535,12 @@ const workflowItems = computed(() => {
             <v-list-item v-bind="itemProps" :subtitle="item.raw.subtitle" />
           </template>
         </v-select>
-        <v-select
+        <KitSelect
           v-if="workflowItems.length"
           :model-value="selected.defaultWorkflow ?? 'agent'"
           :items="workflowItems"
           :label="t('yaya.settings.default_workflow', '默认工作流')"
-          variant="outlined"
-          hide-details
-          @update:model-value="(v: string) => (selected!.defaultWorkflow = v)"
+          @update:model-value="onWorkflowChange"
         />
       </div>
 
@@ -526,34 +565,30 @@ const workflowItems = computed(() => {
       <PolicySection v-else-if="page === 'policy'" :config="scoped" assistant-scope />
     </template>
 
-    <v-dialog
+    <KitModal
       :model-value="!!deleteTarget"
-      max-width="400"
+      :title="t('yaya.assistants.delete_title', '删除助手')"
+      :max-width="400"
       @update:model-value="deleteTarget = null"
     >
-      <v-card class="pa-4 yaya-pop">
-        <v-card-title class="px-0 pt-0 text-h6">
-          {{ t('yaya.assistants.delete_title', '删除助手') }}
-        </v-card-title>
-        <v-card-text class="px-0 py-3 text-body-2 text-medium-emphasis">
-          {{
-            te(
-              'yaya.assistants.delete_body',
-              { name: deleteTarget?.assistantName ?? '' },
-              '删除「{name}」？用它的旧对话会改用第一个助手的设置，对话记录不会删除。'
-            )
-          }}
-        </v-card-text>
-        <v-card-actions class="px-0 pb-0 ga-2 justify-end">
-          <v-btn variant="text" @click="deleteTarget = null">
-            {{ t('yaya.sessions.cancel', '取消') }}
-          </v-btn>
-          <v-btn color="error" variant="elevated" @click="doDelete">
-            {{ t('yaya.assistants.delete', '删除') }}
-          </v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+      <div class="text-body-2 text-medium-emphasis">
+        {{
+          te(
+            'yaya.assistants.delete_body',
+            { name: deleteTarget?.assistantName ?? '' },
+            '删除「{name}」？用它的旧对话会改用第一个助手的设置，对话记录不会删除。'
+          )
+        }}
+      </div>
+      <template #footer>
+        <KitButton variant="ghost" @click="deleteTarget = null">
+          {{ t('yaya.sessions.cancel', '取消') }}
+        </KitButton>
+        <KitButton variant="danger" @click="doDelete">
+          {{ t('yaya.assistants.delete', '删除') }}
+        </KitButton>
+      </template>
+    </KitModal>
   </div>
 </template>
 
@@ -591,5 +626,48 @@ const workflowItems = computed(() => {
 .chip-pad {
   padding-block: 4px;
   min-height: 28px;
+}
+
+.assistant-menu-wrap {
+  position: relative;
+}
+
+.assistant-menu-pop {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  min-width: 190px;
+  padding: 6px;
+  border-radius: 12px;
+  border: 1px solid rgba(var(--v-theme-surface-bright), 0.25);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 30;
+}
+
+.assistant-menu-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: rgb(var(--v-theme-on-surface));
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.assistant-menu-item:hover {
+  background: rgba(var(--v-theme-primary), 0.14);
+  color: rgb(var(--v-theme-primary));
+}
+
+.assistant-menu-item--danger {
+  color: rgb(var(--v-theme-error));
 }
 </style>

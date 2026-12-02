@@ -9,6 +9,7 @@
 import '../pop.css'
 import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { Ref } from 'vue'
+import { KitButton, useKitSurface } from '@ui/kit'
 import { useI18n } from '@ui/i18n'
 import { downloadUrlToLocal, downloadTextToLocal } from '@ui/composables/download'
 import { svgToPngDataUrl } from './image-utils'
@@ -141,18 +142,47 @@ onMounted(() => {
 onBeforeUnmount(() => {
   ro?.disconnect()
   ro = null
+  document.removeEventListener('pointerdown', onDocPointerDown)
+  window.removeEventListener('keydown', onMenuEsc)
 })
+
+const menuOpen = ref(false)
+const menuWrapEl = ref<HTMLElement>()
+useKitSurface()
+
+function onDocPointerDown(e: PointerEvent): void {
+  if (!menuOpen.value) return
+  if (menuWrapEl.value && !menuWrapEl.value.contains(e.target as Node)) {
+    menuOpen.value = false
+  }
+}
+function onMenuEsc(e: KeyboardEvent): void {
+  if (e.key === 'Escape' && menuOpen.value) menuOpen.value = false
+}
+onMounted(() => {
+  document.addEventListener('pointerdown', onDocPointerDown)
+  window.addEventListener('keydown', onMenuEsc)
+})
+
+function runMenuAction(fn: () => void): void {
+  menuOpen.value = false
+  fn()
+}
+function openZoomFromMenu(): void {
+  menuOpen.value = false
+  zoom.value = true
+}
 </script>
 
 <template>
   <div ref="rootEl" class="diagram-frame">
     <!-- 工具栏：pb-3 起步，不贴着上面的分隔线；flex-wrap 兜底 -->
     <div class="d-flex align-center flex-wrap ga-2 pb-3">
-      <v-btn
-        icon
-        size="small"
-        variant="text"
-        density="comfortable"
+      <KitButton
+        icon-only
+        size="sm"
+        variant="ghost"
+        :icon="asSource ? 'mdi-image-outline' : 'mdi-code-tags'"
         :disabled="!showImage"
         :title="
           asSource
@@ -165,105 +195,104 @@ onBeforeUnmount(() => {
             : t('yaya.diagram.show_source', '查看源码')
         "
         @click="asSource = !asSource"
-      >
-        <v-icon :icon="asSource ? 'mdi-image-outline' : 'mdi-code-tags'" size="20" />
-      </v-btn>
+      />
 
       <template v-if="!narrow">
-        <v-btn
-          icon
-          size="small"
-          variant="text"
-          density="comfortable"
+        <KitButton
+          icon-only
+          size="sm"
+          variant="ghost"
+          icon="mdi-content-copy"
           :title="t('yaya.diagram.copy_source', '复制源码')"
           :aria-label="t('yaya.diagram.copy_source', '复制源码')"
           @click="copySource"
-        >
-          <v-icon icon="mdi-content-copy" size="18" />
-        </v-btn>
-        <v-btn
-          icon
-          size="small"
-          variant="text"
-          density="comfortable"
+        />
+        <KitButton
+          icon-only
+          size="sm"
+          variant="ghost"
+          icon="mdi-export"
           :disabled="!svgText"
           :title="t('yaya.diagram.export_svg', '导出 SVG')"
           :aria-label="t('yaya.diagram.export_svg', '导出 SVG')"
           @click="exportSvg"
-        >
-          <v-icon icon="mdi-export" size="18" />
-        </v-btn>
-        <v-btn
-          icon
-          size="small"
-          variant="text"
-          density="comfortable"
+        />
+        <KitButton
+          icon-only
+          size="sm"
+          variant="ghost"
+          icon="mdi-image-move"
           :disabled="!showImage || asSource"
           :title="t('yaya.diagram.export_png', '导出 PNG')"
           :aria-label="t('yaya.diagram.export_png', '导出 PNG')"
           @click="exportPng"
-        >
-          <v-icon icon="mdi-image-move" size="18" />
-        </v-btn>
-        <v-btn
-          icon
-          size="small"
-          variant="text"
-          density="comfortable"
+        />
+        <KitButton
+          icon-only
+          size="sm"
+          variant="ghost"
+          icon="mdi-magnify-plus-outline"
           :disabled="!showImage || asSource"
           :title="t('yaya.diagram.zoom', '放大查看')"
           :aria-label="t('yaya.diagram.zoom', '放大查看')"
           @click="zoom = true"
-        >
-          <v-icon icon="mdi-magnify-plus-outline" size="18" />
-        </v-btn>
+        />
       </template>
-      <v-menu v-else location="bottom end">
-        <template #activator="{ props: menuProps }">
-          <v-btn
-            icon
-            size="small"
-            variant="text"
-            density="comfortable"
-            v-bind="menuProps"
-            :title="t('yaya.diagram.more', '更多操作')"
-            :aria-label="t('yaya.diagram.more', '更多操作')"
+      <div v-else ref="menuWrapEl" class="diagram-menu-wrap">
+        <KitButton
+          icon-only
+          size="sm"
+          variant="ghost"
+          icon="mdi-dots-horizontal"
+          :aria-expanded="menuOpen"
+          :title="t('yaya.diagram.more', '更多操作')"
+          :aria-label="t('yaya.diagram.more', '更多操作')"
+          @click="menuOpen = !menuOpen"
+        />
+        <div v-if="menuOpen" class="diagram-menu-pop kit-popover" role="menu">
+          <button
+            type="button"
+            class="diagram-menu-item"
+            role="menuitem"
+            @click="runMenuAction(copySource)"
           >
-            <v-icon icon="mdi-dots-horizontal" size="18" />
-          </v-btn>
-        </template>
-        <v-list density="default" min-width="180" class="yaya-pop">
-          <v-list-item
-            :title="t('yaya.diagram.copy_source', '复制源码')"
-            :aria-label="t('yaya.diagram.copy_source', '复制源码')"
-            prepend-icon="mdi-content-copy"
-            @click="copySource"
-          />
-          <v-list-item
-            :title="t('yaya.diagram.export_svg', '导出 SVG')"
-            :aria-label="t('yaya.diagram.export_svg', '导出 SVG')"
+            <v-icon icon="mdi-content-copy" size="18" />
+            <span>{{ t('yaya.diagram.copy_source', '复制源码') }}</span>
+          </button>
+          <button
+            type="button"
+            class="diagram-menu-item"
+            role="menuitem"
             :disabled="!svgText"
-            prepend-icon="mdi-export"
-            @click="exportSvg"
-          />
-          <v-list-item
-            :title="t('yaya.diagram.export_png', '导出 PNG')"
-            :aria-label="t('yaya.diagram.export_png', '导出 PNG')"
+            @click="runMenuAction(exportSvg)"
+          >
+            <v-icon icon="mdi-export" size="18" />
+            <span>{{ t('yaya.diagram.export_svg', '导出 SVG') }}</span>
+          </button>
+          <button
+            type="button"
+            class="diagram-menu-item"
+            role="menuitem"
             :disabled="!showImage || asSource"
-            prepend-icon="mdi-image-move"
-            @click="exportPng"
-          />
-          <v-list-item
-            :title="t('yaya.diagram.zoom', '放大查看')"
-            :aria-label="t('yaya.diagram.zoom', '放大查看')"
+            @click="runMenuAction(exportPng)"
+          >
+            <v-icon icon="mdi-image-move" size="18" />
+            <span>{{ t('yaya.diagram.export_png', '导出 PNG') }}</span>
+          </button>
+          <button
+            type="button"
+            class="diagram-menu-item"
+            role="menuitem"
             :disabled="!showImage || asSource"
-            prepend-icon="mdi-magnify-plus-outline"
-            @click="zoom = true"
-          />
-        </v-list>
-      </v-menu>
+            @click="openZoomFromMenu"
+          >
+            <v-icon icon="mdi-magnify-plus-outline" size="18" />
+            <span>{{ t('yaya.diagram.zoom', '放大查看') }}</span>
+          </button>
+        </div>
+      </div>
 
-      <v-spacer />
+      <div class="flex-grow-1" />
       <span v-if="note" class="text-caption text-success">{{ note }}</span>
       <span v-else-if="hint" class="text-caption text-medium-emphasis">{{ hint }}</span>
       <span v-else-if="busy" class="text-caption text-medium-emphasis">{{
@@ -306,6 +335,42 @@ onBeforeUnmount(() => {
 .diagram-frame {
   display: flex;
   flex-direction: column;
+}
+.diagram-menu-wrap {
+  position: relative;
+}
+.diagram-menu-pop {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 50;
+  min-width: 180px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.diagram-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--kit-radius-sm, 6px);
+  background: transparent;
+  color: rgb(var(--v-theme-on-surface));
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: left;
+  cursor: pointer;
+}
+.diagram-menu-item:hover:not(:disabled) {
+  background: rgba(var(--v-theme-on-surface), 0.08);
+}
+.diagram-menu-item:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 .diagram-err {
   display: flex;

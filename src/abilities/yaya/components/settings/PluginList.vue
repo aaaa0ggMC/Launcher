@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from '@ui/i18n'
+import { KitChip, KitProgress, KitSwitch, KitTextField } from '@ui/kit'
 import { computed, inject, ref } from 'vue'
 import type { Ref } from 'vue'
 import type { PluginInfo } from '../../services/plugins/types'
@@ -64,15 +65,12 @@ function toggleEnabled(plugin: PluginInfo, on: boolean): void {
       {{ t('yaya.settings.plugins.desc', '插件为助手提供工具；点进去可查看文档、逐个启停工具') }}
     </div>
 
-    <v-text-field
+    <KitTextField
       v-model="query"
       :label="t('yaya.settings.plugins.search', '搜索插件')"
       :placeholder="t('yaya.settings.plugins.search_placeholder', '按名称、描述或工具名搜索')"
-      prepend-inner-icon="mdi-magnify"
-      variant="outlined"
+      prefix-icon="mdi-magnify"
       clearable
-      hide-details
-      @update:model-value="query = $event ?? ''"
     />
 
     <!--
@@ -83,7 +81,7 @@ function toggleEnabled(plugin: PluginInfo, on: boolean): void {
       v-if="loading && plugins.length === 0"
       class="d-flex flex-column align-center justify-center ga-2 py-6 text-medium-emphasis"
     >
-      <v-progress-circular indeterminate color="primary" size="24" width="2" />
+      <v-icon icon="mdi-loading" color="primary" size="24" class="plugin-spin" />
       <span class="text-body-2">
         {{ t('yaya.settings.plugins.loading', '正在加载插件列表…') }}
       </span>
@@ -103,7 +101,7 @@ function toggleEnabled(plugin: PluginInfo, on: boolean): void {
     </div>
     <div v-else class="plugin-rows d-flex flex-column ga-2">
       <div v-if="loading" class="refresh-line" aria-hidden="true">
-        <v-progress-linear indeterminate color="primary" height="2" />
+        <KitProgress indeterminate :height="2" />
       </div>
       <div
         v-for="row in rows"
@@ -125,7 +123,7 @@ function toggleEnabled(plugin: PluginInfo, on: boolean): void {
         <div class="row-main">
           <div class="d-flex align-center flex-wrap ga-2">
             <span class="font-weight-bold text-subtitle-2">{{ row.plugin.label }}</span>
-            <v-chip variant="tonal" class="chip-pad flex-shrink-0">
+            <KitChip size="inline" tone="neutral" variant="soft" class="chip-pad flex-shrink-0">
               {{
                 te(
                   'yaya.settings.plugins.tools_count',
@@ -133,7 +131,7 @@ function toggleEnabled(plugin: PluginInfo, on: boolean): void {
                   '{n} 个工具'
                 )
               }}
-            </v-chip>
+            </KitChip>
             <span v-if="row.matchedTools > 0" class="text-caption text-primary matched-tip">
               {{
                 te(
@@ -146,13 +144,12 @@ function toggleEnabled(plugin: PluginInfo, on: boolean): void {
           </div>
           <div class="text-caption text-medium-emphasis row-desc">{{ row.plugin.description }}</div>
         </div>
-        <v-progress-circular
+        <v-icon
           v-if="row.plugin.status.state === 'connecting'"
-          indeterminate
+          icon="mdi-loading"
           size="16"
-          width="2"
           color="primary"
-          class="flex-shrink-0"
+          class="flex-shrink-0 plugin-spin"
         />
         <span
           v-else-if="row.plugin.status.state === 'error'"
@@ -162,12 +159,10 @@ function toggleEnabled(plugin: PluginInfo, on: boolean): void {
         <v-icon icon="mdi-chevron-right" class="row-chevron flex-shrink-0" />
         <!-- 开关单独一层：点击 / 按键都不触发行进详情 -->
         <div class="row-switch flex-shrink-0" @click.stop @keydown.stop>
-          <v-switch
+          <KitSwitch
             :model-value="isPluginEnabled(config, row.plugin)"
-            color="primary"
-            hide-details
-            density="compact"
-            @update:model-value="toggleEnabled(row.plugin, $event === true)"
+            size="sm"
+            @update:model-value="toggleEnabled(row.plugin, $event)"
           />
         </div>
       </div>
@@ -259,9 +254,21 @@ function toggleEnabled(plugin: PluginInfo, on: boolean): void {
 }
 
 /* 触屏设备：开关的触摸热区不小于 48px */
+.plugin-spin {
+  animation: yaya-plugin-spin 0.9s linear infinite;
+}
+
+@keyframes yaya-plugin-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 @media (pointer: coarse) {
-  .plugin-rows :deep(.v-switch) {
-    --v-selection-control-size: 48px;
+  .plugin-rows :deep(.kit-switch) {
+    min-width: 48px;
+    min-height: 48px;
+    justify-content: center;
   }
 }
 </style>

@@ -6,6 +6,7 @@
  */
 import { computed, inject, ref } from 'vue'
 import { useI18n } from '../../../main/ui/i18n'
+import { KitCard, KitTextField } from '@ui/kit'
 import AbilityIcon from '@ui/components/AbilityIcon.vue'
 import { fileIconUrl } from '@ui/icon'
 import type { ReactionItem, ReactionSet } from './plugin-ui'
@@ -68,22 +69,20 @@ function choose(item: ReactionItem): void {
 </script>
 
 <template>
-  <v-card rounded="lg" class="emoji-panel">
-    <v-card-title class="emoji-head">
+  <KitCard variant="surface" padding="sm" class="emoji-panel">
+    <div class="emoji-head">
       <span class="text-subtitle-2">{{ t('yaya.emoji.title', '表情') }}</span>
-      <v-text-field
+      <KitTextField
         v-model="query"
-        variant="outlined"
-        density="compact"
-        hide-details
+        size="sm"
         clearable
         :placeholder="t('yaya.emoji.search', '搜索表情')"
-        prepend-inner-icon="mdi-magnify"
+        prefix-icon="mdi-magnify"
         class="emoji-search"
       />
-    </v-card-title>
+    </div>
 
-    <v-card-text class="emoji-body">
+    <div class="emoji-body">
       <div v-if="!totalCount" class="emoji-empty text-medium-emphasis">
         {{ t('yaya.emoji.empty', '没有匹配的表情') }}
       </div>
@@ -114,8 +113,8 @@ function choose(item: ReactionItem): void {
           </button>
         </div>
       </section>
-    </v-card-text>
-  </v-card>
+    </div>
+  </KitCard>
 </template>
 
 <style scoped>

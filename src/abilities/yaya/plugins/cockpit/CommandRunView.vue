@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, ref } from 'vue'
 import type { Ref } from 'vue'
+import { KitChip } from '@ui/kit'
 import { useI18n } from '@ui/i18n'
 import { highlightCode } from '../../components/markdown'
 import type { ToolViewProps } from '../../components/plugin-ui'
@@ -98,13 +99,13 @@ function blockHtml(json: string): string {
         size="18"
       />
       <span class="run-name">{{ commandName }}</span>
-      <v-chip variant="tonal" :color="failed ? 'error' : 'success'" class="chip-pad flex-shrink-0">
+      <KitChip size="inline" :tone="failed ? 'error' : 'success'" class="flex-shrink-0">
         {{
           failed
             ? t('yaya.plugin.cockpit.run_failed', '失败')
             : t('yaya.plugin.cockpit.run_ok', '成功')
         }}
-      </v-chip>
+      </KitChip>
     </div>
 
     <div v-if="scalars.length" class="run-fields">

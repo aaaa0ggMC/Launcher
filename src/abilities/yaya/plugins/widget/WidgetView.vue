@@ -10,6 +10,7 @@
 import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 import { useTheme } from 'vuetify'
+import { KitButton } from '@ui/kit'
 import { useI18n } from '@ui/i18n'
 import type { FenceViewProps } from '../../components/plugin-ui'
 import { WIDGET_FRAME_URI } from './frame'
@@ -114,44 +115,33 @@ const hint = computed(() => {
 <template>
   <div class="widget-frame">
     <div class="d-flex align-center flex-wrap ga-2 pb-3">
-      <v-btn
-        v-if="!running"
-        variant="tonal"
-        color="primary"
-        prepend-icon="mdi-play"
-        :disabled="!canRun"
-        @click="run"
-      >
+      <KitButton v-if="!running" variant="tonal" icon="mdi-play" :disabled="!canRun" @click="run">
         {{ t('yaya.widget.run', '运行小部件') }}
-      </v-btn>
+      </KitButton>
       <template v-else>
-        <v-btn variant="tonal" prepend-icon="mdi-code-tags" @click="stop">
+        <KitButton variant="tonal" icon="mdi-code-tags" @click="stop">
           {{ t('yaya.widget.show_source', '停止并查看源码') }}
-        </v-btn>
-        <v-btn
-          icon
-          size="small"
-          variant="text"
-          density="comfortable"
+        </KitButton>
+        <KitButton
+          icon-only
+          size="sm"
+          variant="ghost"
+          icon="mdi-restart"
           :title="t('yaya.widget.rerun', '重新运行')"
           :aria-label="t('yaya.widget.rerun', '重新运行')"
           @click="run"
-        >
-          <v-icon icon="mdi-restart" size="20" />
-        </v-btn>
+        />
       </template>
-      <v-btn
-        icon
-        size="small"
-        variant="text"
-        density="comfortable"
+      <KitButton
+        icon-only
+        size="sm"
+        variant="ghost"
+        icon="mdi-content-copy"
         :title="t('yaya.diagram.copy_source', '复制源码')"
         :aria-label="t('yaya.diagram.copy_source', '复制源码')"
         @click="copySource"
-      >
-        <v-icon icon="mdi-content-copy" size="18" />
-      </v-btn>
-      <v-spacer />
+      />
+      <div class="flex-grow-1" />
       <span v-if="note" class="text-caption text-success">{{ note }}</span>
       <span v-else-if="hint" class="text-caption text-medium-emphasis">{{ hint }}</span>
     </div>

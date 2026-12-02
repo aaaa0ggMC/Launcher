@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from '@ui/i18n'
-import { computed, inject, onMounted, ref } from 'vue'
+import { KitAlert, KitButton, KitChip, KitProgress, KitSwitch, useKitSurface } from '@ui/kit'
+import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { Ref } from 'vue'
 import type { PluginInfo } from '../../services/plugins/types'
 import type { YayaConfig } from '../../types'
@@ -30,6 +31,31 @@ const { t, te } = useI18n(lang)
 const canOpenFolder = computed(() => window.cockpit.hasCap('folder.open'))
 const dirDialog = ref(false)
 const githubDialog = ref(false)
+const importMenuOpen = ref(false)
+useKitSurface()
+
+function closeImportMenu(): void {
+  importMenuOpen.value = false
+}
+
+function pickLocalImport(): void {
+  importMenuOpen.value = false
+  void importSkill()
+}
+
+function pickGithubImport(): void {
+  importMenuOpen.value = false
+  githubDialog.value = true
+}
+
+onMounted(() => {
+  document.addEventListener('click', closeImportMenu)
+  void loadDir()
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('click', closeImportMenu)
+})
 
 function onGithubImported(name: string): void {
   notice.value = {
@@ -224,65 +250,57 @@ function toggleSkill(plugin: PluginInfo, on: boolean): void {
         <div class="text-body-2 font-weight-medium">{{ hub.label }}</div>
         <div class="text-caption text-medium-emphasis hub-desc">{{ hub.description }}</div>
       </div>
-      <v-switch
+      <KitSwitch
         :model-value="hub.enabled"
-        color="primary"
-        hide-details
-        density="compact"
+        size="sm"
         class="flex-shrink-0"
-        @update:model-value="toggleHub($event === true)"
+        @update:model-value="toggleHub($event)"
       />
     </div>
 
     <!-- 目录操作 -->
     <div class="d-flex flex-wrap align-center ga-2">
-      <v-btn variant="tonal" prepend-icon="mdi-folder-open-outline" @click="openDir">
+      <KitButton variant="tonal" icon="mdi-folder-open-outline" @click="openDir">
         {{
           canOpenFolder
             ? t('yaya.settings.plugins.skills_open_dir', '打开目录')
             : t('yaya.settings.plugins.skills_browse_dir', '浏览目录')
         }}
-      </v-btn>
-      <v-menu location="bottom start">
-        <template #activator="{ props: menuProps }">
-          <v-btn
-            v-bind="menuProps"
-            variant="tonal"
-            prepend-icon="mdi-import"
-            append-icon="mdi-menu-down"
-            :loading="busy === 'import'"
-          >
-            {{ t('yaya.settings.plugins.skills_import', '导入') }}
-          </v-btn>
-        </template>
-        <v-list density="comfortable" class="yaya-pop">
-          <v-list-item prepend-icon="mdi-folder-outline" @click="importSkill">
-            <v-list-item-title>
-              {{ t('yaya.settings.plugins.skills_import_local', '从本地目录') }}
-            </v-list-item-title>
-          </v-list-item>
-          <v-list-item prepend-icon="mdi-github" @click="githubDialog = true">
-            <v-list-item-title>
-              {{ t('yaya.settings.plugins.skills_import_github', '从 GitHub 链接') }}
-            </v-list-item-title>
-          </v-list-item>
-        </v-list>
-      </v-menu>
-      <v-btn variant="text" prepend-icon="mdi-refresh" :loading="busy === 'rescan'" @click="rescan">
+      </KitButton>
+      <div class="skills-import-wrap" @click.stop>
+        <KitButton
+          variant="tonal"
+          icon="mdi-import"
+          :loading="busy === 'import'"
+          @click="importMenuOpen = !importMenuOpen"
+        >
+          {{ t('yaya.settings.plugins.skills_import', '导入') }}
+          <v-icon size="16" class="ml-1">mdi-menu-down</v-icon>
+        </KitButton>
+        <div v-if="importMenuOpen" class="skills-import-pop kit-popover">
+          <button type="button" class="skills-import-item" @click="pickLocalImport">
+            <v-icon size="16">mdi-folder-outline</v-icon>
+            <span>{{ t('yaya.settings.plugins.skills_import_local', '从本地目录') }}</span>
+          </button>
+          <button type="button" class="skills-import-item" @click="pickGithubImport">
+            <v-icon size="16">mdi-github</v-icon>
+            <span>{{ t('yaya.settings.plugins.skills_import_github', '从 GitHub 链接') }}</span>
+          </button>
+        </div>
+      </div>
+      <KitButton variant="ghost" icon="mdi-refresh" :loading="busy === 'rescan'" @click="rescan">
         {{ t('yaya.settings.plugins.skills_rescan', '重新扫描') }}
-      </v-btn>
+      </KitButton>
     </div>
 
-    <v-alert
+    <KitAlert
       v-if="notice"
-      :color="notice.error ? 'error' : 'success'"
-      variant="tonal"
-      density="compact"
+      :tone="notice.error ? 'error' : 'success'"
       closable
-      @click:close="notice = null"
+      @close="notice = null"
     >
       {{ notice.text }}
-    </v-alert>
+    </KitAlert>
 
     <!--
       初次加载（一份 Skill 数据都没有）才整块替换；后台刷新时保留列表，
@@ -292,7 +310,7 @@ function toggleSkill(plugin: PluginInfo, on: boolean): void {
       v-if="loading && skills.length === 0"
       class="d-flex flex-column align-center justify-center ga-2 py-6 text-medium-emphasis"
     >
-      <v-progress-circular indeterminate color="primary" size="24" width="2" />
+      <v-icon icon="mdi-loading" color="primary" size="24" class="skills-spin" />
       <span class="text-body-2">
         {{ t('yaya.settings.plugins.loading', '正在加载插件列表…') }}
       </span>
@@ -316,7 +334,7 @@ function toggleSkill(plugin: PluginInfo, on: boolean): void {
     </div>
     <div v-else class="skill-rows d-flex flex-column ga-2">
       <div v-if="loading" class="refresh-line" aria-hidden="true">
-        <v-progress-linear indeterminate color="primary" height="2" />
+        <KitProgress indeterminate :height="2" />
       </div>
       <div
         v-for="skill in skills"
@@ -338,7 +356,7 @@ function toggleSkill(plugin: PluginInfo, on: boolean): void {
         <div class="row-main">
           <div class="d-flex align-center flex-wrap ga-2">
             <span class="font-weight-bold text-subtitle-2 skill-name">{{ skill.label }}</span>
-            <v-chip variant="tonal" class="chip-pad flex-shrink-0">
+            <KitChip size="inline" tone="neutral" variant="soft" class="chip-pad flex-shrink-0">
               {{
                 te(
                   'yaya.settings.plugins.tools_count',
@@ -346,19 +364,17 @@ function toggleSkill(plugin: PluginInfo, on: boolean): void {
                   '{n} 个工具'
                 )
               }}
-            </v-chip>
+            </KitChip>
           </div>
           <div class="text-caption text-medium-emphasis skill-desc">{{ skill.description }}</div>
         </div>
         <v-icon icon="mdi-chevron-right" class="row-chevron flex-shrink-0" />
         <!-- 开关单独一层：点击 / 按键都不触发行进详情 -->
         <div class="row-switch flex-shrink-0" @click.stop @keydown.stop>
-          <v-switch
+          <KitSwitch
             :model-value="skill.enabled"
-            color="primary"
-            hide-details
-            density="compact"
-            @update:model-value="toggleSkill(skill, $event === true)"
+            size="sm"
+            @update:model-value="toggleSkill(skill, $event)"
           />
         </div>
         <!-- 删除：行内二次确认 -->
@@ -369,17 +385,19 @@ function toggleSkill(plugin: PluginInfo, on: boolean): void {
           @keydown.stop
         >
           <template v-if="confirmRemoveId === skill.id">
-            <v-btn variant="text" color="error" @click="removeSkill(skill)">
+            <KitButton variant="danger" @click="removeSkill(skill)">
               {{ t('yaya.settings.plugins.skills_delete_confirm', '确认移除？') }}
-            </v-btn>
-            <v-btn variant="text" @click="confirmRemoveId = null">
+            </KitButton>
+            <KitButton variant="ghost" @click="confirmRemoveId = null">
               {{ t('yaya.settings.cancel', '取消') }}
-            </v-btn>
+            </KitButton>
           </template>
-          <v-btn
+          <KitButton
             v-else
+            icon-only
+            size="sm"
+            variant="ghost"
             icon="mdi-delete-outline"
-            size="small"
             :loading="removingId === skill.id"
             :title="t('yaya.settings.plugins.skills_delete', '移除该 Skill')"
             :aria-label="t('yaya.settings.plugins.skills_delete', '移除该 Skill')"
@@ -482,9 +500,60 @@ function toggleSkill(plugin: PluginInfo, on: boolean): void {
 }
 
 /* 触屏设备：开关的触摸热区不小于 48px */
+.skills-import-wrap {
+  position: relative;
+}
+
+.skills-import-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  min-width: 180px;
+  padding: 6px;
+  border-radius: 12px;
+  border: 1px solid rgba(var(--v-theme-surface-bright), 0.25);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 30;
+}
+
+.skills-import-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: rgb(var(--v-theme-on-surface));
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.skills-import-item:hover {
+  background: rgba(var(--v-theme-primary), 0.14);
+  color: rgb(var(--v-theme-primary));
+}
+
+.skills-spin {
+  animation: yaya-skills-spin 0.9s linear infinite;
+}
+
+@keyframes yaya-skills-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 @media (pointer: coarse) {
-  .skill-rows :deep(.v-switch) {
-    --v-selection-control-size: 48px;
+  .skill-rows :deep(.kit-switch) {
+    min-width: 48px;
+    min-height: 48px;
+    justify-content: center;
   }
 }
 </style>

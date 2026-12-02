@@ -6,6 +6,7 @@
  */
 import { computed, inject, ref } from 'vue'
 import type { Ref } from 'vue'
+import { KitButton } from '@ui/kit'
 import { useI18n } from '@ui/i18n'
 import { pluginConfigValues } from '../../components/plugin-ui-registry'
 import type { RpExportCardData, RpSetupCardData } from './index'
@@ -92,16 +93,15 @@ async function copy(): Promise<void> {
       <span v-if="type === 'roleplay-setup'" class="rp-sub">{{
         t('yaya.rp.card.setup', '开局设定')
       }}</span>
-      <v-spacer />
-      <v-btn
+      <div class="flex-grow-1" />
+      <KitButton
         v-if="type === 'roleplay-export' && exported"
         variant="tonal"
-        color="primary"
-        :prepend-icon="copied ? 'mdi-check' : 'mdi-content-copy'"
+        :icon="copied ? 'mdi-check' : 'mdi-content-copy'"
         @click="copy"
       >
         {{ copied ? t('yaya.rp.export.copied', '已复制') : t('yaya.copy', '复制') }}
-      </v-btn>
+      </KitButton>
     </div>
 
     <template v-if="type === 'roleplay-setup'">

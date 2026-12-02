@@ -5,6 +5,7 @@
  */
 import { computed, inject, ref } from 'vue'
 import type { Ref } from 'vue'
+import { KitButton } from '@ui/kit'
 import { useI18n } from '@ui/i18n'
 import type { UsageViewProps } from '../../components/plugin-ui'
 import {
@@ -65,14 +66,14 @@ function unit(r: CostRow): string {
         </div>
       </div>
       <span v-if="r.cost !== null" class="cost-value">{{ formatMoney(r.cost, r.currency) }}</span>
-      <v-btn
+      <KitButton
         v-else-if="r.model"
         variant="tonal"
-        prepend-icon="mdi-tag-plus-outline"
+        icon="mdi-tag-plus-outline"
         @click="setPrice(r)"
       >
         {{ t('yaya.plugin.models.set_price', '设置价格') }}
-      </v-btn>
+      </KitButton>
     </div>
     <div v-if="data.missing" class="text-caption text-medium-emphasis">
       {{

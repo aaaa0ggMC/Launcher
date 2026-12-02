@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, ref } from 'vue'
 import type { Ref } from 'vue'
+import { KitButton } from '@ui/kit'
 import { useI18n } from '@ui/i18n'
 import type { ToolViewProps } from '../../components/plugin-ui'
 
@@ -82,19 +83,17 @@ async function copy(): Promise<void> {
       <span class="text-caption text-medium-emphasis">
         {{ te('yaya.plugin.cockpit.snap_lines', { n: String(lines.length) }, '共 {n} 行') }}
       </span>
-      <v-spacer />
-      <v-btn
-        icon
-        size="small"
-        variant="text"
-        density="comfortable"
+      <div class="flex-grow-1" />
+      <KitButton
+        icon-only
+        size="sm"
+        variant="ghost"
+        :icon="copied ? 'mdi-check' : 'mdi-content-copy-outline'"
         :title="copied ? t('yaya.copied', '已复制') : t('yaya.copy', '复制')"
         :aria-label="copied ? t('yaya.copied', '已复制') : t('yaya.copy', '复制')"
         @click="copy"
-      >
-        <v-icon :icon="copied ? 'mdi-check' : 'mdi-content-copy-outline'" size="18" />
-      </v-btn>
-      <v-btn v-if="lines.length > MAX_LINES" variant="text" @click="expanded = !expanded">
+      />
+      <KitButton v-if="lines.length > MAX_LINES" variant="ghost" @click="expanded = !expanded">
         {{
           expanded
             ? t('yaya.input.collapse', '收起')
@@ -104,7 +103,7 @@ async function copy(): Promise<void> {
                 '展开全部（{n} 行）'
               )
         }}
-      </v-btn>
+      </KitButton>
     </div>
 
     <!-- eslint-disable-next-line vue/no-v-html -- escapeHtml 已转义，只多包了一层 span -->

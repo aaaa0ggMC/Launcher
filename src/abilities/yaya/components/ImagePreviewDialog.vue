@@ -5,6 +5,7 @@
  */
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Ref } from 'vue'
+import { KitButton, useKitSurface } from '@ui/kit'
 import { useI18n } from '../../../main/ui/i18n'
 
 const props = defineProps<{
@@ -96,79 +97,102 @@ onBeforeUnmount(() => {
   narrowMql?.removeEventListener('change', onNarrowChange)
   narrowMql = null
 })
+
+useKitSurface()
 </script>
 
 <template>
-  <v-dialog
-    v-model="open"
-    :fullscreen="narrow"
-    max-width="960"
-    scrollable
-    content-class="img-preview-overlay"
-    scrim="rgba(0, 0, 0, 0.88)"
-  >
-    <v-card class="img-preview" flat>
-      <div class="img-preview-bar">
-        <span class="text-body-2">
-          {{
-            te(
-              'yaya.image_preview.count',
-              { i: String(current + 1), n: String(images.length) },
-              '{i} / {n}'
-            )
-          }}
-        </span>
-        <span v-if="img?.name" class="img-preview-name text-medium-emphasis text-truncate">{{
-          img.name
-        }}</span>
-        <v-spacer />
-        <v-btn
-          v-if="images.length > 1"
-          variant="text"
-          density="comfortable"
-          :disabled="current <= 0"
-          :title="t('yaya.image_preview.prev', '上一张')"
-          :aria-label="t('yaya.image_preview.prev', '上一张')"
-          @click="step(-1)"
-        >
-          <v-icon icon="mdi-chevron-left" size="22" />
-        </v-btn>
-        <v-btn
-          v-if="images.length > 1"
-          variant="text"
-          density="comfortable"
-          :disabled="current >= images.length - 1"
-          :title="t('yaya.image_preview.next', '下一张')"
-          :aria-label="t('yaya.image_preview.next', '下一张')"
-          @click="step(1)"
-        >
-          <v-icon icon="mdi-chevron-right" size="22" />
-        </v-btn>
-        <v-btn
-          variant="text"
-          density="comfortable"
-          :title="t('yaya.close', '关闭')"
-          :aria-label="t('yaya.close', '关闭')"
-          @click="open = false"
-        >
-          <v-icon icon="mdi-close" size="22" />
-        </v-btn>
-      </div>
+  <Teleport to="body">
+    <div v-if="open" class="img-preview-scrim" @click.self="open = false">
+      <div
+        :class="['img-preview-overlay', 'img-preview', 'kit-popover', { 'is-narrow': narrow }]"
+        role="dialog"
+        aria-modal="true"
+      >
+        <div class="img-preview-bar">
+          <span class="text-body-2">
+            {{
+              te(
+                'yaya.image_preview.count',
+                { i: String(current + 1), n: String(images.length) },
+                '{i} / {n}'
+              )
+            }}
+          </span>
+          <span v-if="img?.name" class="img-preview-name text-medium-emphasis text-truncate">{{
+            img.name
+          }}</span>
+          <div class="flex-grow-1" />
+          <KitButton
+            v-if="images.length > 1"
+            icon-only
+            size="sm"
+            variant="ghost"
+            icon="mdi-chevron-left"
+            :disabled="current <= 0"
+            :title="t('yaya.image_preview.prev', '上一张')"
+            :aria-label="t('yaya.image_preview.prev', '上一张')"
+            @click="step(-1)"
+          />
+          <KitButton
+            v-if="images.length > 1"
+            icon-only
+            size="sm"
+            variant="ghost"
+            icon="mdi-chevron-right"
+            :disabled="current >= images.length - 1"
+            :title="t('yaya.image_preview.next', '下一张')"
+            :aria-label="t('yaya.image_preview.next', '下一张')"
+            @click="step(1)"
+          />
+          <KitButton
+            icon-only
+            size="sm"
+            variant="ghost"
+            icon="mdi-close"
+            :title="t('yaya.close', '关闭')"
+            :aria-label="t('yaya.close', '关闭')"
+            @click="open = false"
+          />
+        </div>
 
-      <div class="img-preview-body" @touchstart.passive="onTouchStart" @touchend="onTouchEnd">
-        <img v-if="img" :src="img.src" :alt="img.name ?? ''" class="img-preview-img" />
+        <div class="img-preview-body" @touchstart.passive="onTouchStart" @touchend="onTouchEnd">
+          <img v-if="img" :src="img.src" :alt="img.name ?? ''" class="img-preview-img" />
+        </div>
       </div>
-    </v-card>
-  </v-dialog>
+    </div>
+  </Teleport>
 </template>
 
 <style scoped>
+.img-preview-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 2500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.72);
+}
 .img-preview {
   display: flex;
   flex-direction: column;
-  height: 100%;
-  background: rgba(12, 12, 14, 0.96);
+  width: min(960px, 100%);
+  height: calc(var(--app-vh, 100vh) - 32px);
+  max-height: calc(var(--app-vh, 100vh) - 32px);
+  border-radius: var(--kit-radius-lg, 14px);
+  overflow: hidden;
   color: rgb(var(--v-theme-on-surface));
+}
+.img-preview.is-narrow {
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+  border-radius: 0;
+}
+.img-preview-scrim:has(.img-preview.is-narrow) {
+  padding: 0;
 }
 .img-preview-bar {
   display: flex;
@@ -194,14 +218,5 @@ onBeforeUnmount(() => {
   max-height: 100%;
   border-radius: 8px;
   object-fit: contain;
-}
-</style>
-
-<!-- v-dialog 内容 teleport 到 <body>，高度必须在 scoped 之外写；
-     尺寸用 --app-vh（手机上 100vh 比可见区域高，对话框顶部会被顶出屏幕） -->
-<style>
-.v-dialog > .img-preview-overlay {
-  height: calc(var(--app-vh) - 32px);
-  max-height: calc(var(--app-vh) - 32px);
 }
 </style>

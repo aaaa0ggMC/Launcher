@@ -9,6 +9,7 @@
  */
 import { computed, inject, reactive, ref, watch } from 'vue'
 import type { Ref } from 'vue'
+import { KitButton, KitTextarea } from '@ui/kit'
 import { useI18n } from '@ui/i18n'
 import type { ToolCallItem } from '../../types'
 import { normalizeQuestions, type AskDisplay, type AskQuestion } from './ask'
@@ -157,13 +158,7 @@ const headText = computed(() => {
     <div v-if="!embedded" class="ask-head">
       <v-icon :icon="headIcon" size="20" class="ask-head-icon" />
       <span class="ask-head-text">{{ headText }}</span>
-      <v-progress-circular
-        v-if="state === 'waiting'"
-        indeterminate
-        size="14"
-        width="2"
-        class="ml-1"
-      />
+      <v-icon v-if="state === 'waiting'" icon="mdi-loading" size="14" class="ask-spin ml-1" />
     </div>
 
     <div v-for="(q, qi) in questions" :key="qi" class="ask-q" :class="{ 'has-divider': qi > 0 }">
@@ -206,7 +201,7 @@ const headText = computed(() => {
             </span>
           </button>
         </div>
-        <v-textarea
+        <KitTextarea
           v-if="drafts[qi]"
           v-model="drafts[qi].note"
           :placeholder="
@@ -214,11 +209,7 @@ const headText = computed(() => {
               ? t('yaya.ask.other', '其他想法 / 补充（可选）')
               : t('yaya.ask.free', '写下你的回答')
           "
-          variant="outlined"
-          rows="1"
-          auto-grow
-          max-rows="6"
-          hide-details
+          :rows="2"
           class="ask-note"
           @keydown="onNoteKey"
         />
@@ -258,20 +249,19 @@ const headText = computed(() => {
           )
         }}
       </span>
-      <v-spacer />
-      <v-btn variant="text" :disabled="busy" @click="send(true)">
+      <div class="flex-grow-1" />
+      <KitButton variant="ghost" :disabled="busy" @click="send(true)">
         {{ t('yaya.ask.dismiss', '不回答') }}
-      </v-btn>
-      <v-btn
-        color="primary"
-        variant="flat"
-        prepend-icon="mdi-send"
+      </KitButton>
+      <KitButton
+        variant="primary"
+        icon="mdi-send"
         :loading="busy"
         :disabled="answeredCount === 0"
         @click="send(false)"
       >
         {{ t('yaya.ask.submit', '提交') }}
-      </v-btn>
+      </KitButton>
     </div>
     <div v-if="error" class="ask-error text-error">{{ error }}</div>
     <!-- 失败原因（通常是用户停止），与工具行的错误展示一致 -->
@@ -286,6 +276,14 @@ const headText = computed(() => {
 </template>
 
 <style scoped>
+.ask-spin {
+  animation: ask-spin 0.9s linear infinite;
+}
+@keyframes ask-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
 .ask-card {
   margin: 6px 0 12px;
   padding: 14px 16px;

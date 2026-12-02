@@ -5,6 +5,7 @@
  */
 import { computed, inject, onBeforeUnmount, onMounted, ref, toRef, watch } from 'vue'
 import type { Ref } from 'vue'
+import { KitAlert, KitButton, KitModal } from '@ui/kit'
 import { useI18n } from '@ui/i18n'
 import type { PluginInputContext } from '../../components/plugin-input'
 import type { StoryBible } from './bible'
@@ -24,7 +25,6 @@ const showSecrets = ref(false)
 /** 打开时输入框有焦点：关掉对话框后还回去（Vuetify 只还给 activator，这里没有） */
 let refocusOnClose = false
 
-const narrow = typeof matchMedia === 'function' && matchMedia('(max-width: 720px)').matches
 const openThreads = computed(() => bible.value?.threads.filter((x) => x.status === 'open') ?? [])
 const resolved = computed(() => bible.value?.threads.filter((x) => x.status === 'resolved') ?? [])
 
@@ -70,129 +70,125 @@ watch(open, (o) => {
 </script>
 
 <template>
-  <v-dialog v-model="open" :fullscreen="narrow" max-width="720" scrollable>
-    <v-card class="yaya-pop story-bible">
-      <v-card-title class="d-flex align-center ga-2 pt-4 px-5">
-        <v-icon icon="mdi-book-account-outline" color="primary" />
-        <span class="text-truncate">{{
-          bible?.title || t('yaya.story.bible.title', '故事档案')
-        }}</span>
-        <v-spacer />
-        <v-btn
-          icon="mdi-close"
-          variant="text"
-          size="small"
-          :title="t('yaya.cancel', '关闭')"
-          :aria-label="t('yaya.cancel', '关闭')"
-          @click="open = false"
-        />
-      </v-card-title>
-
-      <v-card-text class="px-5 pb-5">
-        <div v-if="loading" class="d-flex justify-center py-8">
-          <v-progress-circular indeterminate color="primary" />
+  <KitModal
+    v-model="open"
+    :max-width="720"
+    :title="bible?.title || t('yaya.story.bible.title', '故事档案')"
+    icon="mdi-book-account-outline"
+  >
+    <div class="story-bible">
+      <div v-if="loading" class="d-flex justify-center py-8">
+        <v-icon icon="mdi-loading" size="28" color="primary" class="sb-spin" />
+      </div>
+      <KitAlert v-else-if="error" tone="error">{{ error }}</KitAlert>
+      <div v-else-if="!bible" class="sb-empty text-medium-emphasis">
+        <v-icon icon="mdi-book-open-blank-variant-outline" size="36" class="mb-2" />
+        <div>
+          {{
+            t(
+              'yaya.story.bible.empty',
+              '这个对话的当前分支还没有故事档案：在工作流菜单里选「故事模式」，然后说出你想要的故事。'
+            )
+          }}
         </div>
-        <v-alert v-else-if="error" type="error" variant="tonal">{{ error }}</v-alert>
-        <div v-else-if="!bible" class="sb-empty text-medium-emphasis">
-          <v-icon icon="mdi-book-open-blank-variant-outline" size="36" class="mb-2" />
-          <div>
-            {{
-              t(
-                'yaya.story.bible.empty',
-                '这个对话的当前分支还没有故事档案：在工作流菜单里选「故事模式」，然后说出你想要的故事。'
-              )
-            }}
-          </div>
+      </div>
+      <template v-else>
+        <div class="sb-meta text-medium-emphasis">
+          <span v-if="bible.genre">{{ bible.genre }}</span>
+          <span>{{
+            te(
+              'yaya.story.card.position',
+              { chapter: String(bible.chapter), turn: String(bible.turn) },
+              '第 {chapter} 章 · 第 {turn} 轮'
+            )
+          }}</span>
+          <span v-if="bible.location">📍 {{ bible.location }}</span>
         </div>
-        <template v-else>
-          <div class="sb-meta text-medium-emphasis">
-            <span v-if="bible.genre">{{ bible.genre }}</span>
-            <span>{{
-              te(
-                'yaya.story.card.position',
-                { chapter: String(bible.chapter), turn: String(bible.turn) },
-                '第 {chapter} 章 · 第 {turn} 轮'
-              )
-            }}</span>
-            <span v-if="bible.location">📍 {{ bible.location }}</span>
-          </div>
-          <p v-if="bible.premise" class="sb-premise">{{ bible.premise }}</p>
+        <p v-if="bible.premise" class="sb-premise">{{ bible.premise }}</p>
 
-          <section v-if="bible.characters.length">
-            <div class="sb-h">
-              <span>{{ t('yaya.story.bible.characters', '角色') }}</span>
-              <v-spacer />
-              <v-btn
-                variant="text"
-                :prepend-icon="showSecrets ? 'mdi-eye-off-outline' : 'mdi-eye-outline'"
-                @click="showSecrets = !showSecrets"
-              >
-                {{
-                  showSecrets
-                    ? t('yaya.story.bible.hide_secrets', '隐藏秘密')
-                    : t('yaya.story.bible.show_secrets', '显示秘密（剧透）')
-                }}
-              </v-btn>
-            </div>
-            <div class="sb-people">
-              <div v-for="c in bible.characters" :key="c.name" class="sb-person">
-                <div class="sb-person-head">
-                  <span class="font-weight-bold">{{ c.name }}</span>
-                  <span v-if="c.role" class="sb-role">{{ c.role }}</span>
-                </div>
-                <div v-if="c.traits" class="sb-line">{{ c.traits }}</div>
-                <div v-if="c.goal" class="sb-line">
-                  <span class="sb-k">{{ t('yaya.story.bible.goal', '目标') }}</span
-                  >{{ c.goal }}
-                </div>
-                <div v-if="c.status" class="sb-line">
-                  <span class="sb-k">{{ t('yaya.story.bible.status', '状态') }}</span
-                  >{{ c.status }}
-                </div>
-                <div v-if="c.relations" class="sb-line">
-                  <span class="sb-k">{{ t('yaya.story.bible.relations', '关系') }}</span
-                  >{{ c.relations }}
-                </div>
-                <div v-if="showSecrets && c.secret" class="sb-line sb-secret">
-                  <span class="sb-k">{{ t('yaya.story.bible.secret', '秘密') }}</span
-                  >{{ c.secret }}
-                </div>
+        <section v-if="bible.characters.length">
+          <div class="sb-h">
+            <span>{{ t('yaya.story.bible.characters', '角色') }}</span>
+            <div class="flex-grow-1" />
+            <KitButton
+              variant="ghost"
+              size="sm"
+              :icon="showSecrets ? 'mdi-eye-off-outline' : 'mdi-eye-outline'"
+              @click="showSecrets = !showSecrets"
+            >
+              {{
+                showSecrets
+                  ? t('yaya.story.bible.hide_secrets', '隐藏秘密')
+                  : t('yaya.story.bible.show_secrets', '显示秘密（剧透）')
+              }}
+            </KitButton>
+          </div>
+          <div class="sb-people">
+            <div v-for="c in bible.characters" :key="c.name" class="sb-person">
+              <div class="sb-person-head">
+                <span class="font-weight-bold">{{ c.name }}</span>
+                <span v-if="c.role" class="sb-role">{{ c.role }}</span>
+              </div>
+              <div v-if="c.traits" class="sb-line">{{ c.traits }}</div>
+              <div v-if="c.goal" class="sb-line">
+                <span class="sb-k">{{ t('yaya.story.bible.goal', '目标') }}</span
+                >{{ c.goal }}
+              </div>
+              <div v-if="c.status" class="sb-line">
+                <span class="sb-k">{{ t('yaya.story.bible.status', '状态') }}</span
+                >{{ c.status }}
+              </div>
+              <div v-if="c.relations" class="sb-line">
+                <span class="sb-k">{{ t('yaya.story.bible.relations', '关系') }}</span
+                >{{ c.relations }}
+              </div>
+              <div v-if="showSecrets && c.secret" class="sb-line sb-secret">
+                <span class="sb-k">{{ t('yaya.story.bible.secret', '秘密') }}</span
+                >{{ c.secret }}
               </div>
             </div>
-          </section>
+          </div>
+        </section>
 
-          <section v-if="bible.threads.length">
-            <div class="sb-h">{{ t('yaya.story.bible.threads', '线索') }}</div>
-            <ul class="sb-list">
-              <li v-for="th in openThreads" :key="th.id">
-                <v-icon icon="mdi-circle-outline" size="14" class="mr-2" />{{ th.text }}
-              </li>
-              <li v-for="th in resolved" :key="th.id" class="sb-done">
-                <v-icon icon="mdi-check-circle-outline" size="14" class="mr-2" />{{ th.text }}
-              </li>
-            </ul>
-          </section>
+        <section v-if="bible.threads.length">
+          <div class="sb-h">{{ t('yaya.story.bible.threads', '线索') }}</div>
+          <ul class="sb-list">
+            <li v-for="th in openThreads" :key="th.id">
+              <v-icon icon="mdi-circle-outline" size="14" class="mr-2" />{{ th.text }}
+            </li>
+            <li v-for="th in resolved" :key="th.id" class="sb-done">
+              <v-icon icon="mdi-check-circle-outline" size="14" class="mr-2" />{{ th.text }}
+            </li>
+          </ul>
+        </section>
 
-          <section v-if="bible.world.length">
-            <div class="sb-h">{{ t('yaya.story.bible.world', '世界设定') }}</div>
-            <ul class="sb-list">
-              <li v-for="(w, i) in bible.world" :key="i">{{ w }}</li>
-            </ul>
-          </section>
+        <section v-if="bible.world.length">
+          <div class="sb-h">{{ t('yaya.story.bible.world', '世界设定') }}</div>
+          <ul class="sb-list">
+            <li v-for="(w, i) in bible.world" :key="i">{{ w }}</li>
+          </ul>
+        </section>
 
-          <section v-if="bible.timeline.length">
-            <div class="sb-h">{{ t('yaya.story.bible.timeline', '剧情摘要') }}</div>
-            <ol class="sb-list sb-timeline">
-              <li v-for="(s, i) in bible.timeline" :key="i">{{ s }}</li>
-            </ol>
-          </section>
-        </template>
-      </v-card-text>
-    </v-card>
-  </v-dialog>
+        <section v-if="bible.timeline.length">
+          <div class="sb-h">{{ t('yaya.story.bible.timeline', '剧情摘要') }}</div>
+          <ol class="sb-list sb-timeline">
+            <li v-for="(s, i) in bible.timeline" :key="i">{{ s }}</li>
+          </ol>
+        </section>
+      </template>
+    </div>
+  </KitModal>
 </template>
 
 <style scoped>
+.sb-spin {
+  animation: sb-spin 0.9s linear infinite;
+}
+@keyframes sb-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
 .sb-empty {
   text-align: center;
   padding: 32px 8px;

@@ -5,6 +5,7 @@
  */
 import { computed, inject, ref } from 'vue'
 import type { Ref } from 'vue'
+import { KitChip } from '@ui/kit'
 import { useI18n } from '@ui/i18n'
 import type { StoryCardData } from './index'
 
@@ -16,21 +17,29 @@ const { t, te } = useI18n(lang)
 const d = computed(() => (props.data ?? {}) as Partial<StoryCardData>)
 const tension = computed(() => Math.min(100, Math.max(0, Number(d.value.tension) || 0)))
 
-const EVENT: Record<string, { icon: string; color?: string; key: string; fallback: string }> = {
+const EVENT: Record<
+  string,
+  {
+    icon: string
+    tone?: 'error' | 'warning' | 'success' | 'neutral'
+    key: string
+    fallback: string
+  }
+> = {
   complication: {
     icon: 'mdi-lightning-bolt',
-    color: 'error',
+    tone: 'error',
     key: 'yaya.story.event.complication',
     fallback: '意外'
   },
   twist: {
     icon: 'mdi-sync',
-    color: 'warning',
+    tone: 'warning',
     key: 'yaya.story.event.twist',
     fallback: '转折'
   },
-  boon: { icon: 'mdi-clover', color: 'success', key: 'yaya.story.event.boon', fallback: '好运' },
-  steady: { icon: 'mdi-minus', key: 'yaya.story.event.steady', fallback: '顺势' }
+  boon: { icon: 'mdi-clover', tone: 'success', key: 'yaya.story.event.boon', fallback: '好运' },
+  steady: { icon: 'mdi-minus', tone: 'neutral', key: 'yaya.story.event.steady', fallback: '顺势' }
 }
 const event = computed(() => (d.value.event ? EVENT[d.value.event] : null))
 
@@ -89,9 +98,9 @@ function hue(name: string): number {
         <v-icon icon="mdi-dice-d20-outline" size="16" />
         <span class="sc-label">{{ t('yaya.story.card.fate', '命运骰') }}</span>
         <span class="sc-num">{{ d.roll }}</span>
-        <v-chip :color="event.color" variant="tonal" size="small" :prepend-icon="event.icon">
+        <KitChip size="inline" :tone="event.tone ?? 'neutral'" :icon="event.icon">
           {{ t(event.key, event.fallback) }}
-        </v-chip>
+        </KitChip>
       </div>
 
       <div v-if="d.focus" class="sc-row">

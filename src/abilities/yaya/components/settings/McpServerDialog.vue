@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import '../pop.css'
 import { useI18n } from '@ui/i18n'
+import { KitAlert, KitButton, KitHint, KitModal, KitSelect, KitTextField } from '@ui/kit'
 import { computed, inject, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 import type { McpServerConfig, McpTransport } from '../../types'
@@ -231,95 +232,105 @@ function save(): void {
 function close(): void {
   emit('update:modelValue', false)
 }
+
+function onIdChange(val: string): void {
+  draft.value.id = val
+  idTouched.value = true
+}
+
+function onTransportChange(val: unknown): void {
+  const tr = String(val ?? 'streamable-http')
+  if (tr === 'streamable-http' || tr === 'sse') {
+    draft.value.transport = tr
+  }
+}
+
+function onTimeoutChange(val: string): void {
+  const n = Number(val)
+  draft.value.timeoutSec = Number.isFinite(n) && n >= 1 ? n : 60
+}
 </script>
 
 <template>
-  <v-dialog
+  <KitModal
     :model-value="modelValue"
-    max-width="640"
-    :fullscreen="fullscreen"
-    scrollable
-    transition="dialog-bottom-transition"
-    @update:model-value="emit('update:modelValue', $event === true)"
+    :title="
+      isNew
+        ? t('yaya.settings.plugins.mcp_dialog_add', '添加 MCP 服务器')
+        : t('yaya.settings.plugins.mcp_dialog_edit', '编辑 MCP 服务器')
+    "
+    :subtitle="
+      t('yaya.settings.plugins.mcp_dialog_desc', '连接后该服务器的工具会加入助手，可逐个启停')
+    "
+    icon="mdi-connection"
+    :max-width="fullscreen ? undefined : 640"
+    @update:model-value="emit('update:modelValue', $event)"
   >
-    <v-card class="mcp-dialog-card yaya-pop pa-4 rounded-lg">
-      <v-card-title class="px-0 pt-0 text-h6 font-weight-bold d-flex align-center ga-2">
-        <v-icon icon="mdi-connection" color="primary" />
-        <span>
-          {{
-            isNew
-              ? t('yaya.settings.plugins.mcp_dialog_add', '添加 MCP 服务器')
-              : t('yaya.settings.plugins.mcp_dialog_edit', '编辑 MCP 服务器')
-          }}
-        </span>
-      </v-card-title>
-      <v-card-subtitle class="px-0 text-caption text-medium-emphasis">
-        {{
-          t('yaya.settings.plugins.mcp_dialog_desc', '连接后该服务器的工具会加入助手，可逐个启停')
-        }}
-      </v-card-subtitle>
-
-      <div class="dialog-body d-flex flex-column ga-3 mt-4">
-        <v-text-field
+    <div class="mcp-dialog-card">
+      <div class="dialog-body d-flex flex-column ga-3">
+        <KitTextField
           v-model="draft.name"
           :label="t('yaya.settings.plugins.mcp_name', '服务器名称')"
           :placeholder="t('yaya.settings.plugins.mcp_name_placeholder', '如 我的工具服务器')"
-          variant="outlined"
         />
 
-        <v-text-field
-          v-model="draft.id"
-          :label="t('yaya.settings.plugins.mcp_id', '服务器 ID')"
-          :hint="t('yaya.settings.plugins.mcp_id_hint', '工具名前缀，创建后不能修改')"
-          :readonly="!isNew"
-          :placeholder="t('yaya.settings.plugins.mcp_id_placeholder', 'my-server')"
-          variant="outlined"
-          persistent-hint
-          @update:model-value="idTouched = true"
-        />
+        <div>
+          <KitTextField
+            :model-value="draft.id"
+            :label="t('yaya.settings.plugins.mcp_id', '服务器 ID')"
+            :readonly="!isNew"
+            :placeholder="t('yaya.settings.plugins.mcp_id_placeholder', 'my-server')"
+            @update:model-value="onIdChange"
+          />
+          <KitHint class="mt-1">
+            {{ t('yaya.settings.plugins.mcp_id_hint', '工具名前缀，创建后不能修改') }}
+          </KitHint>
+        </div>
 
-        <v-select
-          v-model="draft.transport"
+        <KitSelect
+          :model-value="draft.transport"
           :items="transports"
           :label="t('yaya.settings.plugins.mcp_transport', '传输方式')"
-          variant="outlined"
+          @update:model-value="onTransportChange"
         />
 
-        <v-text-field
-          v-model="draft.url"
-          :label="t('yaya.settings.plugins.mcp_url', '服务器地址')"
-          placeholder="https://example.com/mcp"
-          :hint="
-            urlInvalid
-              ? t('yaya.settings.plugins.mcp_url_invalid', '地址必须以 http:// 或 https:// 开头')
-              : t('yaya.settings.plugins.mcp_url_hint', 'MCP 服务的 http / https 地址')
-          "
-          :error="urlInvalid"
-          variant="outlined"
-          persistent-hint
-        />
+        <div>
+          <KitTextField
+            v-model="draft.url"
+            :label="t('yaya.settings.plugins.mcp_url', '服务器地址')"
+            placeholder="https://example.com/mcp"
+            :error="
+              urlInvalid
+                ? t('yaya.settings.plugins.mcp_url_invalid', '地址必须以 http:// 或 https:// 开头')
+                : false
+            "
+          />
+          <KitHint v-if="!urlInvalid" class="mt-1">
+            {{ t('yaya.settings.plugins.mcp_url_hint', 'MCP 服务的 http / https 地址') }}
+          </KitHint>
+        </div>
 
-        <v-text-field
-          v-model.number="draft.timeoutSec"
-          :label="t('yaya.settings.plugins.mcp_timeout', '单次调用超时（秒）')"
+        <KitTextField
+          :model-value="draft.timeoutSec"
+          numeric
           type="number"
-          min="1"
-          max="600"
-          step="1"
-          variant="outlined"
+          :min="1"
+          :max="600"
+          :step="1"
+          :label="t('yaya.settings.plugins.mcp_timeout', '单次调用超时（秒）')"
           class="timeout-field"
+          @update:model-value="onTimeoutChange"
         />
 
         <!-- 请求头：值不下发，已设置的只显示「已设置」占位 -->
         <div class="headers-block d-flex flex-column ga-2">
-          <div class="d-flex flex-wrap align-center ga-2">
+          <div class="d-flex flex-wrap align-center justify-space-between ga-2">
             <span class="text-body-2 font-weight-medium">
               {{ t('yaya.settings.plugins.mcp_headers', '请求头') }}
             </span>
-            <v-spacer />
-            <v-btn variant="text" prepend-icon="mdi-plus" @click="addHeader">
+            <KitButton variant="ghost" icon="mdi-plus" @click="addHeader">
               {{ t('yaya.settings.plugins.mcp_header_add', '添加请求头') }}
-            </v-btn>
+            </KitButton>
           </div>
           <div v-if="headerRows.length === 0" class="text-caption text-medium-emphasis">
             {{ t('yaya.settings.plugins.mcp_headers_empty', '没有自定义请求头') }}
@@ -329,15 +340,13 @@ function close(): void {
             :key="index"
             class="header-row d-flex flex-wrap align-center ga-2"
           >
-            <v-text-field
+            <KitTextField
               v-model="row.name"
               :label="t('yaya.settings.plugins.mcp_header_name', '头名称')"
               placeholder="Authorization"
-              variant="outlined"
-              hide-details
               class="header-name"
             />
-            <v-text-field
+            <KitTextField
               v-model="row.value"
               v-agent-forbidden
               :label="t('yaya.settings.plugins.mcp_header_value', '值')"
@@ -347,13 +356,13 @@ function close(): void {
                   : ''
               "
               type="password"
-              variant="outlined"
-              hide-details
               class="header-value"
             />
-            <v-btn
+            <KitButton
+              icon-only
+              size="sm"
+              variant="ghost"
               icon="mdi-close"
-              size="small"
               :title="t('yaya.settings.plugins.mcp_header_remove', '删除该请求头')"
               :aria-label="t('yaya.settings.plugins.mcp_header_remove', '删除该请求头')"
               @click="removeHeader(index)"
@@ -363,30 +372,18 @@ function close(): void {
 
         <!-- 测试连接 -->
         <div class="d-flex flex-wrap align-center ga-2">
-          <v-btn variant="tonal" prepend-icon="mdi-connection" :loading="testing" @click="runTest">
+          <KitButton variant="tonal" icon="mdi-connection" :loading="testing" @click="runTest">
             {{ t('yaya.settings.plugins.mcp_test', '测试连接') }}
-          </v-btn>
+          </KitButton>
           <span v-if="testing" class="text-caption text-medium-emphasis">
             {{ t('yaya.settings.plugins.mcp_testing', '正在连接…') }}
           </span>
         </div>
 
-        <v-alert
-          v-if="notice"
-          :color="notice.error ? 'error' : 'success'"
-          variant="tonal"
-          class="mt-1"
-          density="compact"
-        >
+        <KitAlert v-if="notice" :tone="notice.error ? 'error' : 'success'" class="mt-1">
           {{ notice.text }}
-        </v-alert>
-        <v-alert
-          v-else-if="testResult && !testResult.ok"
-          color="error"
-          variant="tonal"
-          class="mt-1"
-          density="compact"
-        >
+        </KitAlert>
+        <KitAlert v-else-if="testResult && !testResult.ok" tone="error" class="mt-1">
           {{
             te(
               'yaya.settings.plugins.mcp_test_failed',
@@ -394,14 +391,8 @@ function close(): void {
               '连接失败：{msg}'
             )
           }}
-        </v-alert>
-        <v-alert
-          v-else-if="testResult && testResult.ok"
-          color="success"
-          variant="tonal"
-          class="mt-1"
-          density="compact"
-        >
+        </KitAlert>
+        <KitAlert v-else-if="testResult && testResult.ok" tone="success" class="mt-1">
           <div>
             {{
               te(
@@ -420,25 +411,24 @@ function close(): void {
               )
             }}：{{ testResult.tools.map((tool) => tool.name).join('、') }}
           </div>
-        </v-alert>
+        </KitAlert>
       </div>
+    </div>
 
-      <v-card-actions class="px-0 pb-0 pt-4 mt-2">
-        <v-spacer />
-        <v-btn variant="text" @click="close">
-          {{ t('yaya.settings.cancel', '取消') }}
-        </v-btn>
-        <v-btn color="primary" variant="elevated" prepend-icon="mdi-check" @click="save">
-          {{ t('yaya.settings.plugins.mcp_save', '保存') }}
-        </v-btn>
-      </v-card-actions>
-    </v-card>
-  </v-dialog>
+    <template #footer>
+      <KitButton variant="ghost" @click="close">
+        {{ t('yaya.settings.cancel', '取消') }}
+      </KitButton>
+      <KitButton variant="primary" icon="mdi-check" @click="save">
+        {{ t('yaya.settings.plugins.mcp_save', '保存') }}
+      </KitButton>
+    </template>
+  </KitModal>
 </template>
 
 <style scoped>
 .mcp-dialog-card {
-  background: rgba(var(--v-theme-surface), 0.98);
+  width: 100%;
 }
 
 .timeout-field {

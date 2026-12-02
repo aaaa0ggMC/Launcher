@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Ref } from 'vue'
+import { KitButton, KitModal, KitProgress, KitTextField, useKitSurface } from '@ui/kit'
 import { useI18n } from '@ui/i18n'
 import type { Session } from '../types'
 
@@ -40,6 +41,21 @@ const sessionToDelete = ref<string | null>(null)
 const editingId = ref<string | null>(null)
 const editingTitle = ref('')
 
+const openMenuId = ref<string | null>(null)
+useKitSurface()
+
+function toggleSessionMenu(id: string): void {
+  openMenuId.value = openMenuId.value === id ? null : id
+}
+function onMenuDocPointerDown(e: PointerEvent): void {
+  if (!openMenuId.value) return
+  const target = e.target as HTMLElement | null
+  if (!target?.closest('.session-menu-wrap')) openMenuId.value = null
+}
+function onMenuEsc(e: KeyboardEvent): void {
+  if (e.key === 'Escape' && openMenuId.value) openMenuId.value = null
+}
+
 // 相对时间依赖时钟，列表存活期间定时刷新 now
 const now = ref(Date.now())
 let tickTimer: ReturnType<typeof setInterval> | null = null
@@ -47,9 +63,13 @@ onMounted(() => {
   tickTimer = setInterval(() => {
     now.value = Date.now()
   }, 30_000)
+  document.addEventListener('pointerdown', onMenuDocPointerDown)
+  window.addEventListener('keydown', onMenuEsc)
 })
 onBeforeUnmount(() => {
   if (tickTimer !== null) clearInterval(tickTimer)
+  document.removeEventListener('pointerdown', onMenuDocPointerDown)
+  window.removeEventListener('keydown', onMenuEsc)
 })
 
 // v-text-field 聚焦后全选，方便直接覆盖输入
@@ -207,6 +227,7 @@ function onItemClick(s: Session): void {
 }
 
 function startRename(s: Session): void {
+  openMenuId.value = null
   editingId.value = s.id
   editingTitle.value = s.title
 }
@@ -225,6 +246,7 @@ function cancelRename(): void {
 }
 
 function confirmDelete(id: string): void {
+  openMenuId.value = null
   sessionToDelete.value = id
   deleteDialog.value = true
 }
@@ -242,11 +264,12 @@ function doDelete(): void {
     <!-- 头部：标题 + 导入 / 新建 -->
     <div class="d-flex align-center ga-2 flex-shrink-0 pb-3">
       <span class="text-subtitle-2 font-weight-bold">{{ t('yaya.sessions.title', '会话') }}</span>
-      <v-spacer />
-      <v-btn
+      <div class="flex-grow-1" />
+      <KitButton
+        icon-only
+        size="sm"
+        variant="ghost"
         icon="mdi-import"
-        variant="text"
-        density="comfortable"
         :title="
           t('yaya.sessions.import_any', '导入聊天记录（ChatGPT / Claude / DeepSeek / Rikkahub）')
         "
@@ -255,38 +278,38 @@ function doDelete(): void {
         "
         @click="emit('import')"
       />
-      <v-btn
+      <KitButton
         v-if="assistantFilter"
+        icon-only
+        size="sm"
+        :variant="showAllAssistants ? 'tonal' : 'ghost'"
         :icon="showAllAssistants ? 'mdi-account-multiple' : 'mdi-account-filter-outline'"
-        :variant="showAllAssistants ? 'tonal' : 'text'"
-        :color="showAllAssistants ? 'primary' : undefined"
-        density="comfortable"
+        :active="!!showAllAssistants"
         :title="assistantToggleLabel"
         :aria-label="assistantToggleLabel"
         :aria-pressed="!!showAllAssistants"
         @click="emit('toggleAllAssistants')"
       />
-      <v-btn color="primary" variant="tonal" prepend-icon="mdi-plus" @click="emit('createSession')">
+      <KitButton variant="tonal" icon="mdi-plus" @click="emit('createSession')">
         {{ t('yaya.sessions.new', '新建') }}
-      </v-btn>
+      </KitButton>
     </div>
 
     <!-- 搜索框 -->
-    <v-text-field
-      v-model="search"
-      class="session-search flex-shrink-0 mb-2"
-      prepend-inner-icon="mdi-magnify"
-      :placeholder="t('yaya.sessions.search_content', '搜索标题或内容…')"
-      :loading="searching"
-      density="compact"
-      variant="outlined"
-      hide-details
-      clearable
-    />
+    <div class="session-search-wrap flex-shrink-0 mb-2">
+      <KitTextField
+        v-model="search"
+        class="session-search"
+        prefix-icon="mdi-magnify"
+        :placeholder="t('yaya.sessions.search_content', '搜索标题或内容…')"
+        clearable
+      />
+      <KitProgress v-if="searching" indeterminate :height="3" class="mt-1" />
+    </div>
 
     <!-- 按时间分组的会话列表，只有这一区滚动 -->
     <div class="session-scroll-list flex-grow-1 overflow-y-auto">
-      <v-list nav density="comfortable" class="session-list pa-0 bg-transparent">
+      <div class="session-list">
         <template v-for="(group, gi) in sessionGroups" :key="group.label">
           <div
             class="session-group-label text-caption font-weight-medium text-medium-emphasis"
@@ -295,106 +318,103 @@ function doDelete(): void {
             {{ group.label }}
           </div>
 
-          <v-list-item
+          <div
             v-for="s in group.items"
             :key="s.id"
-            :active="s.id === activeSessionId"
-            color="primary"
-            rounded="lg"
             class="session-item"
+            :class="{ 'is-active': s.id === activeSessionId }"
             @click="onItemClick(s)"
           >
-            <template v-if="editingId === s.id">
-              <v-text-field
-                v-model="editingTitle"
-                v-focus
-                class="session-rename-field"
-                density="compact"
-                variant="outlined"
-                hide-details
-                :placeholder="t('yaya.sessions.renamePlaceholder', '会话标题')"
-                @keyup.enter="commitRename"
-                @keyup.esc="cancelRename"
-                @blur="commitRename"
-                @click.stop
-              />
-            </template>
-            <template v-else>
-              <v-list-item-title class="text-body-2 font-weight-medium text-truncate">
-                {{ s.title }}
-              </v-list-item-title>
-              <div v-if="contentHits.get(s.id)" class="session-hit text-medium-emphasis">
-                <span
-                  v-for="(part, pi) in highlight(contentHits.get(s.id)!.snippet)"
-                  :key="pi"
-                  :class="{ 'hit-mark': part.hit }"
-                  >{{ part.text }}</span
-                >
-              </div>
-              <v-list-item-subtitle
-                class="text-caption text-medium-emphasis d-flex align-center ga-1"
-              >
-                <span
-                  v-if="isRunning(s.id)"
-                  class="session-running-dot"
-                  :title="t('yaya.sessions.running', '生成中')"
-                  :aria-label="t('yaya.sessions.running', '生成中')"
+            <div class="session-item-body">
+              <template v-if="editingId === s.id">
+                <KitTextField
+                  v-model="editingTitle"
+                  v-focus
+                  size="sm"
+                  class="session-rename-field"
+                  :placeholder="t('yaya.sessions.renamePlaceholder', '会话标题')"
+                  @keyup.enter="commitRename"
+                  @keyup.esc="cancelRename"
+                  @blur="commitRename"
+                  @click.stop
                 />
-                <span>{{ formatRelative(s.updatedAt) }}</span>
-                <span v-if="assistantNames?.[s.id]" class="session-assistant text-truncate">
-                  · {{ assistantNames[s.id] }}
-                </span>
-                <span v-if="isRunning(s.id)">{{ t('yaya.sessions.running', '生成中') }}</span>
-                <span v-if="(contentHits.get(s.id)?.matches ?? 0) > 1">
-                  ·
-                  {{
-                    te(
-                      'yaya.sessions.matches',
-                      { n: String(contentHits.get(s.id)!.matches) },
-                      '{n} 处匹配'
-                    )
-                  }}
-                </span>
-              </v-list-item-subtitle>
-            </template>
+              </template>
+              <template v-else>
+                <div class="session-item-title text-body-2 font-weight-medium text-truncate">
+                  {{ s.title }}
+                </div>
+                <div v-if="contentHits.get(s.id)" class="session-hit text-medium-emphasis">
+                  <span
+                    v-for="(part, pi) in highlight(contentHits.get(s.id)!.snippet)"
+                    :key="pi"
+                    :class="{ 'hit-mark': part.hit }"
+                    >{{ part.text }}</span
+                  >
+                </div>
+                <div
+                  class="session-item-sub text-caption text-medium-emphasis d-flex align-center ga-1"
+                >
+                  <span
+                    v-if="isRunning(s.id)"
+                    class="session-running-dot"
+                    :title="t('yaya.sessions.running', '生成中')"
+                    :aria-label="t('yaya.sessions.running', '生成中')"
+                  />
+                  <span>{{ formatRelative(s.updatedAt) }}</span>
+                  <span v-if="assistantNames?.[s.id]" class="session-assistant text-truncate">
+                    · {{ assistantNames[s.id] }}
+                  </span>
+                  <span v-if="isRunning(s.id)">{{ t('yaya.sessions.running', '生成中') }}</span>
+                  <span v-if="(contentHits.get(s.id)?.matches ?? 0) > 1">
+                    ·
+                    {{
+                      te(
+                        'yaya.sessions.matches',
+                        { n: String(contentHits.get(s.id)!.matches) },
+                        '{n} 处匹配'
+                      )
+                    }}
+                  </span>
+                </div>
+              </template>
+            </div>
 
-            <template #append>
-              <v-menu
-                v-if="editingId !== s.id"
-                location="bottom end"
-                :close-on-content-click="true"
-              >
-                <template #activator="{ props: menuProps }">
-                  <v-btn
-                    v-bind="menuProps"
-                    icon="mdi-dots-vertical"
-                    size="small"
-                    variant="text"
-                    density="comfortable"
-                    class="session-menu-btn"
-                    :title="t('yaya.sessions.menu', '会话操作')"
-                    :aria-label="t('yaya.sessions.menu', '会话操作')"
-                    @click.stop
-                  />
-                </template>
-                <v-list density="compact" min-width="176" class="py-1 yaya-pop">
-                  <v-list-item
-                    prepend-icon="mdi-pencil-outline"
-                    :title="t('yaya.sessions.rename', '重命名')"
-                    @click="startRename(s)"
-                  />
-                  <v-list-item
-                    prepend-icon="mdi-delete-outline"
-                    base-color="error"
-                    :title="t('yaya.sessions.delete', '删除')"
-                    @click="confirmDelete(s.id)"
-                  />
-                </v-list>
-              </v-menu>
-            </template>
-          </v-list-item>
+            <div v-if="editingId !== s.id" class="session-menu-wrap" @click.stop>
+              <KitButton
+                icon-only
+                size="sm"
+                variant="ghost"
+                icon="mdi-dots-vertical"
+                class="session-menu-btn"
+                :aria-expanded="openMenuId === s.id"
+                :title="t('yaya.sessions.menu', '会话操作')"
+                :aria-label="t('yaya.sessions.menu', '会话操作')"
+                @click="toggleSessionMenu(s.id)"
+              />
+              <div v-if="openMenuId === s.id" class="session-menu-pop kit-popover" role="menu">
+                <button
+                  type="button"
+                  class="session-menu-item"
+                  role="menuitem"
+                  @click="startRename(s)"
+                >
+                  <v-icon icon="mdi-pencil-outline" size="18" />
+                  <span>{{ t('yaya.sessions.rename', '重命名') }}</span>
+                </button>
+                <button
+                  type="button"
+                  class="session-menu-item is-danger"
+                  role="menuitem"
+                  @click="confirmDelete(s.id)"
+                >
+                  <v-icon icon="mdi-delete-outline" size="18" />
+                  <span>{{ t('yaya.sessions.delete', '删除') }}</span>
+                </button>
+              </div>
+            </div>
+          </div>
         </template>
-      </v-list>
+      </div>
 
       <!-- 空状态：整个列表为空 / 搜索无结果 -->
       <div
@@ -423,26 +443,23 @@ function doDelete(): void {
     </div>
 
     <!-- 删除确认 -->
-    <v-dialog v-model="deleteDialog" max-width="400">
-      <v-card class="pa-4 yaya-pop">
-        <v-card-title class="px-0 pt-0 text-h6">
-          {{ t('yaya.sessions.deleteTitle', '删除会话') }}
-        </v-card-title>
-        <v-card-text class="px-0 py-3 text-body-2 text-medium-emphasis">
-          {{
-            t('yaya.sessions.deleteBody', '确定要彻底删除该会话及其所有分支吗？此操作不可恢复。')
-          }}
-        </v-card-text>
-        <v-card-actions class="px-0 pb-0 ga-2 justify-end">
-          <v-btn variant="text" @click="deleteDialog = false">
-            {{ t('yaya.sessions.cancel', '取消') }}
-          </v-btn>
-          <v-btn color="error" variant="elevated" @click="doDelete">
-            {{ t('yaya.sessions.delete', '删除') }}
-          </v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+    <KitModal
+      v-model="deleteDialog"
+      :max-width="400"
+      :title="t('yaya.sessions.deleteTitle', '删除会话')"
+    >
+      <div class="text-body-2 text-medium-emphasis">
+        {{ t('yaya.sessions.deleteBody', '确定要彻底删除该会话及其所有分支吗？此操作不可恢复。') }}
+      </div>
+      <template #footer>
+        <KitButton variant="ghost" @click="deleteDialog = false">
+          {{ t('yaya.sessions.cancel', '取消') }}
+        </KitButton>
+        <KitButton variant="danger" @click="doDelete">
+          {{ t('yaya.sessions.delete', '删除') }}
+        </KitButton>
+      </template>
+    </KitModal>
   </div>
 </template>
 
@@ -476,6 +493,69 @@ function doDelete(): void {
 
 .session-scroll-list {
   min-height: 0;
+}
+
+.session-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.session-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--kit-radius-md, 8px);
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+.session-item:hover {
+  background: rgba(var(--v-theme-on-surface), 0.06);
+}
+.session-item.is-active {
+  background: rgba(var(--v-theme-primary), 0.14);
+  color: rgb(var(--v-theme-primary));
+}
+.session-item-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.session-menu-wrap {
+  position: relative;
+  flex: 0 0 auto;
+}
+.session-menu-pop {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 40;
+  min-width: 176px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.session-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--kit-radius-sm, 6px);
+  background: transparent;
+  color: rgb(var(--v-theme-on-surface));
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: left;
+  cursor: pointer;
+}
+.session-menu-item:hover {
+  background: rgba(var(--v-theme-on-surface), 0.08);
+}
+.session-menu-item.is-danger {
+  color: rgb(var(--v-theme-error));
 }
 
 .session-group-label {

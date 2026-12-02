@@ -10,6 +10,7 @@
  */
 import { computed, inject, onBeforeUnmount, onMounted, ref, toRef } from 'vue'
 import type { Ref } from 'vue'
+import { KitButton } from '@ui/kit'
 import { useI18n } from '@ui/i18n'
 import type { PluginInputContext } from '../../components/plugin-input'
 import { pluginConfigValues } from '../../components/plugin-ui-registry'
@@ -447,23 +448,18 @@ onBeforeUnmount(() => {
 <template>
   <div v-if="state !== 'idle'" class="asr-row" :class="`is-${state}`" role="status">
     <template v-if="state === 'starting'">
-      <v-progress-circular
-        indeterminate
-        size="16"
-        width="2"
-        color="primary"
-        class="flex-shrink-0"
-      />
+      <v-icon icon="mdi-loading" size="16" color="primary" class="asr-spin flex-shrink-0" />
       <span class="asr-hint asr-connecting">{{
         engine === 'system'
           ? t('yaya.speech.asr.connecting', '正在连接，稍等再开口…')
           : t('yaya.speech.asr.opening_mic', '正在打开麦克风…')
       }}</span>
-      <v-spacer />
-      <v-btn
+      <div class="flex-grow-1" />
+      <KitButton
+        icon-only
+        size="sm"
+        variant="ghost"
         icon="mdi-close"
-        variant="text"
-        size="small"
         :title="t('yaya.speech.asr.cancel', '取消录音')"
         :aria-label="t('yaya.speech.asr.cancel', '取消录音')"
         @pointerdown.prevent
@@ -484,23 +480,23 @@ onBeforeUnmount(() => {
       <span v-else class="asr-hint asr-listening text-medium-emphasis">{{
         t('yaya.speech.asr.listening', '正在听…')
       }}</span>
-      <v-spacer />
-      <v-btn
+      <div class="flex-grow-1" />
+      <KitButton
+        icon-only
+        size="sm"
+        variant="ghost"
         icon="mdi-close"
-        variant="text"
-        size="small"
         :title="t('yaya.speech.asr.cancel', '取消录音')"
         :aria-label="t('yaya.speech.asr.cancel', '取消录音')"
         @pointerdown.prevent
         @click="cancel"
       />
-      <!-- 主操作比取消大一档：盒子 20→22px、字形 scale(1.1)，各 +10% 做视觉强调；
-           两者间距见 .asr-done 的 margin-left（10px 行 gap 外再让 8px，防误点叉） -->
-      <v-btn
-        icon="mdi-check"
-        color="primary"
+      <!-- 主操作比取消大一档：防误点叉，margin-left 见 .asr-done -->
+      <KitButton
+        icon-only
+        size="sm"
         variant="tonal"
-        size="small"
+        icon="mdi-check"
         class="asr-done"
         :title="t('yaya.speech.asr.done', '结束并识别')"
         :aria-label="t('yaya.speech.asr.done', '结束并识别')"
@@ -509,17 +505,18 @@ onBeforeUnmount(() => {
       />
     </template>
     <template v-else-if="state === 'transcribing'">
-      <v-progress-circular indeterminate size="18" width="2" color="primary" />
+      <v-icon icon="mdi-loading" size="18" color="primary" class="asr-spin" />
       <span class="asr-hint">{{ t('yaya.speech.asr.transcribing', '正在识别…') }}</span>
     </template>
     <template v-else>
       <v-icon icon="mdi-microphone-off" size="18" color="error" class="flex-shrink-0" />
       <span class="asr-error text-error" :title="error">{{ error }}</span>
-      <v-spacer />
-      <v-btn
+      <div class="flex-grow-1" />
+      <KitButton
+        icon-only
+        size="sm"
+        variant="ghost"
         icon="mdi-close"
-        variant="text"
-        size="small"
         :title="t('yaya.cancel', '取消')"
         :aria-label="t('yaya.cancel', '取消')"
         @pointerdown.prevent
@@ -530,6 +527,14 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.asr-spin {
+  animation: asr-spin 0.9s linear infinite;
+}
+@keyframes asr-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
 .asr-row {
   display: flex;
   align-items: center;

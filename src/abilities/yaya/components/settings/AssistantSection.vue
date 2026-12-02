@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from '@ui/i18n'
+import { KitDivider, KitHint, KitTextField, KitTextarea } from '@ui/kit'
 import { computed, inject, nextTick, ref } from 'vue'
 import type { Ref } from 'vue'
 import type { YayaConfig } from '../../types'
@@ -40,11 +41,11 @@ const VARS = computed<{ key: string; token: string; label: string }[]>(() =>
   ].map((v) => ({ ...v, token: `{${v.key}}` }))
 )
 
-const promptField = ref<{ $el?: HTMLElement } | null>(null)
+const promptWrap = ref<HTMLElement | null>(null)
 
 async function insertVar(key: string): Promise<void> {
   const token = `{${key}}`
-  const el = promptField.value?.$el?.querySelector('textarea') ?? null
+  const el = promptWrap.value?.querySelector('textarea') ?? null
   const text = props.config.systemPrompt ?? ''
   const start = el?.selectionStart ?? text.length
   const end = el?.selectionEnd ?? text.length
@@ -68,33 +69,38 @@ async function insertVar(key: string): Promise<void> {
       }}
     </div>
 
-    <v-text-field
-      v-if="!promptOnly"
-      v-model="config.assistantName"
-      :label="t('yaya.settings.assistant_name', '助手名称')"
-      :placeholder="t('yaya.settings.assistant_name_placeholder', 'YAYA')"
-      :hint="
-        t(
-          'yaya.settings.assistant_name_hint',
-          '显示在聊天页顶部与消息署名，最长 32 字符，留空恢复默认'
-        )
-      "
-      :counter="32"
-      maxlength="32"
-      variant="outlined"
-      persistent-hint
-    />
+    <div v-if="!promptOnly">
+      <KitTextField
+        v-model="config.assistantName"
+        :label="t('yaya.settings.assistant_name', '助手名称')"
+        :placeholder="t('yaya.settings.assistant_name_placeholder', 'YAYA')"
+        :maxlength="32"
+      />
+      <div class="d-flex align-center justify-space-between ga-2 mt-1">
+        <KitHint>
+          {{
+            t(
+              'yaya.settings.assistant_name_hint',
+              '显示在聊天页顶部与消息署名，最长 32 字符，留空恢复默认'
+            )
+          }}
+        </KitHint>
+        <span class="text-caption text-medium-emphasis flex-shrink-0">
+          {{ (config.assistantName ?? '').length }} / 32
+        </span>
+      </div>
+    </div>
 
-    <v-textarea
-      ref="promptField"
-      v-model="config.systemPrompt"
-      :label="t('yaya.settings.system_prompt', '系统提示词')"
-      :hint="t('yaya.settings.system_prompt_hint', '可以插入下面的变量，发送时替换成实际值')"
-      variant="outlined"
-      :rows="promptOnly ? 8 : 3"
-      auto-grow
-      persistent-hint
-    />
+    <div ref="promptWrap">
+      <KitTextarea
+        v-model="config.systemPrompt"
+        :label="t('yaya.settings.system_prompt', '系统提示词')"
+        :rows="promptOnly ? 8 : 3"
+      />
+      <KitHint class="mt-1">
+        {{ t('yaya.settings.system_prompt_hint', '可以插入下面的变量，发送时替换成实际值') }}
+      </KitHint>
+    </div>
 
     <div class="d-flex flex-column ga-2">
       <div class="d-flex flex-wrap ga-2">
@@ -122,10 +128,10 @@ async function insertVar(key: string): Promise<void> {
     </div>
 
     <template v-if="!promptOnly">
-      <v-divider />
+      <KitDivider />
       <ProfileSection :config="config" />
 
-      <v-divider />
+      <KitDivider />
       <ContextSection :config="config" />
     </template>
   </div>

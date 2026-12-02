@@ -6,6 +6,7 @@
  */
 import { computed, inject, ref, watch } from 'vue'
 import { useI18n } from '../../../main/ui/i18n'
+import { KitButton, KitModal, KitSegmented } from '@ui/kit'
 
 const props = defineProps<{
   /** 正文（Markdown 原文） */
@@ -38,35 +39,23 @@ async function copyAll(): Promise<void> {
 </script>
 
 <template>
-  <v-dialog v-model="open" :fullscreen="narrow" :max-width="narrow ? undefined : 760" scrollable>
-    <v-card class="sel-card yaya-pop" :rounded="narrow ? 0 : 'xl'">
-      <div class="sel-head">
-        <v-icon icon="mdi-format-text" />
-        <div class="text-subtitle-1 font-weight-medium flex-grow-1">
-          {{ t('yaya.select_text.title', '选择文字') }}
-        </div>
-        <v-btn
-          icon="mdi-close"
-          variant="text"
-          size="small"
-          :title="t('yaya.close', '关闭')"
-          :aria-label="t('yaya.close', '关闭')"
-          @click="open = false"
-        />
-      </div>
+  <KitModal
+    v-model="open"
+    :title="t('yaya.select_text.title', '选择文字')"
+    icon="mdi-format-text"
+    :max-width="narrow ? undefined : 760"
+  >
+    <div class="sel-card">
       <div v-if="fullText" class="sel-tabs">
-        <v-btn-toggle
+        <KitSegmented
           :model-value="showFull ? 'full' : 'text'"
-          mandatory
-          divided
-          variant="outlined"
-          color="primary"
-          density="comfortable"
-          @update:model-value="(v: string) => (showFull = v === 'full')"
-        >
-          <v-btn value="text">{{ t('yaya.select_text.answer', '回答') }}</v-btn>
-          <v-btn value="full">{{ t('yaya.select_text.full', '完整过程') }}</v-btn>
-        </v-btn-toggle>
+          size="sm"
+          :options="[
+            { value: 'text', label: t('yaya.select_text.answer', '回答') },
+            { value: 'full', label: t('yaya.select_text.full', '完整过程') }
+          ]"
+          @update:model-value="showFull = $event === 'full'"
+        />
       </div>
       <p class="sel-hint text-caption text-medium-emphasis">
         {{ t('yaya.select_text.hint', '长按或拖动选择任意一段，用系统菜单复制') }}
@@ -74,26 +63,25 @@ async function copyAll(): Promise<void> {
       <div class="sel-body">
         <pre class="sel-text">{{ shown }}</pre>
       </div>
-      <div class="sel-actions">
-        <v-btn variant="text" @click="open = false">{{ t('yaya.close', '关闭') }}</v-btn>
-        <v-btn
-          color="primary"
-          variant="flat"
-          :prepend-icon="copied ? 'mdi-check' : 'mdi-content-copy'"
-          @click="copyAll"
-        >
-          {{ copied ? t('yaya.copied', '已复制') : t('yaya.select_text.copy_all', '全部复制') }}
-        </v-btn>
-      </div>
-    </v-card>
-  </v-dialog>
+    </div>
+
+    <template #footer>
+      <KitButton variant="ghost" @click="open = false">{{ t('yaya.close', '关闭') }}</KitButton>
+      <KitButton
+        variant="primary"
+        :icon="copied ? 'mdi-check' : 'mdi-content-copy'"
+        @click="copyAll"
+      >
+        {{ copied ? t('yaya.copied', '已复制') : t('yaya.select_text.copy_all', '全部复制') }}
+      </KitButton>
+    </template>
+  </KitModal>
 </template>
 
 <style scoped>
 .sel-card {
   display: flex;
   flex-direction: column;
-  max-height: calc(var(--app-vh, 100vh) * 0.9);
 }
 .sel-head {
   display: flex;
@@ -102,17 +90,16 @@ async function copyAll(): Promise<void> {
   padding: 16px 12px 8px 20px;
 }
 .sel-tabs {
-  padding: 0 20px 8px;
+  padding: 0 0 8px;
 }
 .sel-hint {
   margin: 0;
-  padding: 0 20px 8px;
+  padding: 0 0 8px;
 }
 .sel-body {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  padding: 0 20px;
 }
 /* 这里要能选：覆盖外层可能继承来的 user-select:none */
 .sel-text {

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /* eslint-disable vue/no-mutating-props -- 与其他设置分区一样直接改外壳持有的配置对象 */
 import { useI18n } from '@ui/i18n'
+import { KitAlert, KitButton, KitCard, KitSwitch, KitTabs } from '@ui/kit'
 import { computed, inject, onBeforeUnmount, onMounted, onActivated, ref } from 'vue'
 import type { Ref } from 'vue'
 import { useScrollMemory } from '@ui/composables/scroll-memory'
@@ -52,8 +53,17 @@ const allTabs = computed<{ value: PluginsTab; title: string; icon: string }[]>((
 ])
 
 const tabs = computed(() =>
-  props.only?.length ? allTabs.value.filter((x) => props.only!.includes(x.value)) : allTabs.value
+  (props.only?.length
+    ? allTabs.value.filter((x) => props.only!.includes(x.value))
+    : allTabs.value
+  ).map((x) => ({ key: x.value, label: x.title, icon: x.icon }))
 )
+
+function onTabChange(val: string): void {
+  if (val === 'plugins' || val === 'mcp' || val === 'skills') {
+    tab.value = val
+  }
+}
 
 const plugins = ref<PluginInfo[]>([])
 const loading = ref(false)
@@ -229,16 +239,9 @@ onBeforeUnmount(() => offBack?.())
 
 <template>
   <div ref="rootEl" class="plugins-section d-flex flex-column ga-4">
-    <v-alert
-      v-if="actionError"
-      color="error"
-      variant="tonal"
-      density="compact"
-      closable
-      @click:close="actionError = null"
-    >
+    <KitAlert v-if="actionError" tone="error" closable @close="actionError = null">
       {{ actionError }}
-    </v-alert>
+    </KitAlert>
 
     <!-- 插件详情（三个分页共用；窄屏下是列表内的新一层，顶部有返回） -->
     <PluginDetail
@@ -266,7 +269,7 @@ onBeforeUnmount(() => offBack?.())
 
       <!-- 助手插件页：自动同步根配置（默认开）——列表照常显示，改动开关即自动转独立；
            任何页签（插件 / Skills / MCP）都显示，开关写入规则一致 -->
-      <v-card v-if="assistantId" variant="tonal" class="sync-card pa-3" border>
+      <KitCard v-if="assistantId" variant="subtle" padding="sm" class="sync-card">
         <div class="d-flex align-center ga-3">
           <v-icon icon="mdi-sync-circle" class="flex-shrink-0" />
           <div class="min-w-0 flex-grow-1">
@@ -287,29 +290,26 @@ onBeforeUnmount(() => offBack?.())
               }}
             </div>
           </div>
-          <v-switch
+          <KitSwitch
             :model-value="followRoot"
-            color="primary"
-            density="compact"
-            hide-details
+            size="sm"
             class="flex-shrink-0"
             :aria-label="t('yaya.assistants.plugins_sync', '自动同步根配置')"
             @update:model-value="setFollowRoot"
           />
         </div>
         <div class="d-flex ga-2 flex-wrap mt-3">
-          <v-btn
+          <KitButton
             v-if="followRoot"
-            size="small"
             variant="tonal"
-            prepend-icon="mdi-open-in-new"
+            icon="mdi-open-in-new"
             @click="gotoRootPlugins"
           >
             {{ t('yaya.assistants.plugins_sync_goto', '前往根配置') }}
-          </v-btn>
-          <v-btn v-else size="small" variant="tonal" prepend-icon="mdi-sync" @click="syncFromRoot">
+          </KitButton>
+          <KitButton v-else variant="tonal" icon="mdi-sync" @click="syncFromRoot">
             {{ t('yaya.assistants.plugins_sync_now', '手动同步') }}
-          </v-btn>
+          </KitButton>
         </div>
         <div class="text-caption text-medium-emphasis mt-3">
           {{
@@ -319,23 +319,19 @@ onBeforeUnmount(() => offBack?.())
             )
           }}
         </div>
-      </v-card>
+      </KitCard>
 
-      <v-alert v-if="loadError" color="error" variant="tonal" density="compact" class="mb-1">
+      <KitAlert v-if="loadError" tone="error" class="mb-1">
         {{ t('yaya.settings.plugins.load_failed', '插件列表加载失败') }}
-      </v-alert>
+      </KitAlert>
 
-      <v-tabs
+      <KitTabs
         v-if="tabs.length > 1"
-        v-model="tab"
+        :model-value="tab"
+        :items="tabs"
         class="plugins-tabs"
-        selected-class="text-primary"
-      >
-        <v-tab v-for="item in tabs" :key="item.value" :value="item.value">
-          <v-icon :icon="item.icon" size="small" start />
-          {{ item.title }}
-        </v-tab>
-      </v-tabs>
+        @update:model-value="onTabChange"
+      />
 
       <PluginList
         v-if="tab === 'plugins'"
@@ -379,12 +375,5 @@ onBeforeUnmount(() => offBack?.())
 /* 分页栏：窄屏不出横向滚动条 */
 .plugins-tabs {
   flex: 0 0 auto;
-}
-
-@media (max-width: 720px) {
-  /* 三个分页挤在一行：收紧 tab 内边距，避免 tab 栏内部横向滚动 */
-  .plugins-tabs :deep(.v-tab) {
-    padding-inline: 8px !important;
-  }
 }
 </style>

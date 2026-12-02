@@ -9,6 +9,7 @@ import {
   ref,
   watch
 } from 'vue'
+import { KitButton, KitDivider, KitModal, useKitSurface } from '@ui/kit'
 import { useI18n } from '../../main/ui/i18n'
 import { useSettings } from '../../main/ui/composables/settings'
 import { DrawerSwipe } from '../../main/ui/composables/drawer-swipe'
@@ -989,9 +990,44 @@ const sessionMentionList = computed(() => {
   const list = activeSession.value?.meta?.mentions
   return Array.isArray(list) ? (list as { ref: string; label: string }[]) : []
 })
-function stopEvent(e: Event): void {
-  e.stopPropagation()
+
+const assistantMenuOpen = ref(false)
+const moreMenuOpen = ref(false)
+const sessionMentionsOpen = ref(false)
+useKitSurface()
+
+function toggleYayaMenu(which: 'assistant' | 'more'): void {
+  assistantMenuOpen.value = which === 'assistant' ? !assistantMenuOpen.value : false
+  moreMenuOpen.value = which === 'more' ? !moreMenuOpen.value : false
+  if (!moreMenuOpen.value) sessionMentionsOpen.value = false
 }
+function pickYayaAssistant(id: string): void {
+  assistantMenuOpen.value = false
+  void switchAssistant(id)
+}
+function openAssistantSettings(): void {
+  assistantMenuOpen.value = false
+  settings.open('yaya')
+}
+function runMoreAction(fn: () => void): void {
+  moreMenuOpen.value = false
+  fn()
+}
+function onYayaDocDown(e: PointerEvent): void {
+  if (!assistantMenuOpen.value && !moreMenuOpen.value) return
+  const target = e.target as HTMLElement | null
+  if (!target?.closest('.yaya-pop-wrap')) {
+    assistantMenuOpen.value = false
+    moreMenuOpen.value = false
+  }
+}
+function onYayaMenuEsc(e: KeyboardEvent): void {
+  if (e.key === 'Escape' && (assistantMenuOpen.value || moreMenuOpen.value)) {
+    assistantMenuOpen.value = false
+    moreMenuOpen.value = false
+  }
+}
+
 async function removeSessionMention(ref: string): Promise<void> {
   const s = activeSession.value
   if (!s) return
@@ -1518,6 +1554,8 @@ onMounted(async () => {
     })
   )
   document.addEventListener('visibilitychange', onVisibility)
+  document.addEventListener('pointerdown', onYayaDocDown)
+  window.addEventListener('keydown', onYayaMenuEsc)
 
   await Promise.all([loadConfig(), loadWorkflows()])
   await loadSessions()
@@ -1547,6 +1585,8 @@ onBeforeUnmount(() => {
   window.clearInterval(retryTicker)
   for (const off of unsubs) off()
   document.removeEventListener('visibilitychange', onVisibility)
+  document.removeEventListener('pointerdown', onYayaDocDown)
+  window.removeEventListener('keydown', onYayaMenuEsc)
   if (chunkTimer) clearTimeout(chunkTimer)
   if (scrollFrame) cancelAnimationFrame(scrollFrame)
   scrollRO?.disconnect()
@@ -1591,7 +1631,7 @@ watch(isRunning, (now, before) => {
       class="sidebar"
       :class="{
         'is-open': sidebarVisible,
-        'is-overlay': !wide,
+        'is-overlay kit-popover': !wide,
         'is-swipeable': !wide && drawerOpen
       }"
       :style="drawerStyle"
@@ -1622,53 +1662,59 @@ watch(isRunning, (now, before) => {
 
     <section class="main">
       <header class="topbar">
-        <v-btn
-          icon
-          variant="text"
-          density="comfortable"
+        <KitButton
+          icon-only
+          size="sm"
+          variant="ghost"
+          icon="mdi-menu"
           :title="t('yaya.toggle_sessions', '会话列表')"
           :aria-label="t('yaya.toggle_sessions', '会话列表')"
           @click="toggleSidebar"
-        >
-          <v-icon icon="mdi-menu" />
-        </v-btn>
+        />
 
         <div class="title-block">
           <!-- 点助手名切换助手（新对话用它；当前对话已有内容时开一个新对话） -->
-          <v-menu location="bottom start" :close-on-content-click="true">
-            <template #activator="{ props: menuProps }">
+          <div class="yaya-pop-wrap">
+            <button
+              type="button"
+              class="assistant-switch"
+              :aria-expanded="assistantMenuOpen"
+              :title="t('yaya.assistants.switch', '切换助手')"
+              :aria-label="`${t('yaya.assistants.switch', '切换助手')}: ${assistantName}`"
+              @click="toggleYayaMenu('assistant')"
+            >
+              <span class="assistant-name">{{ assistantName }}</span>
+              <v-icon icon="mdi-chevron-down" size="18" class="flex-shrink-0" />
+            </button>
+            <div
+              v-if="assistantMenuOpen"
+              class="yaya-pop-menu yaya-pop-menu--start kit-popover"
+              role="menu"
+            >
               <button
-                v-bind="menuProps"
-                type="button"
-                class="assistant-switch"
-                :title="t('yaya.assistants.switch', '切换助手')"
-                :aria-label="`${t('yaya.assistants.switch', '切换助手')}: ${assistantName}`"
-              >
-                <span class="assistant-name">{{ assistantName }}</span>
-                <v-icon icon="mdi-chevron-down" size="18" class="flex-shrink-0" />
-              </button>
-            </template>
-            <v-list density="compact" min-width="220" max-width="320" class="py-1 yaya-pop">
-              <v-list-item
                 v-for="a in rawConfig?.assistants ?? []"
                 :key="a.id"
-                :active="a.id === currentAssistantId"
-                color="primary"
-                @click="switchAssistant(a.id)"
+                type="button"
+                class="yaya-menu-item"
+                :class="{ 'is-active': a.id === currentAssistantId }"
+                role="menuitem"
+                @click="pickYayaAssistant(a.id)"
               >
-                <template #prepend>
-                  <AvatarBadge v-bind="assistantAvatar(a)" :size="28" class="mr-3" />
-                </template>
-                <v-list-item-title>{{ a.assistantName }}</v-list-item-title>
-              </v-list-item>
-              <v-divider class="my-1" />
-              <v-list-item
-                prepend-icon="mdi-account-cog-outline"
-                :title="t('yaya.assistants.manage', '管理助手')"
-                @click="settings.open('yaya')"
-              />
-            </v-list>
-          </v-menu>
+                <AvatarBadge v-bind="assistantAvatar(a)" :size="26" class="flex-shrink-0" />
+                <span class="yaya-menu-label text-truncate">{{ a.assistantName }}</span>
+              </button>
+              <KitDivider class="my-1" />
+              <button
+                type="button"
+                class="yaya-menu-item"
+                role="menuitem"
+                @click="openAssistantSettings"
+              >
+                <v-icon icon="mdi-account-cog-outline" size="18" />
+                <span class="yaya-menu-label">{{ t('yaya.assistants.manage', '管理助手') }}</span>
+              </button>
+            </div>
+          </div>
           <div class="session-title text-medium-emphasis" :title="sessionTitle">
             {{ sessionTitle }}
           </div>
@@ -1692,119 +1738,156 @@ watch(isRunning, (now, before) => {
           <v-icon icon="mdi-chevron-down" size="18" />
         </button>
 
-        <v-btn
+        <KitButton
           v-if="activeSessionId"
-          icon
-          variant="text"
-          density="comfortable"
+          icon-only
+          size="sm"
+          variant="ghost"
+          icon="mdi-square-edit-outline"
           :title="t('yaya.new_chat', '新对话')"
           :aria-label="t('yaya.new_chat', '新对话')"
           @click="newChat"
-        >
-          <v-icon icon="mdi-square-edit-outline" />
-        </v-btn>
+        />
 
-        <v-menu location="bottom end">
-          <template #activator="{ props: menuProps }">
-            <v-btn
-              v-bind="menuProps"
-              icon
-              variant="text"
-              density="comfortable"
-              :title="t('yaya.more', '更多')"
-              :aria-label="t('yaya.more', '更多')"
+        <div class="yaya-pop-wrap">
+          <KitButton
+            icon-only
+            size="sm"
+            variant="ghost"
+            icon="mdi-dots-vertical"
+            :aria-expanded="moreMenuOpen"
+            :title="t('yaya.more', '更多')"
+            :aria-label="t('yaya.more', '更多')"
+            @click="toggleYayaMenu('more')"
+          />
+          <div v-if="moreMenuOpen" class="yaya-pop-menu yaya-pop-menu--end kit-popover" role="menu">
+            <button
+              type="button"
+              class="yaya-menu-item"
+              role="menuitem"
+              :disabled="!activeSessionId"
+              @click="runMoreAction(() => exportSession('md'))"
             >
-              <v-icon icon="mdi-dots-vertical" />
-            </v-btn>
-          </template>
-          <v-list density="compact" min-width="190" class="yaya-menu yaya-pop">
-            <v-list-item
-              prepend-icon="mdi-language-markdown-outline"
-              :title="t('yaya.export_md', '导出为 Markdown')"
+              <v-icon icon="mdi-language-markdown-outline" size="18" />
+              <span class="yaya-menu-label">{{ t('yaya.export_md', '导出为 Markdown') }}</span>
+            </button>
+            <button
+              type="button"
+              class="yaya-menu-item"
+              role="menuitem"
               :disabled="!activeSessionId"
-              @click="exportSession('md')"
-            />
-            <v-list-item
-              prepend-icon="mdi-code-json"
-              :title="t('yaya.export_jsonl', '导出为 JSONL')"
-              :disabled="!activeSessionId"
-              @click="exportSession('jsonl')"
-            />
-            <v-list-item
+              @click="runMoreAction(() => exportSession('jsonl'))"
+            >
+              <v-icon icon="mdi-code-json" size="18" />
+              <span class="yaya-menu-label">{{ t('yaya.export_jsonl', '导出为 JSONL') }}</span>
+            </button>
+            <button
               v-if="approvedTools.length"
-              prepend-icon="mdi-shield-off-outline"
-              :title="
-                te(
-                  'yaya.approved_clear',
-                  { n: String(approvedTools.length) },
-                  '撤销免确认（{n} 个工具）'
-                )
-              "
-              :subtitle="approvedTools.join('、')"
-              @click="clearApprovedTools"
-            />
-            <v-list-group v-if="sessionMentionList.length" value="mentions">
-              <template #activator="{ props: groupProps }">
-                <!-- 菜单默认点内容就关闭：展开分组这一下要拦住，不然看起来「点了没反应」 -->
-                <v-list-item
-                  v-bind="groupProps"
-                  prepend-icon="mdi-at"
-                  :title="
-                    te(
-                      'yaya.mention.session_title',
-                      { n: String(sessionMentionList.length) },
-                      '本对话点名启用（{n}）'
-                    )
-                  "
-                  @click="stopEvent"
+              type="button"
+              class="yaya-menu-item"
+              role="menuitem"
+              @click="runMoreAction(clearApprovedTools)"
+            >
+              <v-icon icon="mdi-shield-off-outline" size="18" />
+              <span class="yaya-menu-body">
+                <span class="yaya-menu-label">{{
+                  te(
+                    'yaya.approved_clear',
+                    { n: String(approvedTools.length) },
+                    '撤销免确认（{n} 个工具）'
+                  )
+                }}</span>
+                <span class="yaya-menu-sub">{{ approvedTools.join('、') }}</span>
+              </span>
+            </button>
+            <template v-if="sessionMentionList.length">
+              <button
+                type="button"
+                class="yaya-menu-item"
+                :aria-expanded="sessionMentionsOpen"
+                @click="sessionMentionsOpen = !sessionMentionsOpen"
+              >
+                <v-icon icon="mdi-at" size="18" />
+                <span class="yaya-menu-label">{{
+                  te(
+                    'yaya.mention.session_title',
+                    { n: String(sessionMentionList.length) },
+                    '本对话点名启用（{n}）'
+                  )
+                }}</span>
+                <v-icon
+                  :icon="sessionMentionsOpen ? 'mdi-chevron-up' : 'mdi-chevron-down'"
+                  size="16"
                 />
+              </button>
+              <template v-if="sessionMentionsOpen">
+                <button
+                  v-for="m in sessionMentionList"
+                  :key="m.ref"
+                  type="button"
+                  class="yaya-menu-item is-nested"
+                  role="menuitem"
+                  @click="runMoreAction(() => removeSessionMention(m.ref))"
+                >
+                  <span class="yaya-menu-body">
+                    <span class="yaya-menu-label">@{{ m.label }}</span>
+                    <span class="yaya-menu-sub">{{
+                      t('yaya.mention.session_remove', '点击撤销（下一次运行起生效）')
+                    }}</span>
+                  </span>
+                </button>
               </template>
-              <v-list-item
-                v-for="m in sessionMentionList"
-                :key="m.ref"
-                :title="`@${m.label}`"
-                :subtitle="t('yaya.mention.session_remove', '点击撤销（下一次运行起生效）')"
-                @click="removeSessionMention(m.ref)"
-              />
-            </v-list-group>
-            <v-list-item
-              prepend-icon="mdi-file-tree-outline"
-              :title="t('yaya.tree.title', '对话树')"
+            </template>
+            <button
+              type="button"
+              class="yaya-menu-item"
+              role="menuitem"
               :disabled="!activeSessionId"
-              @click="showTree = true"
-            />
-            <v-list-item
-              prepend-icon="mdi-chart-box-outline"
-              :title="t('yaya.usage.title', '用量统计')"
+              @click="runMoreAction(() => (showTree = true))"
+            >
+              <v-icon icon="mdi-file-tree-outline" size="18" />
+              <span class="yaya-menu-label">{{ t('yaya.tree.title', '对话树') }}</span>
+            </button>
+            <button
+              type="button"
+              class="yaya-menu-item"
+              role="menuitem"
               :disabled="!activeSessionId"
-              @click="showUsage = true"
-            />
-            <v-divider class="my-1" />
-            <v-list-item
-              prepend-icon="mdi-cog-outline"
-              :title="t('yaya.settings', '设置')"
-              @click="openSettings"
-            />
-          </v-list>
-        </v-menu>
+              @click="runMoreAction(() => (showUsage = true))"
+            >
+              <v-icon icon="mdi-chart-box-outline" size="18" />
+              <span class="yaya-menu-label">{{ t('yaya.usage.title', '用量统计') }}</span>
+            </button>
+            <KitDivider class="my-1" />
+            <button
+              type="button"
+              class="yaya-menu-item"
+              role="menuitem"
+              @click="runMoreAction(openSettings)"
+            >
+              <v-icon icon="mdi-cog-outline" size="18" />
+              <span class="yaya-menu-label">{{ t('yaya.settings', '设置') }}</span>
+            </button>
+          </div>
+        </div>
       </header>
 
       <div ref="scrollEl" class="scroll" @scroll.passive="onScroll" @wheel.passive="onWheel">
         <div class="thread">
           <div v-if="hasMore && !loadingMessages" class="older">
-            <v-progress-circular
+            <v-icon
               v-if="loadingOlder"
-              indeterminate
+              icon="mdi-loading"
               size="22"
-              width="2"
               color="primary"
+              class="yaya-spin"
             />
-            <v-btn v-else variant="text" prepend-icon="mdi-history" @click="loadOlder">
+            <KitButton v-else variant="ghost" icon="mdi-history" @click="loadOlder">
               {{ t('yaya.load_older', '加载更早的消息') }}
-            </v-btn>
+            </KitButton>
           </div>
           <div v-if="loadingMessages" class="loading">
-            <v-progress-circular indeterminate size="28" width="3" color="primary" />
+            <v-icon icon="mdi-loading" size="28" color="primary" class="yaya-spin" />
           </div>
 
           <div v-else-if="turns.length === 0" class="empty">
@@ -1892,26 +1975,25 @@ watch(isRunning, (now, before) => {
 
       <div class="composer" :class="{ 'is-expanded': composerExpanded }">
         <transition name="fade">
-          <v-btn
+          <KitButton
             v-if="!stickToBottom && turns.length > 0"
-            class="jump-btn"
-            icon
-            density="comfortable"
-            variant="elevated"
+            icon-only
+            variant="secondary"
+            icon="mdi-arrow-down"
+            class="jump-btn kit-popover"
             :title="t('yaya.jump_bottom', '回到底部')"
             :aria-label="t('yaya.jump_bottom', '回到底部')"
             @click="scrollToBottom(true)"
-          >
-            <v-icon icon="mdi-arrow-down" />
-          </v-btn>
+          />
         </transition>
         <transition name="fade">
           <div v-if="notice" class="notice" :class="{ 'is-error': notice.error }" role="status">
             <span>{{ notice.text }}</span>
-            <v-btn
+            <KitButton
+              icon-only
+              size="sm"
+              variant="ghost"
               icon="mdi-close"
-              variant="text"
-              size="x-small"
               :title="t('yaya.close', '关闭')"
               :aria-label="t('yaya.close', '关闭')"
               @click="notice = null"
@@ -1920,7 +2002,7 @@ watch(isRunning, (now, before) => {
         </transition>
         <transition name="fade">
           <div v-if="retry" class="retry-hint" role="status" :title="retry.error">
-            <v-progress-circular indeterminate size="14" width="2" class="flex-shrink-0" />
+            <v-icon icon="mdi-loading" size="14" class="yaya-spin flex-shrink-0" />
             <span class="flex-shrink-0">{{ retryText }}</span>
             <span class="retry-reason text-medium-emphasis">{{ retry.error }}</span>
           </div>
@@ -1930,14 +2012,9 @@ watch(isRunning, (now, before) => {
           <span class="paused-text">{{
             te('yaya.paused_hint', { name: assistantName }, '{name} 已暂停，不会再执行新的步骤')
           }}</span>
-          <v-btn
-            color="primary"
-            variant="tonal"
-            prepend-icon="mdi-play"
-            @click="controlRun('resume')"
-          >
+          <KitButton variant="tonal" icon="mdi-play" @click="controlRun('resume')">
             {{ t('yaya.resume', '继续') }}
-          </v-btn>
+          </KitButton>
         </div>
         <!-- 朗读播放器：悬浮窗被禁用时内嵌在输入框上方 -->
         <TtsPlayer v-if="tts.inline && tts.status !== 'idle'" inline />
@@ -1969,40 +2046,34 @@ watch(isRunning, (now, before) => {
       @close="menuRequest = null"
     />
 
-    <v-dialog
+    <KitModal
       :model-value="pendingDelete !== null"
-      max-width="420"
+      :max-width="420"
+      :title="t('yaya.menu.delete_title', '删除消息')"
       @update:model-value="(v: boolean) => !v && (pendingDelete = null)"
     >
-      <v-card class="pa-2 yaya-pop">
-        <v-card-title class="text-h6">{{ t('yaya.menu.delete_title', '删除消息') }}</v-card-title>
-        <v-card-text class="text-body-2">
-          {{
-            pendingDelete?.kind === 'user'
-              ? t(
-                  'yaya.menu.delete_user_hint',
-                  '这条消息以及它之后的所有回答、分支都会被删除，无法恢复。'
-                )
-              : t(
-                  'yaya.menu.delete_answer_hint',
-                  '这个回答（含它之后的追问分支）会被删除，无法恢复。'
-                )
-          }}
-        </v-card-text>
-        <v-card-actions class="px-4 pb-4 ga-2">
-          <v-spacer />
-          <v-btn variant="text" @click="pendingDelete = null">{{ t('yaya.cancel', '取消') }}</v-btn>
-          <v-btn
-            color="error"
-            variant="flat"
-            prepend-icon="mdi-delete-outline"
-            @click="confirmDelete"
-          >
-            {{ t('yaya.menu.delete', '删除') }}
-          </v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+      <div class="text-body-2">
+        {{
+          pendingDelete?.kind === 'user'
+            ? t(
+                'yaya.menu.delete_user_hint',
+                '这条消息以及它之后的所有回答、分支都会被删除，无法恢复。'
+              )
+            : t(
+                'yaya.menu.delete_answer_hint',
+                '这个回答（含它之后的追问分支）会被删除，无法恢复。'
+              )
+        }}
+      </div>
+      <template #footer>
+        <KitButton variant="ghost" @click="pendingDelete = null">
+          {{ t('yaya.cancel', '取消') }}
+        </KitButton>
+        <KitButton variant="danger" icon="mdi-delete-outline" @click="confirmDelete">
+          {{ t('yaya.menu.delete', '删除') }}
+        </KitButton>
+      </template>
+    </KitModal>
 
     <SelectTextDialog
       :model-value="selectText !== null"
@@ -2069,7 +2140,6 @@ watch(isRunning, (now, before) => {
   left: 0;
   width: min(300px, 78%);
   transform: translateX(-100%);
-  background: rgb(var(--v-theme-surface));
   box-shadow: 0 0 32px rgba(0, 0, 0, 0.3);
   transition: transform 0.22s ease;
 }
@@ -2510,14 +2580,82 @@ watch(isRunning, (now, before) => {
   }
 }
 
-.yaya-menu :deep(.v-list-item) {
+.yaya-spin {
+  animation: yaya-spin 0.9s linear infinite;
+}
+@keyframes yaya-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.yaya-pop-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+.yaya-pop-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  z-index: 60;
+  min-width: 210px;
+  max-width: min(320px, calc(100vw - 24px));
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.yaya-pop-menu--start {
+  left: 0;
+}
+.yaya-pop-menu--end {
+  right: 0;
+}
+.yaya-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
   min-height: 40px;
-}
-.yaya-menu :deep(.v-list-item-title) {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: var(--kit-radius-sm, 6px);
+  background: transparent;
+  color: rgb(var(--v-theme-on-surface));
+  font: inherit;
   font-size: 0.875rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
 }
-.yaya-menu :deep(.v-list-item__spacer) {
-  width: 14px !important;
+.yaya-menu-item.is-nested {
+  padding-left: 30px;
+}
+.yaya-menu-item:hover:not(:disabled) {
+  background: rgba(var(--v-theme-on-surface), 0.08);
+}
+.yaya-menu-item.is-active {
+  background: rgba(var(--v-theme-primary), 0.14);
+  color: rgb(var(--v-theme-primary));
+}
+.yaya-menu-item:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.yaya-menu-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.yaya-menu-label {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.yaya-menu-sub {
+  font-size: 0.75rem;
+  opacity: 0.65;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .retry-hint {

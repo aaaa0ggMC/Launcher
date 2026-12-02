@@ -8,6 +8,7 @@
  * （PluginDetail 会优先用它）。
  */
 import { useI18n } from '@ui/i18n'
+import { KitButton, KitSelect, KitSwitch, KitTextField, KitTextarea } from '@ui/kit'
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 import type { PluginConfigField, PluginInfo } from '../../services/plugins/types'
@@ -226,73 +227,69 @@ onMounted(async () => {
             <!-- secret（先于 string / text 判断：secret 字段的 type 也是 string）：密码框 + 占位提示 + 清除按钮；整块是 AI 禁区 -->
             <template v-if="field.secret">
               <div v-agent-forbidden class="d-flex align-center ga-2 flex-grow-1 min-w-0">
-                <v-text-field
-                  v-model="draft[field.key] as string"
+                <KitTextField
+                  :model-value="String(draft[field.key] ?? '')"
                   type="password"
                   :placeholder="secretPlaceholder(field)"
-                  variant="outlined"
-                  hide-details
                   autocomplete="new-password"
                   class="min-w-0 flex-grow-1"
+                  @update:model-value="draft[field.key] = $event"
                 />
-                <v-btn
-                  variant="text"
+                <KitButton
+                  variant="ghost"
                   :disabled="!secretsSet.includes(field.key) || isCleared(field.key)"
                   :title="t('yaya.settings.plugins.config_secret_clear', '清除已保存的值')"
                   :aria-label="t('yaya.settings.plugins.config_secret_clear', '清除已保存的值')"
                   @click="clearSecret(field.key)"
                 >
                   {{ t('yaya.settings.plugins.config_clear', '清除') }}
-                </v-btn>
+                </KitButton>
               </div>
             </template>
             <!-- text：多行 -->
-            <v-textarea
+            <KitTextarea
               v-else-if="field.type === 'text'"
-              v-model="draft[field.key] as string"
+              :model-value="String(draft[field.key] ?? '')"
               :rows="4"
               :placeholder="field.placeholder ?? ''"
-              variant="outlined"
-              hide-details
-              auto-grow
+              class="w-100"
+              @update:model-value="draft[field.key] = $event"
             />
             <!-- string：单行 -->
-            <v-text-field
+            <KitTextField
               v-else-if="field.type === 'string'"
-              v-model="draft[field.key] as string"
+              :model-value="String(draft[field.key] ?? '')"
               :placeholder="field.placeholder ?? ''"
-              variant="outlined"
-              hide-details
+              class="w-100"
+              @update:model-value="draft[field.key] = $event"
             />
             <!-- number -->
-            <v-text-field
+            <KitTextField
               v-else-if="field.type === 'number'"
-              v-model.number="draft[field.key] as number"
+              :model-value="draft[field.key] as number"
+              numeric
               type="number"
               :min="field.min"
               :max="field.max"
               :step="field.step ?? 1"
               :placeholder="field.placeholder ?? ''"
-              variant="outlined"
-              hide-details
               class="config-number"
+              @update:model-value="draft[field.key] = Number($event)"
             />
             <!-- boolean -->
-            <v-switch
+            <KitSwitch
               v-else-if="field.type === 'boolean'"
               :model-value="draft[field.key] === true"
-              color="primary"
-              hide-details
-              density="compact"
-              @update:model-value="draft[field.key] = $event === true"
+              size="sm"
+              @update:model-value="draft[field.key] = $event"
             />
             <!-- select -->
-            <v-select
+            <KitSelect
               v-else
-              v-model="draft[field.key] as string"
+              :model-value="String(draft[field.key] ?? '')"
               :items="(field.options ?? []).map((o) => ({ title: o.label, value: o.value }))"
-              variant="outlined"
-              hide-details
+              class="w-100"
+              @update:model-value="draft[field.key] = String($event ?? '')"
             />
           </div>
         </div>
@@ -300,16 +297,15 @@ onMounted(async () => {
     </template>
 
     <div class="d-flex flex-wrap align-center ga-2 pb-2">
-      <v-btn
-        variant="elevated"
-        color="primary"
-        prepend-icon="mdi-content-save-outline"
+      <KitButton
+        variant="primary"
+        icon="mdi-content-save-outline"
         :disabled="!dirty || saving"
         :loading="saving"
         @click="save"
       >
         {{ t('yaya.settings.plugins.config_save', '保存配置') }}
-      </v-btn>
+      </KitButton>
       <SaveStatusText v-bind="statusProps" />
     </div>
   </div>

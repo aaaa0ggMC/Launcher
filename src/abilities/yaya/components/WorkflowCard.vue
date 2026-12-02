@@ -283,7 +283,7 @@ function toolColor(call: ToolCallItem): string | undefined {
       :title="open ? t('yaya.wf.collapse', '收起过程') : t('yaya.wf.expand', '展开过程')"
       @click="open = !open"
     >
-      <v-progress-circular v-if="blockLive" indeterminate size="16" width="2" color="primary" />
+      <v-icon v-if="blockLive" icon="mdi-loading" size="16" color="primary" class="wf-spin" />
       <v-icon
         v-else
         size="20"
@@ -398,12 +398,12 @@ function toolColor(call: ToolCallItem): string | undefined {
                 <span v-if="item.rec.calls?.length" class="wf-meta wf-sub-calls">{{
                   te('yaya.wf.sub_calls', { n: String(item.rec.calls.length) }, '{n} 次工具调用')
                 }}</span>
-                <v-progress-circular
+                <v-icon
                   v-if="item.rec.status === 'running'"
-                  indeterminate
+                  icon="mdi-loading"
                   size="12"
-                  width="2"
                   color="primary"
+                  class="wf-spin"
                 />
                 <span class="wf-spacer" />
                 <span v-if="item.rec.tokens" class="wf-meta wf-hide-narrow">
@@ -420,24 +420,22 @@ function toolColor(call: ToolCallItem): string | undefined {
                   :class="{ 'is-open': openDetails[item.key] }"
                 />
               </button>
-              <v-expand-transition>
-                <div
-                  v-if="openDetails[item.key] && (item.rec.detail || item.rec.calls?.length)"
-                  class="wf-sub"
-                >
-                  <!-- 带工具的子 Agent（runAgent）：它调用过的工具 -->
-                  <div v-if="item.rec.calls?.length" class="wf-tools">
-                    <ToolCallRow
-                      v-for="call in item.rec.calls"
-                      :key="call.id"
-                      :call="call"
-                      :awaiting-approval="false"
-                    />
-                  </div>
-                  <!-- eslint-disable-next-line vue/no-v-html -- markdown-it html:false 已转义原始 HTML -->
-                  <div v-if="item.rec.detail" class="wf-text" v-html="md(item.rec.detail)" />
+              <div
+                v-if="openDetails[item.key] && (item.rec.detail || item.rec.calls?.length)"
+                class="wf-sub"
+              >
+                <!-- 带工具的子 Agent（runAgent）：它调用过的工具 -->
+                <div v-if="item.rec.calls?.length" class="wf-tools">
+                  <ToolCallRow
+                    v-for="call in item.rec.calls"
+                    :key="call.id"
+                    :call="call"
+                    :awaiting-approval="false"
+                  />
                 </div>
-              </v-expand-transition>
+                <!-- eslint-disable-next-line vue/no-v-html -- markdown-it html:false 已转义原始 HTML -->
+                <div v-if="item.rec.detail" class="wf-text" v-html="md(item.rec.detail)" />
+              </div>
             </template>
           </li>
           <li v-if="items.length === 0" class="wf-item wf-empty">
@@ -450,6 +448,14 @@ function toolColor(call: ToolCallItem): string | undefined {
 </template>
 
 <style scoped>
+.wf-spin {
+  animation: wf-spin 0.9s linear infinite;
+}
+@keyframes wf-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
 .wf {
   border-radius: 12px;
   border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));

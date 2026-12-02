@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, ref } from 'vue'
 import { useI18n } from '../../../main/ui/i18n'
+import { KitButton } from '@ui/kit'
 import AbilityIcon from '@ui/components/AbilityIcon.vue'
 import type { MessageNode } from '../types'
 import type { ReactionItem } from './plugin-ui'
@@ -115,17 +116,16 @@ function onPanelPick(item: ReactionItem): void {
       <span v-else class="reaction-glyph">{{ reaction.key }}</span>
     </button>
 
-    <v-btn
-      icon
-      size="small"
-      variant="text"
+    <KitButton
+      icon-only
+      size="sm"
+      variant="ghost"
+      icon="mdi-emoticon-plus-outline"
       class="reaction-add"
       :title="t('yaya.react.add', '添加表情')"
       :aria-label="t('yaya.react.add', '添加表情')"
       @click="panelOpen = true"
-    >
-      <v-icon icon="mdi-emoticon-plus-outline" size="18" />
-    </v-btn>
+    />
 
     <EmojiPanel
       v-model="panelOpen"

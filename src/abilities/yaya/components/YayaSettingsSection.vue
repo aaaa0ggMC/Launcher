@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from '@ui/i18n'
+import { KitAlert, KitButton } from '@ui/kit'
 import {
   computed,
   inject,
@@ -594,21 +595,24 @@ onBeforeUnmount(() => {
   if (savedFadeTimer !== null) clearTimeout(savedFadeTimer)
   if (savedHideTimer !== null) clearTimeout(savedHideTimer)
 })
+function noticeVariant(color: string): 'info' | 'success' | 'warning' | 'error' {
+  if (color === 'success' || color === 'warning' || color === 'error') return color
+  return 'info'
+}
 </script>
 
 <template>
   <div ref="rootEl" class="yaya-settings pa-4" :class="{ 'yaya-settings--narrow': !wide }">
     <!-- 行内操作反馈 -->
-    <v-alert
+    <KitAlert
       v-if="actionNotice"
-      :color="actionNotice.color"
-      variant="tonal"
+      :tone="noticeVariant(actionNotice.color)"
       class="mb-4"
       closable
-      @click:close="actionNotice = null"
+      @close="actionNotice = null"
     >
       {{ actionNotice.text }}
-    </v-alert>
+    </KitAlert>
 
     <div v-if="config" class="settings-body">
       <!-- 宽屏：左侧竖向导航 + 右侧内容区 -->
@@ -651,11 +655,11 @@ onBeforeUnmount(() => {
           <div :key="layerKey" class="layer-wrap">
             <!-- 窄屏：分区页 / 详情页头部（第一层列表页不显示状态） -->
             <div v-if="!wide && layer > 0" class="layer-header d-flex align-center ga-2 py-2">
-              <v-btn variant="text" prepend-icon="mdi-chevron-left" @click="backLayer">
+              <KitButton variant="ghost" icon="mdi-chevron-left" @click="backLayer">
                 {{ t('yaya.settings.back', '返回') }}
-              </v-btn>
+              </KitButton>
               <span class="text-subtitle-1 font-weight-bold text-truncate">{{ layerTitle }}</span>
-              <v-spacer />
+              <div class="flex-grow-1" />
               <SaveStatusText v-bind="statusProps" />
             </div>
 

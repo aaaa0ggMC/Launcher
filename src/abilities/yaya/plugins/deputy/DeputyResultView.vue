@@ -88,22 +88,20 @@ function icon(r: Row): { icon: string; color?: string } {
           :class="{ 'is-open': open[i] }"
         />
       </button>
-      <v-expand-transition>
-        <div v-if="open[i]" class="dp-body">
-          <div class="dp-label">{{ t('yaya.deputy.view.task', '任务') }}</div>
-          <p class="dp-task">{{ r.task }}</p>
-          <div class="dp-label">{{ t('yaya.deputy.view.report', '报告') }}</div>
-          <p v-if="r.status === 'error'" class="dp-task text-error">{{ r.error }}</p>
-          <p v-else-if="r.status === 'stopped'" class="dp-task text-medium-emphasis">
-            {{ t('yaya.deputy.view.stopped', '已停止') }}
-          </p>
-          <!-- eslint-disable-next-line vue/no-v-html -- markdown-it html:false 已转义原始 HTML -->
-          <div v-else-if="r.report" class="md-body dp-report" v-html="md(r.report)" />
-          <p v-else class="dp-task text-medium-emphasis">
-            {{ t('yaya.deputy.view.empty', '（没有报告）') }}
-          </p>
-        </div>
-      </v-expand-transition>
+      <div v-if="open[i]" class="dp-body">
+        <div class="dp-label">{{ t('yaya.deputy.view.task', '任务') }}</div>
+        <p class="dp-task">{{ r.task }}</p>
+        <div class="dp-label">{{ t('yaya.deputy.view.report', '报告') }}</div>
+        <p v-if="r.status === 'error'" class="dp-task text-error">{{ r.error }}</p>
+        <p v-else-if="r.status === 'stopped'" class="dp-task text-medium-emphasis">
+          {{ t('yaya.deputy.view.stopped', '已停止') }}
+        </p>
+        <!-- eslint-disable-next-line vue/no-v-html -- markdown-it html:false 已转义原始 HTML -->
+        <div v-else-if="r.report" class="md-body dp-report" v-html="md(r.report)" />
+        <p v-else class="dp-task text-medium-emphasis">
+          {{ t('yaya.deputy.view.empty', '（没有报告）') }}
+        </p>
+      </div>
     </div>
   </div>
 </template>

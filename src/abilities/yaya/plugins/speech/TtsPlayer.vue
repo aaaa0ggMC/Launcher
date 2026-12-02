@@ -4,8 +4,9 @@
  * 手机：一颗胶囊（播放 / 暂停带进度环、倍速、展开、关闭），展开后才有上一段 / 下一段与标题；
  * 电脑：同一颗胶囊默认就展开，带标题、段落进度与跳段。
  */
-import { computed, inject, onBeforeUnmount, ref } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { Ref } from 'vue'
+import { KitButton, useKitSurface } from '@ui/kit'
 import { useI18n } from '@ui/i18n'
 import { setRate, skip, stop, toggle, tts } from './player'
 
@@ -20,7 +21,33 @@ const onMq = (e: MediaQueryListEvent): void => {
   narrow.value = e.matches
 }
 mq?.addEventListener('change', onMq)
-onBeforeUnmount(() => mq?.removeEventListener('change', onMq))
+
+const rateMenuOpen = ref(false)
+const rateWrapEl = ref<HTMLElement>()
+useKitSurface()
+
+function pickRate(r: number): void {
+  rateMenuOpen.value = false
+  setRate(r)
+}
+function onRateDocDown(e: PointerEvent): void {
+  if (!rateMenuOpen.value) return
+  if (rateWrapEl.value && !rateWrapEl.value.contains(e.target as Node)) {
+    rateMenuOpen.value = false
+  }
+}
+function onRateEsc(e: KeyboardEvent): void {
+  if (e.key === 'Escape' && rateMenuOpen.value) rateMenuOpen.value = false
+}
+onMounted(() => {
+  document.addEventListener('pointerdown', onRateDocDown)
+  window.addEventListener('keydown', onRateEsc)
+})
+onBeforeUnmount(() => {
+  mq?.removeEventListener('change', onMq)
+  document.removeEventListener('pointerdown', onRateDocDown)
+  window.removeEventListener('keydown', onRateEsc)
+})
 
 const expandedByUser = ref<boolean | null>(null)
 const expanded = computed(() => expandedByUser.value ?? !narrow.value)
@@ -71,7 +98,7 @@ const playLabel = computed(() =>
 
 <template>
   <div
-    class="tts-pill"
+    class="tts-pill kit-popover"
     :class="{ 'is-inline': inline, 'is-expanded': expanded, 'is-error': tts.status === 'error' }"
     role="region"
     :aria-label="t('yaya.speech.player.title', '朗读')"
@@ -100,12 +127,11 @@ const playLabel = computed(() =>
             :stroke-dashoffset="RING * (1 - overall / 100)"
           />
         </svg>
-        <v-progress-circular
+        <v-icon
           v-if="tts.status === 'loading'"
-          indeterminate
+          icon="mdi-loading"
           size="20"
-          width="2"
-          class="tts-play-icon"
+          class="tts-play-icon tts-spin"
         />
         <v-icon
           v-else
@@ -126,19 +152,21 @@ const playLabel = computed(() =>
       </div>
 
       <template v-if="expanded && tts.total > 1">
-        <v-btn
+        <KitButton
+          icon-only
+          size="sm"
+          variant="ghost"
           icon="mdi-skip-previous"
-          variant="text"
-          size="small"
           :disabled="tts.index === 0"
           :title="t('yaya.speech.player.prev', '上一段')"
           :aria-label="t('yaya.speech.player.prev', '上一段')"
           @click="skip(-1)"
         />
-        <v-btn
+        <KitButton
+          icon-only
+          size="sm"
+          variant="ghost"
           icon="mdi-skip-next"
-          variant="text"
-          size="small"
           :disabled="tts.index >= tts.total - 1"
           :title="t('yaya.speech.player.next', '下一段')"
           :aria-label="t('yaya.speech.player.next', '下一段')"
@@ -146,35 +174,38 @@ const playLabel = computed(() =>
         />
       </template>
 
-      <v-menu location="top" :close-on-content-click="true">
-        <template #activator="{ props: menuProps }">
+      <div ref="rateWrapEl" class="tts-rate-wrap">
+        <button
+          type="button"
+          class="tts-rate"
+          :aria-expanded="rateMenuOpen"
+          :title="t('yaya.speech.player.rate', '语速')"
+          :aria-label="`${t('yaya.speech.player.rate', '语速')}: ${tts.rate}×`"
+          @click="rateMenuOpen = !rateMenuOpen"
+        >
+          {{ tts.rate }}×
+        </button>
+        <div v-if="rateMenuOpen" class="tts-rate-pop kit-popover" role="menu">
           <button
-            v-bind="menuProps"
-            type="button"
-            class="tts-rate"
-            :title="t('yaya.speech.player.rate', '语速')"
-            :aria-label="`${t('yaya.speech.player.rate', '语速')}: ${tts.rate}×`"
-          >
-            {{ tts.rate }}×
-          </button>
-        </template>
-        <v-list density="compact" class="yaya-pop">
-          <v-list-item
             v-for="r in RATES"
             :key="r"
-            :active="Math.abs(r - tts.rate) < 0.01"
-            color="primary"
-            :title="`${r}×`"
-            @click="setRate(r)"
-          />
-        </v-list>
-      </v-menu>
+            type="button"
+            class="tts-rate-item"
+            :class="{ 'is-active': Math.abs(r - tts.rate) < 0.01 }"
+            role="menuitem"
+            @click="pickRate(r)"
+          >
+            {{ r }}×
+          </button>
+        </div>
+      </div>
 
-      <v-btn
+      <KitButton
         v-if="narrow"
+        icon-only
+        size="sm"
+        variant="ghost"
         :icon="expanded ? 'mdi-chevron-left' : 'mdi-chevron-right'"
-        variant="text"
-        size="small"
         :title="
           expanded ? t('yaya.speech.player.less', '收起') : t('yaya.speech.player.more', '展开')
         "
@@ -185,10 +216,11 @@ const playLabel = computed(() =>
       />
     </template>
 
-    <v-btn
+    <KitButton
+      icon-only
+      size="sm"
+      variant="ghost"
       icon="mdi-close"
-      variant="text"
-      size="small"
       :title="t('yaya.speech.player.stop', '停止朗读')"
       :aria-label="t('yaya.speech.player.stop', '停止朗读')"
       @click="stop"
@@ -197,6 +229,14 @@ const playLabel = computed(() =>
 </template>
 
 <style scoped>
+.tts-spin {
+  animation: tts-spin 0.9s linear infinite;
+}
+@keyframes tts-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
 .tts-pill {
   display: flex;
   align-items: center;
@@ -204,13 +244,45 @@ const playLabel = computed(() =>
   min-height: 56px;
   padding: 6px 6px 6px 6px;
   border-radius: 28px;
-  background: rgba(var(--v-theme-surface), var(--glass-a, 0.92));
-  backdrop-filter: blur(18px) saturate(1.2);
-  -webkit-backdrop-filter: blur(18px) saturate(1.2);
-  border: 1px solid rgba(var(--v-border-color), calc(var(--v-border-opacity) * 1.5));
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.22);
   color: rgb(var(--v-theme-on-surface));
   max-width: min(440px, calc(var(--app-vw, 100vw) - 32px));
+}
+.tts-rate-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+.tts-rate-pop {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  min-width: 72px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.tts-rate-item {
+  width: 100%;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: var(--kit-radius-sm, 6px);
+  background: transparent;
+  color: rgb(var(--v-theme-on-surface));
+  font: inherit;
+  font-size: 0.8125rem;
+  text-align: center;
+  cursor: pointer;
+}
+.tts-rate-item:hover {
+  background: rgba(var(--v-theme-on-surface), 0.08);
+}
+.tts-rate-item.is-active {
+  background: rgba(var(--v-theme-primary), 0.14);
+  color: rgb(var(--v-theme-primary));
+  font-weight: 600;
 }
 .tts-pill.is-inline {
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);

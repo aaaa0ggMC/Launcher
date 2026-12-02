@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from '@ui/i18n'
+import { KitAlert, KitButton, KitChip, KitProgress, KitSwitch } from '@ui/kit'
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 import type { PluginInfo } from '../../services/plugins/types'
@@ -111,12 +112,12 @@ function statusText(server: McpServerConfig): string {
   return t('yaya.settings.plugins.status_idle', '未连接')
 }
 
-function statusColor(server: McpServerConfig): string | undefined {
+function statusColor(server: McpServerConfig): 'error' | 'info' | 'success' | 'neutral' {
   const state = pluginOf(server)?.status.state
   if (state === 'error') return 'error'
   if (state === 'connecting') return 'info'
   if (state === 'ready') return 'success'
-  return undefined
+  return 'neutral'
 }
 
 function transportLabel(server: McpServerConfig): string {
@@ -177,7 +178,7 @@ function doDeleteServer(server: McpServerConfig): void {
 
 <template>
   <div ref="rootEl" class="mcp-panel d-flex flex-column ga-3">
-    <div class="d-flex flex-wrap align-center ga-2">
+    <div class="d-flex flex-wrap align-center justify-space-between ga-2">
       <div class="text-caption text-medium-emphasis mcp-desc">
         {{
           assistantScope
@@ -191,35 +192,26 @@ function doDeleteServer(server: McpServerConfig): void {
               )
         }}
       </div>
-      <v-spacer />
-      <v-btn
-        v-if="!assistantScope"
-        color="primary"
-        variant="tonal"
-        prepend-icon="mdi-plus"
-        @click="openEditor('new')"
-      >
+      <KitButton v-if="!assistantScope" variant="tonal" icon="mdi-plus" @click="openEditor('new')">
         {{ t('yaya.settings.plugins.mcp_add', '添加服务器') }}
-      </v-btn>
+      </KitButton>
     </div>
 
-    <v-alert
+    <KitAlert
       v-if="notice"
-      :color="notice.error ? 'error' : 'success'"
-      variant="tonal"
-      density="compact"
+      :tone="notice.error ? 'error' : 'success'"
       closable
-      @click:close="notice = null"
+      @close="notice = null"
     >
       {{ notice.text }}
-    </v-alert>
+    </KitAlert>
 
     <!-- 初次加载（一份数据都没有）才用整块 loader；有数据时后台刷新不走这里 -->
     <div
       v-if="loading && servers.length === 0"
       class="d-flex flex-column align-center justify-center ga-2 py-6 text-medium-emphasis"
     >
-      <v-progress-circular indeterminate color="primary" size="24" width="2" />
+      <v-icon icon="mdi-loading" color="primary" size="24" class="mcp-spin" />
       <span class="text-body-2">
         {{ t('yaya.settings.plugins.loading', '正在加载插件列表…') }}
       </span>
@@ -239,7 +231,7 @@ function doDeleteServer(server: McpServerConfig): void {
     -->
     <div v-else class="server-cards d-flex flex-column ga-2">
       <div v-if="loading" class="refresh-line" aria-hidden="true">
-        <v-progress-linear indeterminate color="primary" height="2" />
+        <KitProgress indeterminate :height="2" />
       </div>
       <span v-if="loading" class="sr-only">
         {{ t('yaya.settings.plugins.mcp_refreshing', '正在刷新…') }}
@@ -258,10 +250,12 @@ function doDeleteServer(server: McpServerConfig): void {
             {{ server.name }}
           </span>
           <span class="card-meta d-flex align-center flex-wrap ga-2">
-            <v-chip variant="tonal" class="chip-pad">{{ transportLabel(server) }}</v-chip>
-            <v-chip variant="tonal" :color="statusColor(server)" class="chip-pad">
+            <KitChip size="inline" tone="neutral" variant="soft" class="chip-pad">
+              {{ transportLabel(server) }}
+            </KitChip>
+            <KitChip size="inline" variant="soft" :tone="statusColor(server)" class="chip-pad">
               {{ statusText(server) }}
-            </v-chip>
+            </KitChip>
           </span>
           <span class="head-grow" />
           <!-- 开关带文字标签，卡片本身不是按钮，点开关不会误进详情 -->
@@ -269,11 +263,9 @@ function doDeleteServer(server: McpServerConfig): void {
             <span class="switch-label text-caption">
               {{ t('yaya.settings.plugins.enable_plugin', '启用该插件') }}
             </span>
-            <v-switch
+            <KitSwitch
               :model-value="serverOn(server)"
-              color="primary"
-              hide-details
-              density="compact"
+              size="sm"
               :title="
                 te(
                   'yaya.settings.plugins.mcp_toggle_named',
@@ -288,7 +280,7 @@ function doDeleteServer(server: McpServerConfig): void {
                   '启用服务器 {name}'
                 )
               "
-              @update:model-value="toggleServer(server, $event === true)"
+              @update:model-value="toggleServer(server, $event)"
             />
           </div>
         </div>
@@ -300,17 +292,17 @@ function doDeleteServer(server: McpServerConfig): void {
 
         <!-- 操作区与信息区分开：详情 / 编辑 + 删除 -->
         <div class="card-foot d-flex flex-wrap align-center ga-2">
-          <v-btn
-            variant="text"
-            prepend-icon="mdi-connection"
+          <KitButton
+            variant="ghost"
+            icon="mdi-connection"
             @click="emit('selectPlugin', `mcp-${server.id}`)"
           >
             {{ t('yaya.settings.plugins.mcp_details', '详情') }}
-          </v-btn>
-          <v-btn
+          </KitButton>
+          <KitButton
             v-if="!assistantScope"
-            variant="text"
-            prepend-icon="mdi-pencil-outline"
+            variant="ghost"
+            icon="mdi-pencil-outline"
             @click="openEditor(server.id)"
           >
             {{
@@ -318,20 +310,22 @@ function doDeleteServer(server: McpServerConfig): void {
                 ? t('yaya.settings.plugins.mcp_edit_short', '编辑')
                 : t('yaya.settings.plugins.edit', '编辑服务器')
             }}
-          </v-btn>
-          <v-spacer />
+          </KitButton>
+          <span class="foot-spacer" />
           <template v-if="!assistantScope && confirmDeleteId === server.id">
-            <v-btn variant="text" color="error" @click="doDeleteServer(server)">
+            <KitButton variant="danger" @click="doDeleteServer(server)">
               {{ t('yaya.settings.delete_confirm', '确认删除？') }}
-            </v-btn>
-            <v-btn variant="text" @click="confirmDeleteId = null">
+            </KitButton>
+            <KitButton variant="ghost" @click="confirmDeleteId = null">
               {{ t('yaya.settings.cancel', '取消') }}
-            </v-btn>
+            </KitButton>
           </template>
-          <v-btn
+          <KitButton
             v-else-if="!assistantScope"
+            icon-only
+            size="sm"
+            variant="ghost"
             icon="mdi-delete-outline"
-            size="small"
             :title="t('yaya.settings.plugins.mcp_delete', '删除该服务器')"
             :aria-label="t('yaya.settings.plugins.mcp_delete', '删除该服务器')"
             @click="confirmDeleteId = server.id"
@@ -461,12 +455,26 @@ function doDeleteServer(server: McpServerConfig): void {
   grid-column: 3;
   grid-row: 1;
 }
+.foot-spacer {
+  flex: 1 1 auto;
+}
+
+.mcp-spin {
+  animation: yaya-mcp-spin 0.9s linear infinite;
+}
+
+@keyframes yaya-mcp-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .server-card--compact .head-grow,
 .server-card--compact .switch-label,
-.server-card--compact .card-foot :deep(.v-spacer) {
+.server-card--compact .foot-spacer {
   display: none;
 }
-.server-card--compact .card-foot > :deep(.v-btn:last-child) {
+.server-card--compact .card-foot > :last-child {
   margin-left: auto;
 }
 
@@ -483,22 +491,26 @@ function doDeleteServer(server: McpServerConfig): void {
   overflow-wrap: anywhere;
 }
 
-.server-card--compact :deep(.v-btn) {
-  --v-btn-height: 48px;
+.server-card--compact :deep(.kit-btn) {
+  min-height: 48px;
 }
 
-.server-card--compact :deep(.v-switch) {
-  --v-selection-control-size: 48px;
+.server-card--compact :deep(.kit-switch) {
+  min-width: 48px;
+  min-height: 48px;
+  justify-content: center;
 }
 
 /* 触屏设备：按钮 / 开关的触摸热区不小于 48px */
 @media (pointer: coarse) {
-  .server-card :deep(.v-btn) {
-    --v-btn-height: 48px;
+  .server-card :deep(.kit-btn) {
+    min-height: 48px;
   }
 
-  .server-card :deep(.v-switch) {
-    --v-selection-control-size: 48px;
+  .server-card :deep(.kit-switch) {
+    min-width: 48px;
+    min-height: 48px;
+    justify-content: center;
   }
 }
 </style>

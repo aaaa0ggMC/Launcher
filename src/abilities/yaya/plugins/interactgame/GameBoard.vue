@@ -11,6 +11,7 @@
  * （下一次走子/流式更新会把它带回来）。
  */
 import { computed, inject, ref } from 'vue'
+import { KitButton } from '@ui/kit'
 import { useI18n } from '../../../../main/ui/i18n'
 import { gameView, pendingCell } from './state'
 
@@ -116,10 +117,11 @@ function dismiss(): void {
         <v-icon :icon="statusIcon" size="16" />
         <span>{{ status }}</span>
       </div>
-      <v-btn
+      <KitButton
+        icon-only
+        size="sm"
+        variant="ghost"
         icon="mdi-close"
-        variant="text"
-        size="x-small"
         :title="t('yaya.input.collapse', '收起')"
         :aria-label="t('yaya.input.collapse', '收起')"
         @click="dismiss"
@@ -148,7 +150,7 @@ function dismiss(): void {
         :aria-label="te('yaya.game.cell', { n: String(i + 1) }, '第 {n} 格')"
         @click="play(i)"
       >
-        <v-progress-circular v-if="pending === i" :size="22" width="2" indeterminate />
+        <v-icon v-if="pending === i" icon="mdi-loading" size="22" class="gboard-spin" />
         <span v-else-if="c !== '.'">{{ c }}</span>
       </button>
     </div>
@@ -161,6 +163,14 @@ function dismiss(): void {
 </template>
 
 <style scoped>
+.gboard-spin {
+  animation: gboard-spin 0.9s linear infinite;
+}
+@keyframes gboard-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
 .gboard {
   display: flex;
   flex-direction: column;

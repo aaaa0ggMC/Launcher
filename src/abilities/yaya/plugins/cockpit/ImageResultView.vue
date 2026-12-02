@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, inject, onMounted, ref, watch } from 'vue'
 import type { Ref } from 'vue'
+import { KitButton, KitModal } from '@ui/kit'
 import { useI18n } from '@ui/i18n'
 import type { ToolViewProps } from '../../components/plugin-ui'
 import { assetUrl } from '../../components/asset-url'
@@ -59,30 +60,11 @@ const zoomOpen = computed({
 })
 const canPrev = computed(() => (zoom.value ?? 0) > 0)
 const canNext = computed(() => (zoom.value ?? -1) < uris.value.length - 1)
-const closeZoom = (): void => {
-  zoom.value = null
-}
 const stepZoom = (delta: number): void => {
   if (zoom.value === null) return
   const next = zoom.value + delta
   if (next >= 0 && next < uris.value.length) zoom.value = next
 }
-
-/** 窄屏（手机）对话框全屏；与全站断点一致，用 matchMedia 而非 useDisplay */
-const narrow = ref(false)
-let narrowMql: MediaQueryList | null = null
-function onNarrowChange(e: MediaQueryListEvent): void {
-  narrow.value = e.matches
-}
-onMounted(() => {
-  narrowMql = window.matchMedia('(max-width: 720px)')
-  narrow.value = narrowMql.matches
-  narrowMql.addEventListener('change', onNarrowChange)
-})
-onBeforeUnmount(() => {
-  narrowMql?.removeEventListener('change', onNarrowChange)
-  narrowMql = null
-})
 </script>
 
 <template>
@@ -125,67 +107,50 @@ onBeforeUnmount(() => {
       {{ t('yaya.plugin.cockpit.images_empty', '没有图片') }}
     </div>
 
-    <v-dialog v-model="zoomOpen" :fullscreen="narrow" max-width="960" scrollable>
-      <v-card class="img-zoom">
-        <div class="img-zoom-bar">
-          <span class="img-zoom-label">{{ labelOf(zoom ?? 0) }}</span>
-          <span v-if="uris.length > 1" class="text-caption text-medium-emphasis">
-            {{ (zoom ?? 0) + 1 }} / {{ uris.length }}
-          </span>
-          <v-spacer />
-          <div class="d-flex align-center ga-1">
-            <v-btn
-              v-if="uris.length > 1"
-              icon
-              size="small"
-              variant="text"
-              density="comfortable"
-              :disabled="!canPrev"
-              :title="t('yaya.plugin.cockpit.image_prev', '上一张')"
-              :aria-label="t('yaya.plugin.cockpit.image_prev', '上一张')"
-              @click="stepZoom(-1)"
-            >
-              <v-icon icon="mdi-chevron-left" size="20" />
-            </v-btn>
-            <v-btn
-              v-if="uris.length > 1"
-              icon
-              size="small"
-              variant="text"
-              density="comfortable"
-              :disabled="!canNext"
-              :title="t('yaya.plugin.cockpit.image_next', '下一张')"
-              :aria-label="t('yaya.plugin.cockpit.image_next', '下一张')"
-              @click="stepZoom(1)"
-            >
-              <v-icon icon="mdi-chevron-right" size="20" />
-            </v-btn>
-            <v-btn
-              icon
-              size="small"
-              variant="text"
-              density="comfortable"
-              :title="t('yaya.close', '关闭')"
-              :aria-label="t('yaya.close', '关闭')"
-              @click="closeZoom"
-            >
-              <v-icon icon="mdi-close" size="20" />
-            </v-btn>
-          </div>
-        </div>
-        <div class="img-zoom-body">
-          <img
-            v-if="zoom !== null && previews[uris[zoom] ?? '']"
-            :src="previews[uris[zoom] ?? '']"
-            :alt="labelOf(zoom ?? 0)"
-            class="img-zoom-img"
+    <KitModal
+      v-model="zoomOpen"
+      :max-width="960"
+      :title="labelOf(zoom ?? 0)"
+      :subtitle="uris.length > 1 ? `${(zoom ?? 0) + 1} / ${uris.length}` : undefined"
+    >
+      <template #header>
+        <div class="d-flex align-center ga-1 flex-shrink-0">
+          <KitButton
+            v-if="uris.length > 1"
+            icon-only
+            size="sm"
+            variant="ghost"
+            icon="mdi-chevron-left"
+            :disabled="!canPrev"
+            :title="t('yaya.plugin.cockpit.image_prev', '上一张')"
+            :aria-label="t('yaya.plugin.cockpit.image_prev', '上一张')"
+            @click="stepZoom(-1)"
           />
-          <span v-else class="text-caption text-medium-emphasis">
-            {{ t('yaya.plugin.cockpit.image_failed', '图片预览不可用') }}
-          </span>
+          <KitButton
+            v-if="uris.length > 1"
+            icon-only
+            size="sm"
+            variant="ghost"
+            icon="mdi-chevron-right"
+            :disabled="!canNext"
+            :title="t('yaya.plugin.cockpit.image_next', '下一张')"
+            :aria-label="t('yaya.plugin.cockpit.image_next', '下一张')"
+            @click="stepZoom(1)"
+          />
         </div>
-      </v-card>
-    </v-dialog>
+      </template>
+      <div class="img-zoom-body">
+        <img
+          v-if="zoom !== null && previews[uris[zoom] ?? '']"
+          :src="previews[uris[zoom] ?? '']"
+          :alt="labelOf(zoom ?? 0)"
+          class="img-zoom-img"
+        />
+        <span v-else class="text-caption text-medium-emphasis">
+          {{ t('yaya.plugin.cockpit.image_failed', '图片预览不可用') }}
+        </span>
+      </div>
+    </KitModal>
   </div>
 </template>
 

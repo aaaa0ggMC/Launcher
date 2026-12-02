@@ -5,6 +5,7 @@
  * 桌面放在输入框上方的弹出菜单里，窄屏 / 触屏放在底部弹层里（外壳由 ChatInputBox 决定）。
  */
 import { computed } from 'vue'
+import { KitSwitch } from '@ui/kit'
 import type { InputMenuAction } from './plugin-input'
 
 const props = defineProps<{
@@ -53,35 +54,34 @@ function isDisabled(a: InputMenuAction): boolean {
         <span class="plus-tile-label">{{ a.label }}</span>
       </button>
     </div>
-    <v-list v-if="items.length" density="comfortable" class="plus-items bg-transparent pa-0">
-      <v-list-item
+    <div v-if="items.length" class="plus-items d-flex flex-column ga-1">
+      <button
         v-for="a in items"
         :key="a.id"
-        :prepend-icon="a.icon"
+        type="button"
+        class="plus-item"
         :disabled="isDisabled(a)"
-        rounded="lg"
         :aria-pressed="a.active ? isActive(a) : undefined"
         @pointerdown.prevent="a.prepare?.()"
         @click="emit('run', a)"
       >
-        <v-list-item-title>{{ a.label }}</v-list-item-title>
-        <v-list-item-subtitle v-if="a.description" class="plus-item-desc">
-          {{ a.description }}
-        </v-list-item-subtitle>
-        <template v-if="a.active" #append>
-          <v-switch
-            :model-value="isActive(a)"
-            color="primary"
-            density="compact"
-            hide-details
-            inset
-            tabindex="-1"
-            aria-hidden="true"
-            class="pointer-events-none"
-          />
-        </template>
-      </v-list-item>
-    </v-list>
+        <v-icon :icon="a.icon" size="20" class="flex-shrink-0" />
+        <div class="min-w-0 flex-grow-1 text-left">
+          <div class="text-body-2 font-weight-medium">{{ a.label }}</div>
+          <div v-if="a.description" class="text-caption text-medium-emphasis plus-item-desc">
+            {{ a.description }}
+          </div>
+        </div>
+        <KitSwitch
+          v-if="a.active"
+          :model-value="isActive(a)"
+          size="sm"
+          tabindex="-1"
+          aria-hidden="true"
+          class="pointer-events-none flex-shrink-0"
+        />
+      </button>
+    </div>
   </div>
 </template>
 
@@ -146,6 +146,25 @@ function isDisabled(a: InputMenuAction): boolean {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.plus-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: rgb(var(--v-theme-on-surface));
+  cursor: pointer;
+}
+.plus-item:hover:not(:disabled) {
+  background: rgba(var(--v-theme-on-surface), 0.08);
+}
+.plus-item:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 .plus-item-desc {
   white-space: normal;

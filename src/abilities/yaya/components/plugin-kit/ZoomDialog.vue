@@ -6,6 +6,7 @@
  */
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Ref } from 'vue'
+import { KitButton, useKitSurface } from '@ui/kit'
 import { useI18n } from '@ui/i18n'
 
 const props = withDefaults(
@@ -93,11 +94,28 @@ function onWheel(e: WheelEvent): void {
   zoomBy(e.deltaY < 0 ? 1.12 : 1 / 1.12)
 }
 
-onMounted(() => {
-  stage.value?.addEventListener('wheel', onWheel, { passive: false })
+watch(stage, (el, prev) => {
+  prev?.removeEventListener('wheel', onWheel)
+  el?.addEventListener('wheel', onWheel, { passive: false })
 })
+function onEscapeKey(e: KeyboardEvent): void {
+  if (e.key === 'Escape') open.value = false
+}
+watch(
+  open,
+  (v) => {
+    if (v) {
+      resetView()
+      window.addEventListener('keydown', onEscapeKey)
+    } else {
+      window.removeEventListener('keydown', onEscapeKey)
+    }
+  },
+  { immediate: true }
+)
 onBeforeUnmount(() => {
   stage.value?.removeEventListener('wheel', onWheel)
+  window.removeEventListener('keydown', onEscapeKey)
   pointers.clear()
 })
 
@@ -105,9 +123,6 @@ const imgStyle = computed(() => ({
   transform: `translate(${tx.value}px, ${ty.value}px) scale(${scale.value})`
 }))
 
-watch(open, (v) => {
-  if (v) resetView()
-})
 watch(
   () => props.src,
   () => resetView()
@@ -128,103 +143,120 @@ onBeforeUnmount(() => {
   narrowMql?.removeEventListener('change', onNarrowChange)
   narrowMql = null
 })
+
+useKitSurface()
 </script>
 
 <template>
-  <v-dialog
-    v-model="open"
-    :fullscreen="narrow"
-    max-width="1200"
-    content-class="diagram-zoom"
-    scrim="rgba(0, 0, 0, 0.9)"
-  >
-    <v-card class="diagram-zoom-card" flat>
-      <div class="diagram-zoom-bar">
-        <span class="text-caption text-medium-emphasis">{{ Math.round(scale * 100) }}%</span>
-        <v-spacer />
-        <v-btn
-          icon
-          size="small"
-          variant="text"
-          density="comfortable"
-          :title="t('yaya.diagram.zoom_in', '放大')"
-          :aria-label="t('yaya.diagram.zoom_in', '放大')"
-          @click="zoomBy(1.2)"
-        >
-          <v-icon icon="mdi-magnify-plus-outline" size="20" />
-        </v-btn>
-        <v-btn
-          icon
-          size="small"
-          variant="text"
-          density="comfortable"
-          :title="t('yaya.diagram.zoom_out', '缩小')"
-          :aria-label="t('yaya.diagram.zoom_out', '缩小')"
-          @click="zoomBy(1 / 1.2)"
-        >
-          <v-icon icon="mdi-magnify-minus-outline" size="20" />
-        </v-btn>
-        <v-btn
-          icon
-          size="small"
-          variant="text"
-          density="comfortable"
-          :title="t('yaya.diagram.zoom_reset', '重置视图')"
-          :aria-label="t('yaya.diagram.zoom_reset', '重置视图')"
-          @click="resetView"
-        >
-          <v-icon icon="mdi-refresh" size="20" />
-        </v-btn>
-        <v-btn
-          icon
-          size="small"
-          variant="text"
-          density="comfortable"
-          :title="t('yaya.diagram.zoom_close', '关闭')"
-          :aria-label="t('yaya.diagram.zoom_close', '关闭')"
-          @click="open = false"
-        >
-          <v-icon icon="mdi-close" size="20" />
-        </v-btn>
-      </div>
-
+  <Teleport to="body">
+    <div v-if="open" class="diagram-zoom-scrim" @click.self="open = false">
       <div
-        ref="stage"
-        class="diagram-zoom-stage"
-        @pointerdown="onPointerDown"
-        @pointermove="onPointerMove"
-        @pointerup="onPointerUp"
-        @pointercancel="onPointerUp"
-        @dblclick="resetView"
+        :class="['diagram-zoom', 'diagram-zoom-card', 'kit-popover', { 'is-narrow': narrow }]"
+        role="dialog"
+        aria-modal="true"
       >
-        <img
-          v-if="src"
-          :src="src"
-          :alt="alt"
-          class="diagram-zoom-img"
-          :style="imgStyle"
-          draggable="false"
-        />
-      </div>
+        <div class="diagram-zoom-bar">
+          <span class="text-caption text-medium-emphasis">{{ Math.round(scale * 100) }}%</span>
+          <div class="flex-grow-1" />
+          <KitButton
+            icon-only
+            size="sm"
+            variant="ghost"
+            icon="mdi-magnify-plus-outline"
+            :title="t('yaya.diagram.zoom_in', '放大')"
+            :aria-label="t('yaya.diagram.zoom_in', '放大')"
+            @click="zoomBy(1.2)"
+          />
+          <KitButton
+            icon-only
+            size="sm"
+            variant="ghost"
+            icon="mdi-magnify-minus-outline"
+            :title="t('yaya.diagram.zoom_out', '缩小')"
+            :aria-label="t('yaya.diagram.zoom_out', '缩小')"
+            @click="zoomBy(1 / 1.2)"
+          />
+          <KitButton
+            icon-only
+            size="sm"
+            variant="ghost"
+            icon="mdi-refresh"
+            :title="t('yaya.diagram.zoom_reset', '重置视图')"
+            :aria-label="t('yaya.diagram.zoom_reset', '重置视图')"
+            @click="resetView"
+          />
+          <KitButton
+            icon-only
+            size="sm"
+            variant="ghost"
+            icon="mdi-close"
+            :title="t('yaya.diagram.zoom_close', '关闭')"
+            :aria-label="t('yaya.diagram.zoom_close', '关闭')"
+            @click="open = false"
+          />
+        </div>
 
-      <div class="diagram-zoom-hint text-caption text-medium-emphasis">
-        {{ t('yaya.diagram.zoom_hint', '滚轮 / 双指缩放，拖动平移') }}
+        <div
+          ref="stage"
+          class="diagram-zoom-stage"
+          @pointerdown="onPointerDown"
+          @pointermove="onPointerMove"
+          @pointerup="onPointerUp"
+          @pointercancel="onPointerUp"
+          @dblclick="resetView"
+        >
+          <img
+            v-if="src"
+            :src="src"
+            :alt="alt"
+            class="diagram-zoom-img"
+            :style="imgStyle"
+            draggable="false"
+          />
+        </div>
+
+        <div class="diagram-zoom-hint text-caption text-medium-emphasis">
+          {{ t('yaya.diagram.zoom_hint', '滚轮 / 双指缩放，拖动平移') }}
+        </div>
       </div>
-    </v-card>
-  </v-dialog>
+    </div>
+  </Teleport>
 </template>
 
 <style scoped>
+.diagram-zoom-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 2500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.72);
+}
 .diagram-zoom-card {
   display: flex;
   flex-direction: column;
-  height: 100%;
-  background: rgb(var(--v-theme-surface));
+  width: min(1200px, 100%);
+  height: calc(var(--app-vh, 100vh) - 32px);
+  max-height: calc(var(--app-vh, 100vh) - 32px);
+  border-radius: var(--kit-radius-lg, 14px);
+  overflow: hidden;
   color: rgb(var(--v-theme-on-surface));
+}
+.diagram-zoom-card.is-narrow {
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+  border-radius: 0;
+}
+.diagram-zoom-scrim:has(.diagram-zoom-card.is-narrow) {
+  padding: 0;
 }
 .diagram-zoom-bar {
   display: flex;
   align-items: center;
+  gap: 4px;
   flex: 0 0 auto;
   padding: 8px 8px 8px 14px;
 }
@@ -251,15 +283,5 @@ onBeforeUnmount(() => {
   flex: 0 0 auto;
   padding: 6px 14px 12px;
   text-align: center;
-}
-</style>
-
-<!-- v-dialog 内容 teleport 到 <body>，高度必须在 scoped 之外写；
-      尺寸用 --app-vh（手机上 100vh 比可见区域高，对话框会顶出屏幕） -->
-<style>
-.v-dialog > .diagram-zoom {
-  height: calc(var(--app-vh) - 32px);
-  max-height: calc(var(--app-vh) - 32px);
-  display: flex;
 }
 </style>

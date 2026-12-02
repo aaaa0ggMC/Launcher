@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, inject, ref } from 'vue'
+import { KitButton, KitSelect, KitSwitch, KitTextField } from '@ui/kit'
 import { useI18n } from '../../../../main/ui/i18n'
 import type { PluginSettingsViewProps } from '../../components/plugin-ui'
 import {
@@ -135,70 +136,53 @@ async function save(): Promise<void> {
 
     <div v-for="r in rows" :key="r._key" class="inst-card">
       <div class="inst-head">
-        <v-switch
-          v-model="r.enabled"
-          color="primary"
-          density="compact"
-          hide-details
-          :label="t('yaya.info.enabled', '启用')"
-        />
+        <KitSwitch v-model="r.enabled" :label="t('yaya.info.enabled', '启用')" />
         <span class="type-chip text-medium-emphasis">{{ typeLabel(r.type) }}</span>
-        <v-spacer />
-        <v-btn
-          icon
-          size="small"
-          variant="text"
+        <div class="flex-grow-1" />
+        <KitButton
+          icon-only
+          size="sm"
+          variant="ghost"
+          icon="mdi-delete-outline"
           :title="t('yaya.info.delete', '删除这个渠道')"
           :aria-label="t('yaya.info.delete', '删除这个渠道')"
           @click="remove(r._key)"
-        >
-          <v-icon icon="mdi-delete-outline" size="18" />
-        </v-btn>
+        />
       </div>
 
       <div class="inst-row">
-        <v-text-field
+        <KitTextField
           v-model="r.name"
+          size="sm"
           :label="t('yaya.info.name', '名字（AI 点名用）')"
-          variant="outlined"
-          density="compact"
-          hide-details="auto"
-          :error-messages="rowError(r) ? [rowError(r)] : []"
+          :error="rowError(r)"
         />
-        <v-select
+        <KitSelect
           v-model="r.type"
+          size="sm"
           :items="typeItems"
           :label="t('yaya.info.type', '类型')"
-          variant="outlined"
-          density="compact"
-          hide-details
         />
       </div>
 
-      <v-text-field
+      <KitTextField
         v-model="r.template"
+        size="sm"
         :label="t('yaya.info.template', 'URL 模板（留空用类型默认）')"
         :placeholder="defaultTemplate(r.type)"
-        variant="outlined"
-        density="compact"
-        hide-details
       />
 
       <div class="inst-row">
-        <v-text-field
+        <KitTextField
           v-model="r.params"
+          size="sm"
           :label="t('yaya.info.params', '附加参数')"
           placeholder="language=zh&limit=3"
-          variant="outlined"
-          density="compact"
-          hide-details
         />
-        <v-text-field
+        <KitTextField
           v-model="r.note"
+          size="sm"
           :label="t('yaya.info.note', '说明（可选，给 AI 看）')"
-          variant="outlined"
-          density="compact"
-          hide-details
         />
       </div>
 
@@ -208,19 +192,18 @@ async function save(): Promise<void> {
     </div>
 
     <div class="inst-actions">
-      <v-btn variant="text" prepend-icon="mdi-plus" @click="add">
+      <KitButton variant="ghost" icon="mdi-plus" @click="add">
         {{ t('yaya.info.add', '添加渠道') }}
-      </v-btn>
-      <v-spacer />
-      <v-btn
-        color="primary"
-        variant="flat"
+      </KitButton>
+      <div class="flex-grow-1" />
+      <KitButton
+        variant="primary"
         :loading="status === 'saving'"
         :disabled="status === 'saving'"
         @click="save"
       >
         {{ t('yaya.info.save', '保存') }}
-      </v-btn>
+      </KitButton>
     </div>
 
     <div v-if="status === 'saved'" class="save-ok">

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, inject, onMounted, ref } from 'vue'
+import { KitButton } from '@ui/kit'
 import { useI18n } from '../../../main/ui/i18n'
 import { vLongPress, type LongPressPoint } from '../../../main/ui/directives/long-press'
 import type { MessageNode, YayaProfile } from '../types'
@@ -177,29 +178,30 @@ function openPreview(id: string): void {
     <component :is="reactionBar" v-if="reactionBar" :node="message" />
 
     <div class="user-actions">
-      <v-btn
-        icon
-        variant="text"
-        density="comfortable"
+      <KitButton
+        icon-only
+        size="sm"
+        variant="ghost"
+        :icon="copied ? 'mdi-check' : 'mdi-content-copy'"
         :title="copied ? t('yaya.copied', '已复制') : t('yaya.copy', '复制')"
         :aria-label="t('yaya.copy', '复制')"
         @click="copy"
-      >
-        <v-icon :icon="copied ? 'mdi-check' : 'mdi-content-copy'" size="20" />
-      </v-btn>
-      <v-btn
+      />
+      <KitButton
+        icon-only
+        size="sm"
+        variant="ghost"
         icon="mdi-pencil-outline"
-        variant="text"
-        density="comfortable"
         :disabled="busy"
         :title="t('yaya.edit', '编辑并重新发送')"
         :aria-label="t('yaya.edit', '编辑并重新发送')"
         @click="emit('edit')"
       />
-      <v-btn
+      <KitButton
+        icon-only
+        size="sm"
+        variant="ghost"
         icon="mdi-dots-horizontal"
-        variant="text"
-        density="comfortable"
         :title="t('yaya.more', '更多')"
         :aria-label="t('yaya.more', '更多')"
         @click="(e: MouseEvent) => openMenu(e.clientX, e.clientY, 'button')"

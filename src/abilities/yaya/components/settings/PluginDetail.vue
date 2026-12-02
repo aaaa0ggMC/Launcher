@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from '@ui/i18n'
+import { KitButton, KitChip, KitDivider, KitSwitch } from '@ui/kit'
 import { computed, inject, ref } from 'vue'
 import type { Ref } from 'vue'
 import type { PluginGroupInfo, PluginInfo } from '../../services/plugins/types'
@@ -60,10 +61,10 @@ function statusText(plugin: PluginInfo): string {
   return t('yaya.settings.plugins.status_ready', '就绪')
 }
 
-function statusColor(plugin: PluginInfo): string | undefined {
+function statusColor(plugin: PluginInfo): 'error' | 'info' | 'neutral' | 'success' {
   if (plugin.status.state === 'error') return 'error'
   if (plugin.status.state === 'connecting') return 'info'
-  if (plugin.status.state === 'idle') return undefined
+  if (plugin.status.state === 'idle') return 'neutral'
   return 'success'
 }
 
@@ -107,15 +108,15 @@ function onDocsClick(ev: MouseEvent): void {
 
 <template>
   <div class="plugin-detail d-flex flex-column ga-4">
-    <v-btn
+    <KitButton
       v-if="!hideBack"
-      variant="text"
-      prepend-icon="mdi-chevron-left"
+      variant="ghost"
+      icon="mdi-chevron-left"
       class="align-self-start"
       @click="emit('back')"
     >
       {{ t('yaya.settings.plugins.back', '返回插件列表') }}
-    </v-btn>
+    </KitButton>
 
     <!-- 标题行：图标 / 名称 / 类型 / 状态 / 启用开关 -->
     <div class="detail-head d-flex flex-wrap align-center ga-3">
@@ -126,36 +127,33 @@ function onDocsClick(ev: MouseEvent): void {
         class="flex-shrink-0"
       />
       <span class="text-h6 font-weight-bold min-w-0 detail-title">{{ plugin.label }}</span>
-      <v-chip variant="tonal" class="chip-pad flex-shrink-0">
+      <KitChip size="inline" tone="neutral" variant="soft" class="chip-pad flex-shrink-0">
         {{ kindLabel(plugin) }}
-      </v-chip>
-      <v-chip
+      </KitChip>
+      <KitChip
         v-if="plugin.status.state !== 'ready'"
-        variant="tonal"
-        :color="statusColor(plugin)"
+        size="inline"
+        variant="soft"
+        :tone="statusColor(plugin)"
         class="chip-pad flex-shrink-0"
       >
-        <v-progress-circular
+        <v-icon
           v-if="plugin.status.state === 'connecting'"
-          indeterminate
+          icon="mdi-loading"
           size="12"
-          width="2"
-          class="me-1"
+          class="me-1 detail-spin"
         />
         {{ statusText(plugin)
         }}<template v-if="plugin.status.message">：{{ plugin.status.message }}</template>
-      </v-chip>
-      <v-spacer />
-      <div class="d-flex align-center ga-2 flex-shrink-0">
+      </KitChip>
+      <div class="d-flex align-center ga-2 flex-shrink-0 ml-auto">
         <span class="text-caption text-medium-emphasis">
           {{ t('yaya.settings.plugins.enable_plugin', '启用该插件') }}
         </span>
-        <v-switch
+        <KitSwitch
           :model-value="isPluginEnabled(config, plugin)"
-          color="primary"
-          hide-details
-          density="compact"
-          @update:model-value="toggleEnabled($event === true)"
+          size="sm"
+          @update:model-value="toggleEnabled($event)"
         />
       </div>
     </div>
@@ -174,39 +172,39 @@ function onDocsClick(ev: MouseEvent): void {
 
     <!-- MCP 插件：重新连接 / 编辑服务器 -->
     <div v-if="plugin.kind === 'mcp'" class="d-flex flex-wrap align-center ga-2">
-      <v-btn
+      <KitButton
         variant="tonal"
-        prepend-icon="mdi-restart"
+        icon="mdi-restart"
         :loading="restarting"
         @click="emit('restart', plugin.id)"
       >
         {{ t('yaya.settings.plugins.reconnect', '重新连接') }}
-      </v-btn>
-      <v-btn
+      </KitButton>
+      <KitButton
         v-if="!assistantId"
-        variant="text"
-        prepend-icon="mdi-pencil-outline"
+        variant="ghost"
+        icon="mdi-pencil-outline"
         @click="emit('editServer', plugin.id)"
       >
         {{ t('yaya.settings.plugins.edit', '编辑服务器') }}
-      </v-btn>
+      </KitButton>
     </div>
 
-    <v-divider
+    <KitDivider
       v-if="plugin.docs || plugin.tools.length > 0 || plugin.groups?.length || plugin.config"
     />
 
     <!-- 文档：Markdown 渲染，默认折叠 -->
     <div v-if="plugin.docs" class="docs-box rounded-lg border">
-      <v-btn
-        variant="text"
+      <KitButton
+        variant="ghost"
         block
-        class="justify-start docs-toggle"
-        :append-icon="docsOpen ? 'mdi-chevron-up' : 'mdi-chevron-down'"
+        class="justify-space-between docs-toggle"
         @click="docsOpen = !docsOpen"
       >
-        {{ t('yaya.settings.plugins.docs', '查看说明') }}
-      </v-btn>
+        <span>{{ t('yaya.settings.plugins.docs', '查看说明') }}</span>
+        <v-icon size="18">{{ docsOpen ? 'mdi-chevron-up' : 'mdi-chevron-down' }}</v-icon>
+      </KitButton>
       <!-- eslint-disable-next-line vue/no-v-html -- markdown-it html:false 已转义原始 HTML -->
       <div v-if="docsOpen" class="docs-body md-body pa-3" @click="onDocsClick" v-html="docsHtml" />
     </div>
@@ -242,11 +240,9 @@ function onDocsClick(ev: MouseEvent): void {
             {{ group.description }}
           </div>
         </div>
-        <v-switch
+        <KitSwitch
           :model-value="group.enabled"
-          color="primary"
-          hide-details
-          density="compact"
+          size="sm"
           class="flex-shrink-0"
           :title="
             te('yaya.settings.plugins.group_toggle_named', { name: group.label }, '启用分组 {name}')
@@ -254,7 +250,7 @@ function onDocsClick(ev: MouseEvent): void {
           :aria-label="
             te('yaya.settings.plugins.group_toggle_named', { name: group.label }, '启用分组 {name}')
           "
-          @update:model-value="toggleGroup(group, $event === true)"
+          @update:model-value="toggleGroup(group, $event)"
         />
       </div>
     </div>
@@ -306,6 +302,16 @@ function onDocsClick(ev: MouseEvent): void {
 .plugin-detail {
   width: 100%;
   min-width: 0;
+}
+
+.detail-spin {
+  animation: yaya-detail-spin 0.9s linear infinite;
+}
+
+@keyframes yaya-detail-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /* chip：默认密度 + 显式内边距，label 不贴边框 */

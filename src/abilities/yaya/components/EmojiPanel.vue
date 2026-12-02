@@ -8,6 +8,7 @@
  */
 import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from '../../../main/ui/i18n'
+import { KitModal, useKitSurface } from '@ui/kit'
 import type { ReactionItem } from './plugin-ui'
 import EmojiPanelCard from './EmojiPanelCard.vue'
 import { bottomPanelEl } from './bottom-panel'
@@ -32,6 +33,7 @@ const emit = defineEmits<{
 
 const lang = inject('cockpit:lang', ref('zh'))
 const { t } = useI18n(lang)
+useKitSurface()
 
 const open = computed({
   get: () => props.modelValue,
@@ -104,16 +106,21 @@ onBeforeUnmount(() => {
 
 <template>
   <!-- 桌面：原中屏对话框 -->
-  <v-dialog v-if="!useBottom" v-model="open" max-width="560" scrollable>
+  <KitModal
+    v-if="!useBottom"
+    v-model="open"
+    :title="t('yaya.emoji.title', '表情')"
+    :max-width="560"
+  >
     <EmojiPanelCard :role="role" :active-keys="activeKeys" @pick="onPick" />
-  </v-dialog>
+  </KitModal>
   <!-- 手机/触屏：QQ 式底部面板——落在输入条下方的挂载点，遮不住输入条 -->
   <Teleport v-else :to="bottomPanelEl || 'body'">
     <Transition name="emoji-dock">
       <div
         v-if="open"
         ref="dockEl"
-        class="emoji-dock yaya-pop"
+        class="emoji-dock kit-popover"
         role="dialog"
         :aria-label="t('yaya.emoji.title', '表情')"
       >

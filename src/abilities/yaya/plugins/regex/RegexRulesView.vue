@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, inject, ref } from 'vue'
+import { KitButton, KitSelect, KitSwitch, KitTextField } from '@ui/kit'
 import { useI18n } from '../../../../main/ui/i18n'
 import type { PluginSettingsViewProps } from '../../components/plugin-ui'
 import { checkTextRule, parseTextRules, type TextRule } from '../../services/text-rules'
@@ -128,97 +129,77 @@ async function save(): Promise<void> {
 
     <div v-for="r in rules" :key="r._id" class="rule-card">
       <div class="rule-head">
-        <v-switch
-          v-model="r.enabled"
-          color="primary"
-          density="compact"
-          hide-details
-          :label="t('yaya.regex.enabled', '启用')"
-        />
-        <v-spacer />
-        <v-btn
-          icon
-          size="small"
-          variant="text"
+        <KitSwitch v-model="r.enabled" :label="t('yaya.regex.enabled', '启用')" />
+        <div class="flex-grow-1" />
+        <KitButton
+          icon-only
+          size="sm"
+          variant="ghost"
+          icon="mdi-delete-outline"
           :title="t('yaya.regex.delete', '删除这条规则')"
           :aria-label="t('yaya.regex.delete', '删除这条规则')"
           @click="remove(r._id)"
-        >
-          <v-icon icon="mdi-delete-outline" size="18" />
-        </v-btn>
+        />
       </div>
 
       <div class="rule-row">
-        <v-text-field
+        <KitTextField
           v-model="r.pattern"
+          size="sm"
           :label="t('yaya.regex.pattern', '正则表达式')"
           placeholder="\\bhelo\\b"
-          variant="outlined"
-          density="compact"
-          hide-details="auto"
-          :error-messages="ruleError(r) ? [ruleError(r)] : []"
+          :error="ruleError(r)"
         />
-        <v-text-field
+        <KitTextField
           v-model="r.flags"
+          size="sm"
           label="flags"
           placeholder="gi"
-          variant="outlined"
-          density="compact"
-          hide-details
           class="flags-field"
         />
       </div>
 
-      <v-text-field
+      <KitTextField
         v-model="r.replacement"
+        size="sm"
         :label="t('yaya.regex.replacement', '替换为（可用 $1、$&）')"
-        variant="outlined"
-        density="compact"
-        hide-details
       />
 
       <div class="rule-row">
-        <v-select
+        <KitSelect
           v-model="r.target"
+          size="sm"
           :items="targetItems"
           :label="t('yaya.regex.target', '替换对象')"
-          variant="outlined"
-          density="compact"
-          hide-details
         />
-        <v-select
+        <KitSelect
           v-model="r.mode"
+          size="sm"
           :items="modeItems"
           :label="t('yaya.regex.mode', '替换方式')"
-          variant="outlined"
-          density="compact"
-          hide-details
         />
-        <v-select
+        <KitSelect
           v-model="r.format"
+          size="sm"
           :items="formatItems"
           :label="t('yaya.regex.format', '格式')"
-          variant="outlined"
-          density="compact"
-          hide-details
         />
       </div>
     </div>
 
     <div class="rule-actions">
-      <v-btn variant="text" prepend-icon="mdi-plus" @click="add">
+      <KitButton variant="ghost" icon="mdi-plus" @click="add">
         {{ t('yaya.regex.add', '添加规则') }}
-      </v-btn>
-      <v-spacer />
-      <v-btn
-        color="primary"
-        variant="flat"
+      </KitButton>
+      <div class="flex-grow-1" />
+      <KitButton
+        variant="primary"
         :loading="status === 'saving'"
         :disabled="status === 'saving'"
         @click="save"
       >
         {{ t('yaya.regex.save', '保存') }}
-      </v-btn>
+      </KitButton>
     </div>
 
     <div v-if="status === 'saved'" class="save-ok">

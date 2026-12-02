@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { Ref } from 'vue'
+import { KitButton, KitChip, KitTextField } from '@ui/kit'
 import { useI18n } from '@ui/i18n'
 import type { ToolViewProps } from '../../components/plugin-ui'
 
@@ -113,15 +114,12 @@ onBeforeUnmount(() => {
 <template>
   <div ref="root" class="cmds">
     <div class="cmds-head">
-      <v-text-field
+      <KitTextField
         v-model="query"
         :label="t('yaya.plugin.cockpit.cmds_search', '搜索命令')"
         :placeholder="t('yaya.plugin.cockpit.cmds_search_placeholder', '按名称、能力或描述搜索')"
-        prepend-inner-icon="mdi-magnify"
-        variant="outlined"
+        prefix-icon="mdi-magnify"
         clearable
-        hide-details
-        @update:model-value="query = $event ?? ''"
       />
       <span class="cmds-count text-caption text-medium-emphasis">
         {{ te('yaya.plugin.cockpit.cmds_count', { n: String(filtered.length) }, '{n} 条命令') }}
@@ -142,10 +140,10 @@ onBeforeUnmount(() => {
       >
         <div class="cmds-main">
           <span class="cmds-name">{{ row.name }}</span>
-          <v-chip
-            variant="tonal"
-            :color="row.available ? 'success' : 'warning'"
-            class="chip-pad flex-shrink-0"
+          <KitChip
+            size="inline"
+            :tone="row.available ? 'success' : 'warning'"
+            class="flex-shrink-0"
             :title="row.available ? undefined : row.reason"
           >
             {{
@@ -153,7 +151,7 @@ onBeforeUnmount(() => {
                 ? t('yaya.plugin.cockpit.cmd_available', '可用')
                 : t('yaya.plugin.cockpit.cmd_unavailable', '暂不可用')
             }}
-          </v-chip>
+          </KitChip>
         </div>
         <div class="cmds-desc">{{ row.description }}</div>
         <div v-if="row.usage" class="cmds-usage">{{ row.usage }}</div>
@@ -167,9 +165,9 @@ onBeforeUnmount(() => {
       </div>
 
       <div v-if="hidden > 0" class="cmds-more">
-        <v-btn variant="text" @click="visible += PAGE">
+        <KitButton variant="ghost" @click="visible += PAGE">
           {{ te('yaya.plugin.cockpit.cmds_more', { n: String(hidden) }, '再显示 {n} 条') }}
-        </v-btn>
+        </KitButton>
       </div>
     </div>
   </div>

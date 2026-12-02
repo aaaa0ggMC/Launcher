@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, inject, ref, type CSSProperties } from 'vue'
+import { KitButton } from '@ui/kit'
 import { useI18n } from '../../../main/ui/i18n'
 import { vLongPress, type LongPressPoint } from '../../../main/ui/directives/long-press'
 import type { ApprovalScope, ToolCallItem, YayaProfile } from '../types'
@@ -537,53 +538,46 @@ async function copyTurn(): Promise<void> {
       </div>
 
       <div v-if="!live && !hideActions" class="turn-actions" :class="{ 'is-pinned': isLast }">
-        <v-btn
-          icon
-          variant="text"
-          density="comfortable"
+        <KitButton
+          icon-only
+          size="sm"
+          variant="ghost"
+          :icon="copied ? 'mdi-check' : 'mdi-content-copy'"
           :title="copied ? t('yaya.copied', '已复制') : t('yaya.copy', '复制')"
           :aria-label="t('yaya.copy', '复制')"
           @click="copyTurn"
-        >
-          <v-icon :icon="copied ? 'mdi-check' : 'mdi-content-copy'" size="20" />
-        </v-btn>
-        <v-btn
-          icon
-          variant="text"
-          density="comfortable"
+        />
+        <KitButton
+          icon-only
+          size="sm"
+          variant="ghost"
+          icon="mdi-refresh"
           :title="t('yaya.regenerate', '重新生成')"
           :aria-label="t('yaya.regenerate', '重新生成')"
           @click="emit('regenerate', turn.firstId)"
-        >
-          <v-icon icon="mdi-refresh" size="20" />
-        </v-btn>
-        <v-btn
+        />
+        <KitButton
           v-for="{ pluginId, action } in pluginActions"
           :key="`${pluginId}:${action.id}`"
-          icon
-          variant="text"
-          density="comfortable"
-          :color="actionActive(action) ? 'primary' : undefined"
+          icon-only
+          size="sm"
+          :variant="actionActive(action) ? 'tonal' : 'ghost'"
+          :active="actionActive(action)"
+          :icon="actionActive(action) && action.activeIcon ? action.activeIcon : action.icon"
           :title="actionLabel(action)"
           :aria-label="actionLabel(action)"
           :aria-pressed="action.active ? actionActive(action) : undefined"
           @click="runAction(action)"
-        >
-          <v-icon
-            :icon="actionActive(action) && action.activeIcon ? action.activeIcon : action.icon"
-            size="20"
-          />
-        </v-btn>
-        <v-btn
-          icon
-          variant="text"
-          density="comfortable"
+        />
+        <KitButton
+          icon-only
+          size="sm"
+          variant="ghost"
+          icon="mdi-dots-horizontal"
           :title="t('yaya.more', '更多')"
           :aria-label="t('yaya.more', '更多')"
           @click="(e: MouseEvent) => openMenu(e.clientX, e.clientY, 'button')"
-        >
-          <v-icon icon="mdi-dots-horizontal" size="20" />
-        </v-btn>
+        />
         <span v-if="modelUsed || usage" class="usage text-medium-emphasis" :title="providerUsed">
           <span v-if="modelUsed" class="usage-model">{{ modelUsed }}</span>
           <span v-if="modelUsed && usage"> · </span>

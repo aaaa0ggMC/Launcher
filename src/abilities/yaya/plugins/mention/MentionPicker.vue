@@ -7,6 +7,7 @@
  * 手动模式（工具栏 @ 按钮打开）多一个可聚焦的搜索框，键入即重新查候选。
  */
 import { computed, inject, nextTick, onMounted, ref, watch } from 'vue'
+import { KitButton, KitTextField, useKitSurface } from '@ui/kit'
 import { useI18n } from '../../../../main/ui/i18n'
 import type { MentionCandidate } from '../../services/plugins/mention'
 
@@ -41,7 +42,8 @@ const KIND_LABEL = computed<Record<MentionCandidate['kind'], string>>(() => ({
 }))
 
 const listEl = ref<HTMLElement | null>(null)
-const searchBox = ref<{ focus: () => void } | null>(null)
+const searchWrap = ref<HTMLElement | null>(null)
+useKitSurface()
 
 /** 手动模式的搜索框：值归插件（它负责重新查候选），这里只转发 */
 const searchModel = computed({
@@ -56,7 +58,7 @@ function onSearchKeyDown(e: KeyboardEvent): void {
 
 /** 手动模式一打开就把焦点给搜索框（供筛选）；关掉时由插件还给输入框 */
 function focusSearch(): void {
-  void nextTick(() => searchBox.value?.focus())
+  void nextTick(() => searchWrap.value?.querySelector('input')?.focus())
 }
 onMounted(() => {
   if (props.manual) focusSearch()
@@ -80,29 +82,31 @@ watch(
 </script>
 
 <template>
-  <div class="mention-pop" role="listbox" :aria-label="t('yaya.mention.title', '点名插件')">
+  <div
+    class="mention-pop kit-popover"
+    role="listbox"
+    :aria-label="t('yaya.mention.title', '点名插件')"
+  >
     <div class="mention-head">
       <span v-if="!manual" class="mention-head-title text-medium-emphasis">
         {{ t('yaya.mention.title', '点名插件') }}
         <span v-if="query" class="mention-query">@{{ query }}</span>
       </span>
-      <v-text-field
-        v-else
-        ref="searchBox"
-        v-model="searchModel"
-        class="mention-search"
-        density="default"
-        variant="solo-filled"
-        flat
-        hide-details
-        :placeholder="t('yaya.mention.search', '搜索插件 / 工具')"
-        :aria-label="t('yaya.mention.search', '搜索插件 / 工具')"
-        @keydown="onSearchKeyDown"
-      />
-      <v-btn
+      <div v-else ref="searchWrap" class="flex-grow-1">
+        <KitTextField
+          v-model="searchModel"
+          size="sm"
+          class="mention-search"
+          :placeholder="t('yaya.mention.search', '搜索插件 / 工具')"
+          :aria-label="t('yaya.mention.search', '搜索插件 / 工具')"
+          @keydown="onSearchKeyDown"
+        />
+      </div>
+      <KitButton
+        icon-only
+        size="sm"
+        variant="ghost"
         icon="mdi-close"
-        variant="text"
-        size="small"
         :title="t('yaya.close', '关闭')"
         :aria-label="t('yaya.close', '关闭')"
         @pointerdown.prevent
@@ -111,7 +115,7 @@ watch(
     </div>
     <div ref="listEl" class="mention-list">
       <div v-if="loading && !items.length" class="mention-empty">
-        <v-progress-circular indeterminate size="18" width="2" />
+        <v-icon icon="mdi-loading" size="18" class="mention-spin" />
       </div>
       <div v-else-if="!items.length" class="mention-empty text-medium-emphasis">
         {{ t('yaya.mention.empty', '没有匹配的插件') }}
@@ -151,6 +155,14 @@ watch(
 </template>
 
 <style scoped>
+.mention-spin {
+  animation: mention-spin 0.9s linear infinite;
+}
+@keyframes mention-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
 .mention-pop {
   position: absolute;
   left: 0;
@@ -161,8 +173,6 @@ watch(
   display: flex;
   flex-direction: column;
   border-radius: 16px;
-  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-  background: rgb(var(--v-theme-surface));
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.22);
   overflow: hidden;
 }

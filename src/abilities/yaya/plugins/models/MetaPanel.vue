@@ -4,6 +4,7 @@
  */
 import { inject, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { Ref } from 'vue'
+import { KitButton } from '@ui/kit'
 import { useI18n } from '@ui/i18n'
 import { currencyOf, formatPrice, formatTokens, type ModelMetaEntry } from './format'
 import MetaEditDialog from './MetaEditDialog.vue'
@@ -77,10 +78,10 @@ onBeforeUnmount(() => off?.())
       <span class="text-body-2 font-weight-medium">
         {{ t('yaya.plugin.models.panel_title', '已记录的模型') }}
       </span>
-      <v-spacer />
-      <v-btn variant="tonal" prepend-icon="mdi-plus" @click="edit(null)">
+      <div class="flex-grow-1" />
+      <KitButton variant="tonal" icon="mdi-plus" @click="edit(null)">
         {{ t('yaya.plugin.models.add', '添加') }}
-      </v-btn>
+      </KitButton>
     </div>
     <div v-if="error" class="text-caption text-error">{{ error }}</div>
     <div v-if="!entries.length" class="text-caption text-medium-emphasis py-2">
@@ -106,18 +107,20 @@ onBeforeUnmount(() => off?.())
           </template>
         </div>
       </div>
-      <v-btn
+      <KitButton
+        icon-only
+        size="sm"
+        variant="ghost"
         icon="mdi-pencil-outline"
-        variant="text"
-        size="small"
         :title="t('yaya.plugin.models.edit', '编辑')"
         :aria-label="t('yaya.plugin.models.edit', '编辑')"
         @click="edit(e)"
       />
-      <v-btn
+      <KitButton
+        icon-only
+        size="sm"
+        variant="ghost"
         icon="mdi-delete-outline"
-        variant="text"
-        size="small"
         :title="t('yaya.plugin.models.delete', '删除')"
         :aria-label="t('yaya.plugin.models.delete', '删除')"
         @click="remove(e)"

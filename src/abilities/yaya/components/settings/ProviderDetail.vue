@@ -1,8 +1,17 @@
 <script setup lang="ts">
 import { useI18n } from '@ui/i18n'
+import {
+  KitButton,
+  KitChip,
+  KitDivider,
+  KitHint,
+  KitSelect,
+  KitSwitch,
+  KitTextField
+} from '@ui/kit'
 import { computed, inject, ref } from 'vue'
 import type { Ref } from 'vue'
-import type { ProviderConfig } from '../../types'
+import type { ProviderConfig, ProviderType } from '../../types'
 import { YAYA_SAVE_API_KEY, type YayaSettingsSaveApi } from './shared'
 import { providerTypeItems } from './shared'
 import { guessBuiltinSearch, supportsBuiltinSearch } from '../../services/providers/builtin-search'
@@ -117,19 +126,27 @@ const filteredModels = computed(() => {
   if (!q) return props.provider.models
   return props.provider.models.filter((m) => m.toLowerCase().includes(q))
 })
+
+function onProviderTypeChange(val: unknown): void {
+  props.provider.type = String(val ?? 'openai') as ProviderType
+}
+
+function onReasoningStyleChange(val: unknown): void {
+  reasoningStyle.value = String(val ?? 'auto') as ProviderConfig['reasoningStyle']
+}
 </script>
 
 <template>
   <div class="section-page d-flex flex-column ga-4">
-    <v-btn
+    <KitButton
       v-if="showBack"
-      variant="text"
-      prepend-icon="mdi-chevron-left"
+      variant="ghost"
+      icon="mdi-chevron-left"
       class="align-self-start"
       @click="emit('back')"
     >
       {{ t('yaya.settings.back_providers', '返回服务商列表') }}
-    </v-btn>
+    </KitButton>
 
     <!-- 启用开关 -->
     <div class="switch-row d-flex align-center ga-3">
@@ -141,57 +158,50 @@ const filteredModels = computed(() => {
           {{ t('yaya.settings.provider_enabled_desc', '关闭后不再出现在默认服务商下拉里') }}
         </div>
       </div>
-      <v-switch
-        v-model="provider.enabled"
-        color="primary"
-        hide-details
-        density="compact"
-        class="flex-shrink-0"
-      />
+      <KitSwitch v-model="provider.enabled" size="sm" class="flex-shrink-0" />
     </div>
 
-    <v-text-field
+    <KitTextField
       v-model="provider.name"
       :label="t('yaya.settings.provider_name', '服务商显示名称')"
       :placeholder="
         t('yaya.settings.provider_name_placeholder', '如 SiliconFlow 硅基流动、LM Studio 本地')
       "
-      variant="outlined"
     />
 
-    <v-select
-      v-model="provider.type"
+    <KitSelect
+      :model-value="provider.type"
       :items="providerTypes"
       :label="t('yaya.settings.provider_type', '协议类型')"
-      variant="outlined"
+      @update:model-value="onProviderTypeChange"
     />
 
-    <v-text-field
+    <KitTextField
       v-model="provider.baseUrl"
       :label="t('yaya.settings.base_url', 'API Base URL')"
       :placeholder="baseUrlPlaceholder"
-      variant="outlined"
     />
 
-    <v-select
-      v-if="!nativeProtocol"
-      v-model="reasoningStyle"
-      :items="reasoningStyles"
-      :label="t('yaya.settings.reasoning_style', '思考强度参数格式')"
-      :hint="
-        t(
-          'yaya.settings.reasoning_style_hint',
-          '对话里选择「不思考 / 浅 / 中 / 深」时按这种格式发送；端点不认识会自动去掉重试'
-        )
-      "
-      persistent-hint
-      variant="outlined"
-      class="mb-2"
-    />
+    <div v-if="!nativeProtocol" class="mb-2">
+      <KitSelect
+        :model-value="reasoningStyle"
+        :items="reasoningStyles"
+        :label="t('yaya.settings.reasoning_style', '思考强度参数格式')"
+        @update:model-value="onReasoningStyleChange"
+      />
+      <KitHint class="mt-1">
+        {{
+          t(
+            'yaya.settings.reasoning_style_hint',
+            '对话里选择「不思考 / 浅 / 中 / 深」时按这种格式发送；端点不认识会自动去掉重试'
+          )
+        }}
+      </KitHint>
+    </div>
 
     <!-- 密钥：本地草稿，失焦 / 回车才写回并立刻保存（不随打字保存） -->
     <div class="key-row d-flex align-start ga-2 flex-wrap">
-      <v-text-field
+      <KitTextField
         v-model="keyDraft"
         v-agent-forbidden
         :label="t('yaya.settings.api_key', 'API Key')"
@@ -203,33 +213,32 @@ const filteredModels = computed(() => {
               ? t('yaya.settings.api_key_draft_placeholder', '已设置（输入新值才会替换）')
               : t('yaya.settings.api_key_placeholder', '输入 API Key（sk-...）')
         "
-        variant="outlined"
         class="key-field flex-grow-1"
         @blur="commitKeyDraft"
         @keydown.enter.prevent="commitKeyDraft"
       />
 
       <div v-if="pendingClearKey" class="d-flex align-center ga-1 flex-shrink-0 key-side">
-        <v-btn variant="text" @click="emit('undoClearKey', provider.id)">
+        <KitButton variant="ghost" @click="emit('undoClearKey', provider.id)">
           {{ t('yaya.settings.api_key_undo_clear', '撤销') }}
-        </v-btn>
+        </KitButton>
       </div>
       <div v-else-if="confirmClearKey" class="d-flex align-center ga-1 flex-shrink-0 key-side">
-        <v-btn variant="text" color="error" @click="doClearKey">
+        <KitButton variant="danger" @click="doClearKey">
           {{ t('yaya.settings.api_key_clear_confirm', '确定清除？') }}
-        </v-btn>
-        <v-btn variant="text" @click="confirmClearKey = false">
+        </KitButton>
+        <KitButton variant="ghost" @click="confirmClearKey = false">
           {{ t('yaya.settings.cancel', '取消') }}
-        </v-btn>
+        </KitButton>
       </div>
       <div v-else-if="provider.apiKeySet" class="flex-shrink-0 key-side">
-        <v-btn variant="text" color="error" @click="confirmClearKey = true">
+        <KitButton variant="danger" @click="confirmClearKey = true">
           {{ t('yaya.settings.api_key_clear', '清除') }}
-        </v-btn>
+        </KitButton>
       </div>
     </div>
 
-    <v-divider />
+    <KitDivider />
 
     <!-- 模型列表：拉取 + 搜索 -->
     <div>
@@ -239,27 +248,24 @@ const filteredModels = computed(() => {
             te('yaya.settings.provider_models', { n: String(provider.models.length) }, '{n} 个模型')
           }}
         </span>
-        <v-btn
+        <KitButton
           variant="tonal"
-          prepend-icon="mdi-cloud-download-outline"
+          icon="mdi-cloud-download-outline"
           :loading="refreshing"
           :title="t('yaya.settings.fetch_models_title', '从端点拉取模型列表')"
           @click="emit('refresh', provider)"
         >
           {{ t('yaya.settings.fetch_models', '拉取模型') }}
-        </v-btn>
+        </KitButton>
       </div>
 
-      <v-text-field
+      <KitTextField
         v-if="provider.models.length > 0"
         v-model="modelQuery"
         :label="t('yaya.settings.models_search', '搜索模型')"
-        prepend-inner-icon="mdi-magnify"
-        variant="outlined"
+        prefix-icon="mdi-magnify"
         clearable
-        hide-details
         class="mb-3"
-        @update:model-value="modelQuery = $event ?? ''"
       />
 
       <div v-if="provider.models.length > 0" class="text-caption text-medium-emphasis mb-2">
@@ -277,26 +283,28 @@ const filteredModels = computed(() => {
         {{ t('yaya.settings.models_filter_empty', '没有匹配的模型') }}
       </div>
       <div v-else class="d-flex flex-wrap align-center ga-1">
-        <v-chip
+        <KitChip
           v-for="m in filteredModels.slice(0, 40)"
           :key="m"
-          size="small"
-          :variant="hasSearch(m) ? 'tonal' : 'outlined'"
-          :color="hasSearch(m) ? 'primary' : undefined"
-          :prepend-icon="hasSearch(m) ? 'mdi-web' : undefined"
+          size="inline"
+          interactive
+          :active="hasSearch(m)"
+          :variant="hasSearch(m) ? 'soft' : 'outline'"
+          :tone="hasSearch(m) ? 'primary' : 'neutral'"
           :title="searchTitle(m)"
           class="chip-pad model-chip"
           @click="toggleSearch(m)"
         >
+          <v-icon v-if="hasSearch(m)" size="13" class="mr-1">mdi-web</v-icon>
           {{ m }}
-        </v-chip>
+        </KitChip>
         <span v-if="filteredModels.length > 40" class="text-caption text-medium-emphasis">
           {{ te('yaya.settings.models_more', { n: String(filteredModels.length - 40) }, '+{n}') }}
         </span>
       </div>
     </div>
 
-    <v-divider />
+    <KitDivider />
 
     <!-- 删除（二次确认） -->
     <div class="d-flex flex-wrap align-center ga-2 pb-2">
@@ -304,22 +312,16 @@ const filteredModels = computed(() => {
         <span class="text-body-2 text-error font-weight-medium">
           {{ t('yaya.settings.delete_confirm', '确认删除？') }}
         </span>
-        <v-btn variant="text" color="error" @click="emit('delete', provider.id)">
+        <KitButton variant="danger" @click="emit('delete', provider.id)">
           {{ t('yaya.settings.delete', '删除') }}
-        </v-btn>
-        <v-btn variant="text" @click="confirmDelete = false">
+        </KitButton>
+        <KitButton variant="ghost" @click="confirmDelete = false">
           {{ t('yaya.settings.cancel', '取消') }}
-        </v-btn>
+        </KitButton>
       </template>
-      <v-btn
-        v-else
-        variant="text"
-        color="error"
-        prepend-icon="mdi-delete-outline"
-        @click="confirmDelete = true"
-      >
+      <KitButton v-else variant="ghost" icon="mdi-delete-outline" @click="confirmDelete = true">
         {{ t('yaya.settings.delete_provider', '删除该服务商') }}
-      </v-btn>
+      </KitButton>
     </div>
   </div>
 </template>

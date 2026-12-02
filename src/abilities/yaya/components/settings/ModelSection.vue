@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from '@ui/i18n'
+import { KitChip, KitDivider, KitGrid, KitHint, KitSelect } from '@ui/kit'
 import { computed, inject, onMounted, ref } from 'vue'
 import type { Ref } from 'vue'
 import type { WorkflowInfo, YayaConfig } from '../../types'
@@ -61,37 +62,38 @@ function pickWorkflow(id: string): void {
       {{ t('yaya.settings.model_desc', '新会话默认使用的服务商与模型') }}
     </div>
 
-    <v-row dense>
-      <v-col cols="12" sm="6">
-        <v-select
-          v-model="config.activeProviderId"
+    <KitGrid :min-col="240">
+      <div>
+        <KitSelect
+          :model-value="config.activeProviderId"
           :items="enabledProviders"
           :label="t('yaya.settings.default_provider', '默认服务商')"
-          :hint="
-            enabledProviders.length === 0
-              ? t(
-                  'yaya.settings.no_enabled_provider',
-                  '暂无已启用的服务商，请先到下方「服务商」分区添加'
-                )
-              : undefined
-          "
-          persistent-hint
-          variant="outlined"
+          @update:model-value="config.activeProviderId = String($event ?? '')"
         />
-      </v-col>
-      <v-col cols="12" sm="6">
+        <KitHint v-if="enabledProviders.length === 0" class="mt-1">
+          {{
+            t(
+              'yaya.settings.no_enabled_provider',
+              '暂无已启用的服务商，请先到下方「服务商」分区添加'
+            )
+          }}
+        </KitHint>
+      </div>
+      <div>
         <v-combobox
           v-model="config.activeModel"
           :items="activeProviderModels"
           :label="t('yaya.settings.default_model', '默认模型')"
           :placeholder="t('yaya.settings.model_placeholder', '选择或输入模型 ID')"
+          :menu-props="{ contentClass: 'kit-popover' }"
           variant="outlined"
+          hide-details
         />
-      </v-col>
-    </v-row>
+      </div>
+    </KitGrid>
 
     <template v-if="workflowsLoaded">
-      <v-divider class="my-1" />
+      <KitDivider class="my-1" />
       <div>
         <div class="text-body-2 font-weight-medium mb-1">
           {{ t('yaya.settings.default_workflow', '默认工作流') }}
@@ -124,14 +126,15 @@ function pickWorkflow(id: string): void {
             <div class="min-w-0 flex-grow-1">
               <div class="d-flex align-center flex-wrap ga-2">
                 <span class="font-weight-bold text-body-2">{{ wf.label }}</span>
-                <v-chip
+                <KitChip
                   v-if="!wf.usesTools"
-                  size="small"
-                  variant="tonal"
+                  size="inline"
+                  tone="neutral"
+                  variant="soft"
                   class="chip-pad flex-shrink-0"
                 >
                   {{ t('yaya.settings.workflow_no_tools', '不调用工具') }}
-                </v-chip>
+                </KitChip>
               </div>
               <div class="text-caption text-medium-emphasis wf-desc">
                 {{ wf.description }}

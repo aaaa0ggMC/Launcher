@@ -12,6 +12,7 @@
  */
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Ref } from 'vue'
+import { KitButton, KitModal } from '@ui/kit'
 import { useI18n } from '../../../../main/ui/i18n'
 import type { SessionTree, TreeTurn } from '../../types'
 import {
@@ -509,45 +510,23 @@ watch(narrow, () => {
 </script>
 
 <template>
-  <!-- 画布层是绝对定位的，撑不起高度：桌面对话框给固定高度，否则舞台被压成 0 高 -->
-  <v-dialog
+  <!-- 画布层是绝对定位的，撑不起高度：给固定高度容器，否则舞台被压成 0 高 -->
+  <KitModal
     v-model="open"
-    :fullscreen="narrow"
-    :max-width="narrow ? undefined : 1024"
-    :height="narrow ? undefined : 'calc(var(--app-vh, 100vh) * 0.88)'"
-    scrollable
+    :max-width="1024"
+    :title="t('yaya.tree.title', '对话树')"
+    :subtitle="
+      tree
+        ? `${sessionTitle} · ${te(
+            'yaya.tree.summary',
+            { n: String(tree.turns.length), f: String(forkCount) },
+            '{n} 个节点，{f} 处分叉'
+          )}`
+        : sessionTitle
+    "
+    icon="mdi-file-tree-outline"
   >
-    <v-card class="tree-card" :class="{ 'is-fullscreen': narrow }" :rounded="narrow ? 0 : 'xl'">
-      <div class="tree-head">
-        <v-icon icon="mdi-file-tree-outline" />
-        <div class="min-w-0 flex-grow-1">
-          <div class="text-subtitle-1 font-weight-medium">
-            {{ t('yaya.tree.title', '对话树') }}
-          </div>
-          <div class="text-caption text-medium-emphasis text-truncate">
-            {{ sessionTitle }}
-            <template v-if="tree">
-              ·
-              {{
-                te(
-                  'yaya.tree.summary',
-                  { n: String(tree.turns.length), f: String(forkCount) },
-                  '{n} 个节点，{f} 处分叉'
-                )
-              }}
-            </template>
-          </div>
-        </div>
-        <v-btn
-          icon="mdi-close"
-          variant="text"
-          size="small"
-          :title="t('yaya.close', '关闭')"
-          :aria-label="t('yaya.close', '关闭')"
-          @click="open = false"
-        />
-      </div>
-
+    <div class="tree-card" :class="{ 'is-fullscreen': narrow }">
       <div class="graph-toolbar">
         <span class="text-caption text-medium-emphasis graph-tip">
           {{
@@ -556,31 +535,34 @@ watch(narrow, () => {
               : t('yaya.tree.pan_hint', '拖动平移 · 滚轮 / 双指缩放')
           }}
         </span>
-        <v-spacer />
+        <div class="flex-grow-1" />
         <div class="d-flex align-center ga-1 flex-shrink-0">
-          <v-btn
+          <KitButton
+            icon-only
+            size="sm"
+            variant="ghost"
             icon="mdi-magnify-minus-outline"
-            variant="text"
-            size="small"
             :disabled="viewport.scale <= SCALE_MIN"
             :title="t('yaya.tree.zoom_out', '缩小')"
             :aria-label="t('yaya.tree.zoom_out', '缩小')"
             @click="zoomBy(1 / 1.25)"
           />
-          <v-btn
+          <KitButton
+            icon-only
+            size="sm"
+            variant="ghost"
             icon="mdi-magnify-plus-outline"
-            variant="text"
-            size="small"
             :disabled="viewport.scale >= SCALE_MAX"
             :title="t('yaya.tree.zoom_in', '放大')"
             :aria-label="t('yaya.tree.zoom_in', '放大')"
             @click="zoomBy(1.25)"
           />
-          <v-btn
+          <KitButton
             v-if="canExpandAll || canRepack"
+            icon-only
+            size="sm"
+            variant="ghost"
             :icon="canExpandAll ? 'mdi-unfold-more-vertical' : 'mdi-unfold-less-vertical'"
-            variant="text"
-            size="small"
             :title="
               canExpandAll
                 ? t('yaya.tree.expand_all', '展开全部连续对话')
@@ -593,10 +575,11 @@ watch(narrow, () => {
             "
             @click="togglePacking"
           />
-          <v-btn
+          <KitButton
+            icon-only
+            size="sm"
+            variant="ghost"
             icon="mdi-fit-to-page-outline"
-            variant="text"
-            size="small"
             :title="t('yaya.tree.fit', '适应大小')"
             :aria-label="t('yaya.tree.fit', '适应大小')"
             @click="applyFit"
@@ -626,16 +609,16 @@ watch(narrow, () => {
         @wheel.prevent="onWheel"
       >
         <div v-if="loading && !tree" class="d-flex justify-center pa-8">
-          <v-progress-circular indeterminate size="26" width="3" color="primary" />
+          <v-icon icon="mdi-loading" size="26" color="primary" class="tree-spin" />
         </div>
         <div v-else-if="errorMsg" class="graph-state">
           <v-icon icon="mdi-alert-circle-outline" size="26" color="error" />
           <div class="graph-state-text">
             {{ te('yaya.tree.load_failed', { error: errorMsg }, '加载失败：{error}') }}
           </div>
-          <v-btn variant="tonal" prepend-icon="mdi-refresh" @click="load()">
+          <KitButton variant="tonal" icon="mdi-refresh" @click="load()">
             {{ t('yaya.tree.retry', '重试') }}
-          </v-btn>
+          </KitButton>
         </div>
         <div v-else-if="!graph.nodes.length" class="graph-state">
           <div class="graph-state-text text-medium-emphasis">
@@ -743,85 +726,77 @@ watch(narrow, () => {
           </button>
         </div>
       </div>
-    </v-card>
+    </div>
 
     <!-- 确认：防误触 -->
-    <v-dialog
+    <KitModal
       :model-value="picked !== null"
-      max-width="440"
+      :max-width="440"
+      :title="
+        picked?.kind === 'user'
+          ? t('yaya.tree.pick_user', '这条提问')
+          : t('yaya.tree.pick_answer', '这轮回答')
+      "
       @update:model-value="(v: boolean) => !v && (picked = null)"
     >
-      <v-card v-if="picked" class="pa-2 yaya-pop" rounded="xl">
-        <v-card-title class="text-h6">
+      <div v-if="picked" class="d-flex flex-column ga-3">
+        <div class="picked-preview">
+          {{ picked.preview || t('yaya.tree.no_text', '（只调用了工具）') }}
+        </div>
+        <div class="text-body-2 text-medium-emphasis">
           {{
             picked.kind === 'user'
-              ? t('yaya.tree.pick_user', '这条提问')
-              : t('yaya.tree.pick_answer', '这轮回答')
+              ? t(
+                  'yaya.tree.branch_user_hint',
+                  '「从这里开新分支」会回到这条提问之前，并把原问题放进输入框，改完再发就是一条新分支。'
+                )
+              : t(
+                  'yaya.tree.branch_answer_hint',
+                  '「从这里开新分支」之后，你发的下一条消息会接在这轮回答后面。'
+                )
           }}
-        </v-card-title>
-        <v-card-text class="d-flex flex-column ga-3">
-          <div class="picked-preview">
-            {{ picked.preview || t('yaya.tree.no_text', '（只调用了工具）') }}
-          </div>
-          <div class="text-body-2 text-medium-emphasis">
-            {{
-              picked.kind === 'user'
-                ? t(
-                    'yaya.tree.branch_user_hint',
-                    '「从这里开新分支」会回到这条提问之前，并把原问题放进输入框，改完再发就是一条新分支。'
-                  )
-                : t(
-                    'yaya.tree.branch_answer_hint',
-                    '「从这里开新分支」之后，你发的下一条消息会接在这轮回答后面。'
-                  )
-            }}
-          </div>
-        </v-card-text>
-        <v-card-actions class="flex-wrap justify-end ga-2 px-4 pb-4">
-          <v-btn variant="text" @click="picked = null">{{ t('yaya.cancel', '取消') }}</v-btn>
-          <!-- 主线上的节点「查看这条分支」就是现在这条，换成直接跳到这一轮 -->
-          <v-btn v-if="pickedOnPath" variant="tonal" prepend-icon="mdi-target" @click="confirmJump">
-            {{ t('yaya.tree.jump_here', '跳转到此节点') }}
-          </v-btn>
-          <v-btn v-else variant="tonal" prepend-icon="mdi-eye-outline" @click="confirmView">
-            {{ t('yaya.tree.view', '查看这条分支') }}
-          </v-btn>
-          <v-btn
-            color="primary"
-            variant="flat"
-            prepend-icon="mdi-source-branch-plus"
-            @click="confirmBranch"
-          >
-            {{ t('yaya.tree.branch_here', '从这里开新分支') }}
-          </v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
-  </v-dialog>
+        </div>
+      </div>
+      <template #footer>
+        <KitButton variant="ghost" @click="picked = null">{{ t('yaya.cancel', '取消') }}</KitButton>
+        <!-- 主线上的节点「查看这条分支」就是现在这条，换成直接跳到这一轮 -->
+        <KitButton v-if="pickedOnPath" variant="tonal" icon="mdi-target" @click="confirmJump">
+          {{ t('yaya.tree.jump_here', '跳转到此节点') }}
+        </KitButton>
+        <KitButton v-else variant="tonal" icon="mdi-eye-outline" @click="confirmView">
+          {{ t('yaya.tree.view', '查看这条分支') }}
+        </KitButton>
+        <KitButton variant="primary" icon="mdi-source-branch-plus" @click="confirmBranch">
+          {{ t('yaya.tree.branch_here', '从这里开新分支') }}
+        </KitButton>
+      </template>
+    </KitModal>
+  </KitModal>
 </template>
 
 <style scoped>
+.tree-spin {
+  animation: tree-spin 0.9s linear infinite;
+}
+@keyframes tree-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
 .tree-card {
   display: flex;
   flex-direction: column;
-  max-height: calc(var(--app-vh, 100vh) * 0.88);
+  height: calc(var(--app-vh, 100vh) * 0.7);
 }
 .tree-card.is-fullscreen {
-  max-height: 100%;
-  height: 100%;
-}
-.tree-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 16px 12px 8px 20px;
+  height: calc(var(--app-vh, 100vh) * 0.74);
 }
 .graph-toolbar {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 4px 12px;
-  padding: 8px 20px 12px;
+  padding: 0 4px 10px;
 }
 /* 提示可以换行，不截断；窄到放不下时整行让给它，按钮换到下一行右侧 */
 .graph-tip {
