@@ -114,29 +114,39 @@ const stepZoom = (delta: number): void => {
       :subtitle="uris.length > 1 ? `${(zoom ?? 0) + 1} / ${uris.length}` : undefined"
     >
       <template #header>
-        <div class="d-flex align-center ga-1 flex-shrink-0">
-          <KitButton
-            v-if="uris.length > 1"
-            icon-only
-            size="sm"
-            variant="ghost"
-            icon="mdi-chevron-left"
-            :disabled="!canPrev"
-            :title="t('yaya.plugin.cockpit.image_prev', '上一张')"
-            :aria-label="t('yaya.plugin.cockpit.image_prev', '上一张')"
-            @click="stepZoom(-1)"
-          />
-          <KitButton
-            v-if="uris.length > 1"
-            icon-only
-            size="sm"
-            variant="ghost"
-            icon="mdi-chevron-right"
-            :disabled="!canNext"
-            :title="t('yaya.plugin.cockpit.image_next', '下一张')"
-            :aria-label="t('yaya.plugin.cockpit.image_next', '下一张')"
-            @click="stepZoom(1)"
-          />
+        <div class="d-flex align-center justify-space-between ga-2 w-100 min-width-0">
+          <div class="d-flex align-center ga-2 min-width-0">
+            <span class="text-subtitle-1 font-weight-semibold text-truncate">{{
+              labelOf(zoom ?? 0)
+            }}</span>
+            <span v-if="uris.length > 1" class="text-caption text-medium-emphasis flex-shrink-0">
+              {{ (zoom ?? 0) + 1 }} / {{ uris.length }}
+            </span>
+          </div>
+          <div class="d-flex align-center ga-1 flex-shrink-0">
+            <KitButton
+              v-if="uris.length > 1"
+              icon-only
+              size="sm"
+              variant="ghost"
+              icon="mdi-chevron-left"
+              :disabled="!canPrev"
+              :title="t('yaya.plugin.cockpit.image_prev', '上一张')"
+              :aria-label="t('yaya.plugin.cockpit.image_prev', '上一张')"
+              @click="stepZoom(-1)"
+            />
+            <KitButton
+              v-if="uris.length > 1"
+              icon-only
+              size="sm"
+              variant="ghost"
+              icon="mdi-chevron-right"
+              :disabled="!canNext"
+              :title="t('yaya.plugin.cockpit.image_next', '下一张')"
+              :aria-label="t('yaya.plugin.cockpit.image_next', '下一张')"
+              @click="stepZoom(1)"
+            />
+          </div>
         </div>
       </template>
       <div class="img-zoom-body">

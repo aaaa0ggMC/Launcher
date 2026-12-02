@@ -469,6 +469,8 @@ onBeforeUnmount(() => {
   <KitModal v-model="visible" :max-width="1080" :title="t('bt.dialogTitle')" icon="mdi-tray-full">
     <template #header>
       <div class="d-flex align-center ga-2 flex-wrap">
+        <v-icon size="19" color="primary">mdi-tray-full</v-icon>
+        <span class="text-subtitle-1 font-weight-semibold">{{ t('bt.dialogTitle') }}</span>
         <KitChip v-if="runningCount" size="inline" tone="primary" class="bt-title-chip">
           {{ te('bt.runningCount', { n: String(runningCount) }) }}
         </KitChip>

@@ -142,9 +142,9 @@ defineExpose({ toMarkdown })
 </script>
 
 <template>
-  <!-- 样板页：KitPage(document) + KitSection + KitSettingRow + 控件层 + KitEmpty。
-       这就是「几分钟一个页面」的参考实现——后续 ability 迁移照抄这个结构。 -->
   <KitPage mode="document">
+    <!-- 样板页：KitPage(document) + KitSection + KitSettingRow + 控件层 + KitEmpty。
+         这就是「几分钟一个页面」的参考实现——后续 ability 迁移照抄这个结构。 -->
     <KitSection :title="translate(uiLang, 'mirror.heading')" icon="mdi-earth">
       <template #actions>
         <KitButton variant="tonal" icon="mdi-speedometer" :loading="testing" @click="runTest">

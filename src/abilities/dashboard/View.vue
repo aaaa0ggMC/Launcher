@@ -244,7 +244,7 @@ onActivated(async () => {
   if (!firstLoaded.value || !grid || narrow.value) return
   await nextTick()
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
-  grid.column(12)
+  if (!narrow.value) grid?.column(12)
 })
 
 onBeforeUnmount(() => {

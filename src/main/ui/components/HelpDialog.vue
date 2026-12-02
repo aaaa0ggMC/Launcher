@@ -246,7 +246,11 @@ function onContentClick(e: MouseEvent): void {
     :subtitle="t('help.title', '使用帮助')"
   >
     <template #header>
-      <AbilityIcon v-if="ability" :icon="ability.icon ?? null" :size="20" class="flex-shrink-0" />
+      <div class="d-flex align-center ga-2 flex-wrap">
+        <AbilityIcon v-if="ability" :icon="ability.icon ?? null" :size="20" class="flex-shrink-0" />
+        <span class="text-subtitle-1 font-weight-semibold">{{ ability?.name ?? '' }}</span>
+        <span class="text-caption text-medium-emphasis">{{ t('help.title', '使用帮助') }}</span>
+      </div>
     </template>
 
     <div class="help-body">

@@ -399,6 +399,9 @@ defineExpose({ toMarkdown })
 }
 
 .logs-title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   flex: 1 1 auto;
   min-width: 0;
 }

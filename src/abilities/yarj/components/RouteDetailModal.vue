@@ -806,7 +806,6 @@ function handleGeotag(): void {
   flex: 1 1 auto;
   min-height: 0;
 }
-}
 
 .hero-distance {
   font-size: 3rem;
