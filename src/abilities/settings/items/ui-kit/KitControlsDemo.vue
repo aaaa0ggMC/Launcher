@@ -8,14 +8,18 @@ import {
   KitButton,
   KitCaption,
   KitCard,
+  KitCheckbox,
   KitDivider,
   KitGrid,
+  KitModal,
   KitNumberStepper,
+  KitProse,
   KitSegmented,
   KitSelect,
   KitSlider,
   KitSwitch,
   KitTabs,
+  KitTextarea,
   KitTextField,
   KitTitle
 } from '@ui/kit'
@@ -45,6 +49,10 @@ const themeItems = [
 
 const autoStart = ref(true)
 const telemetry = ref(false)
+const agreeTerms = ref(true)
+const halfChecked = ref(true)
+const notes = ref('支持多行输入、等宽模式与统一凹槽焦点环')
+const modalOpen = ref(false)
 const volume = ref(65)
 const zoom = ref(110)
 const blurMode = ref<string | number>('auto')
@@ -73,12 +81,15 @@ const tabItems = [
     :import-names="[
       'KitButton',
       'KitTextField',
+      'KitTextarea',
       'KitSelect',
       'KitSwitch',
+      'KitCheckbox',
       'KitSlider',
       'KitNumberStepper',
       'KitSegmented',
-      'KitTabs'
+      'KitTabs',
+      'KitModal'
     ]"
     use="页面中所有交互控件统一从 @ui/kit 导入，不再混用 Vuetify 原装表单与手写裸 HTML。"
   >
@@ -137,11 +148,16 @@ const tabItems = [
       <KitTitle level="sub">调节与切换 · Switch / Slider / Stepper / Segmented / Tabs</KitTitle>
       <KitGrid :min-col="240" :gap="12">
         <KitCard variant="subtle" padding="sm">
-          <KitCaption>开关（KitSwitch）</KitCaption>
+          <KitCaption>开关与复选框（KitSwitch / KitCheckbox）</KitCaption>
           <div class="ctrl-stack">
             <KitSwitch v-model="autoStart" label="开机自动启动后台服务" />
             <KitSwitch v-model="telemetry" label="开启详细性能追踪" />
-            <KitSwitch :model-value="true" label="锁定项（禁用态）" disabled />
+            <KitCheckbox v-model="agreeTerms" label="启用统一表面材质与焦点环" />
+            <KitCheckbox
+              v-model="halfChecked"
+              indeterminate
+              label="半选态复选框（indeterminate）"
+            />
           </div>
         </KitCard>
 
@@ -177,7 +193,39 @@ const tabItems = [
           <KitTabs v-model="activeTab" :items="tabItems" variant="underline" />
         </KitCard>
       </KitGrid>
+
+      <KitGrid :min-col="240" :gap="12">
+        <KitTextarea v-model="notes" label="多行输入（KitTextarea）" :rows="2" />
+        <KitCard variant="subtle" padding="sm">
+          <KitCaption>模态弹窗（KitModal）</KitCaption>
+          <KitProse>跟随 --kit-popover-* 三档模糊/半透明退化，支持 Esc 关闭。</KitProse>
+          <div>
+            <KitButton
+              size="sm"
+              variant="tonal"
+              icon="mdi-window-restore"
+              @click="modalOpen = true"
+            >
+              打开示例弹窗
+            </KitButton>
+          </div>
+        </KitCard>
+      </KitGrid>
     </div>
+
+    <KitModal
+      v-model="modalOpen"
+      title="统一模态弹窗 · KitModal"
+      subtitle="与菜单/卡片共享同一材质变量与边框规范"
+      icon="mdi-window-restore"
+    >
+      <KitProse>这是一个使用 KitModal 渲染的弹窗，支持键盘 Esc 关闭与底部标准操作栏。</KitProse>
+      <KitTextField v-model="host" label="示例输入" />
+      <template #footer>
+        <KitButton variant="ghost" @click="modalOpen = false">取消</KitButton>
+        <KitButton variant="primary" icon="mdi-check" @click="modalOpen = false">确认</KitButton>
+      </template>
+    </KitModal>
   </KitDemoCard>
 </template>
 

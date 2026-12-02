@@ -13,7 +13,9 @@ import {
   KitDivider,
   KitEmpty,
   KitGrid,
+  KitListItem,
   KitPlaceholder,
+  KitProgress,
   KitTitle
 } from '@ui/kit'
 import KitDemoCard from './KitDemoCard.vue'
@@ -43,7 +45,15 @@ const stats = [
     subtitle="语义清晰的状态表达组件：胶囊标签、提示横幅、SVG 环形指标与统一空状态。"
     icon="mdi-bell-badge-outline"
     import-path="@ui/kit"
-    :import-names="['KitChip', 'KitAlert', 'KitCircleStat', 'KitEmpty', 'KitPlaceholder']"
+    :import-names="[
+      'KitChip',
+      'KitAlert',
+      'KitCircleStat',
+      'KitProgress',
+      'KitListItem',
+      'KitEmpty',
+      'KitPlaceholder'
+    ]"
     use="状态展示优先用统一语义色，避免各页面手写零散圆点、手绘 SVG 或硬编码配色。"
   >
     <!-- 胶囊标签 -->
@@ -141,6 +151,40 @@ const stats = [
             <KitButton size="sm" variant="tonal" icon="mdi-refresh">重置筛选</KitButton>
           </template>
         </KitEmpty>
+      </KitCard>
+    </KitGrid>
+
+    <!-- 线性进度条 + 列表项 -->
+    <KitGrid :min-col="260" :gap="12">
+      <KitCard variant="subtle" padding="md">
+        <KitTitle level="sub">进度条 · KitProgress</KitTitle>
+        <div class="fb-group">
+          <KitCaption>确定进度（72%）</KitCaption>
+          <KitProgress :value="72" tone="primary" />
+          <KitCaption>语义成功态（100%）</KitCaption>
+          <KitProgress :value="100" tone="success" :height="6" />
+          <KitCaption>不确定加载态（indeterminate）</KitCaption>
+          <KitProgress indeterminate tone="info" />
+        </div>
+      </KitCard>
+
+      <KitCard variant="subtle" padding="md">
+        <KitTitle level="sub">列表行 · KitListItem</KitTitle>
+        <div class="fb-group">
+          <KitListItem
+            title="launcher-headless.service"
+            subtitle="Cockpit Web / Headless Host"
+            icon="mdi-play-circle-outline"
+            icon-tone="success"
+          >
+            <template #badges>
+              <KitChip text="active" tone="success" />
+            </template>
+            <template #actions>
+              <KitButton size="sm" variant="ghost" icon="mdi-restart" icon-only aria-label="重启" />
+            </template>
+          </KitListItem>
+        </div>
       </KitCard>
     </KitGrid>
 

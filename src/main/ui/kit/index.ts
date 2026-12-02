@@ -45,6 +45,9 @@ export { default as KitRowItem } from './layout/KitRowItem.vue'
 export { default as KitRowGroup } from './layout/KitRowGroup.vue'
 export { default as KitCard } from './components/KitCard.vue'
 export { default as KitDivider } from './components/KitDivider.vue'
+export { default as KitListItem } from './components/KitListItem.vue'
+export { default as KitModal } from './components/KitModal.vue'
+export { default as KitToolbar } from './components/KitToolbar.vue'
 
 // 交互控件
 export {
@@ -52,7 +55,9 @@ export {
   type KitButtonSize,
   type KitButtonVariant
 } from './components/KitButton.vue'
+export { default as KitCheckbox } from './components/KitCheckbox.vue'
 export { default as KitTextField } from './components/KitTextField.vue'
+export { default as KitTextarea } from './components/KitTextarea.vue'
 export { default as KitSelect } from './components/KitSelect.vue'
 export { default as KitSwitch } from './components/KitSwitch.vue'
 export { default as KitSlider } from './components/KitSlider.vue'
@@ -67,6 +72,7 @@ export { default as KitChip } from './components/KitChip.vue'
 export { default as KitCircleStat } from './components/KitCircleStat.vue'
 export { default as KitEmpty } from './components/KitEmpty.vue'
 export { default as KitPlaceholder } from './components/KitPlaceholder.vue'
+export { default as KitProgress } from './components/KitProgress.vue'
 export { default as KitTruncated } from './components/KitTruncated.vue'
 export { default as KitBuildStamp } from './components/KitBuildStamp.vue'
 export { default as KitDebugOutline } from './components/KitDebugOutline.vue'

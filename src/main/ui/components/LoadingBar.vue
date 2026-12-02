@@ -4,6 +4,8 @@
  * an optional skeleton block, and an error alert. Usage:
  *   <LoadingBar :loading="loading" :error="error" skeleton />
  */
+import { KitAlert, KitProgress } from '@ui/kit'
+
 defineProps<{
   loading?: boolean
   error?: string
@@ -14,15 +16,15 @@ defineProps<{
 </script>
 
 <template>
-  <div>
-    <v-progress-linear v-if="loading" indeterminate color="primary" class="mb-2" />
+  <div class="kit-loading-bar">
+    <KitProgress v-if="loading" indeterminate class="mb-2" />
     <v-skeleton-loader
       v-if="skeleton && loading"
       :type="skeletonType ?? 'list-item-two-line,article'"
       class="mb-2"
     />
-    <v-alert v-if="error" type="error" variant="tonal" density="compact" class="mb-3">
+    <KitAlert v-if="error" tone="error" class="mb-3">
       {{ error }}
-    </v-alert>
+    </KitAlert>
   </div>
 </template>
