@@ -5,6 +5,16 @@ import { ref, inject, computed, onBeforeUnmount } from 'vue'
 import type { Ref } from 'vue'
 import { translate } from '@ui/i18n'
 import {
+  KitButton,
+  KitCaption,
+  KitCard,
+  KitEmpty,
+  KitProse,
+  KitSwitch,
+  KitTextField,
+  KitTitle
+} from '@ui/kit'
+import {
   listShortcuts,
   effectiveCombo,
   comboFromEvent,
@@ -196,111 +206,141 @@ defineExpose({
 </script>
 
 <template>
-  <div class="d-flex flex-column ga-4">
-    <div class="d-flex align-center flex-wrap ga-3">
-      <div class="text-body-2 text-medium-emphasis flex-grow-1">
+  <div class="sc-page">
+    <div class="sc-head">
+      <KitProse class="sc-head__hint">
         {{
           t(
             'shortcut.hint',
             '所有快捷键默认都未绑定，需要你自己启用：点击按键后按下新的组合键；Esc 取消，Backspace / Delete 清除。仅在窗口有焦点时生效，且需带修饰键（F1–F12 除外）。'
           )
         }}
-      </div>
-      <v-btn
-        class="text-none"
+      </KitProse>
+      <KitButton
         variant="tonal"
-        prepend-icon="mdi-keyboard-off-outline"
+        size="sm"
+        icon="mdi-keyboard-off-outline"
         @click="resetIds(listShortcuts().map((d) => d.id))"
       >
         {{ t('shortcut.resetAll', '全部解除绑定') }}
-      </v-btn>
+      </KitButton>
     </div>
 
-    <v-text-field
+    <KitTextField
       v-model="query"
-      prepend-inner-icon="mdi-magnify"
+      prefix-icon="mdi-magnify"
       :placeholder="t('shortcut.search', '搜索快捷键（名称 / 能力 / 按键）')"
       :aria-label="t('shortcut.search', '搜索快捷键（名称 / 能力 / 按键）')"
-      variant="outlined"
-      density="comfortable"
       clearable
-      hide-details
+      @clear="query = ''"
     />
-    <div v-if="!shown.length" class="text-body-2 text-medium-emphasis pa-4 text-center">
-      {{ t('shortcut.noMatch', '没有匹配的快捷键') }}
-    </div>
 
-    <v-card v-for="g in shown" :key="g.id" rounded="lg" variant="tonal">
-      <v-card-title class="d-flex align-center flex-wrap ga-2 text-subtitle-2 py-3">
-        <span class="flex-grow-1">{{ g.label }}</span>
-        <v-switch
-          :model-value="!off.has(g.id)"
-          :label="t('shortcut.groupEnabled', '启用该组快捷键')"
-          color="primary"
-          density="compact"
-          hide-details
-          @update:model-value="(v) => setGroupEnabled(g.id, v)"
-        />
-        <v-btn class="text-none" variant="text" @click="resetIds(g.items.map((d) => d.id))">
-          {{ t('shortcut.resetGroup', '解除本组绑定') }}
-        </v-btn>
-      </v-card-title>
-      <v-divider />
-      <v-card-text class="pa-4">
+    <KitEmpty
+      v-if="!shown.length"
+      kind="search"
+      compact
+      :title="t('shortcut.noMatch', '没有匹配的快捷键')"
+    />
+
+    <KitCard v-for="g in shown" :key="g.id" variant="surface" padding="md">
+      <template #header>
+        <KitTitle level="sub">{{ g.label }}</KitTitle>
+        <div class="sc-group-actions">
+          <KitSwitch
+            :model-value="!off.has(g.id)"
+            size="inline"
+            :label="t('shortcut.groupEnabled', '启用该组快捷键')"
+            @update:model-value="(v) => setGroupEnabled(g.id, v)"
+          />
+          <KitButton variant="ghost" size="sm" @click="resetIds(g.items.map((d) => d.id))">
+            {{ t('shortcut.resetGroup', '解除本组绑定') }}
+          </KitButton>
+        </div>
+      </template>
+
+      <div class="sc-list">
         <div v-for="d in g.items" :key="d.id" class="sc-row" :class="{ 'sc-off': off.has(g.id) }">
           <div class="sc-label">{{ t(d.label, d.fallback) }}</div>
-          <v-btn
-            class="sc-key text-none"
-            :color="recording === d.id ? 'primary' : isConflict(d) ? 'error' : undefined"
-            :variant="recording === d.id ? 'flat' : 'tonal'"
+          <KitButton
+            class="sc-key"
+            size="sm"
+            :variant="recording === d.id ? 'primary' : isConflict(d) ? 'danger' : 'secondary'"
             :disabled="off.has(g.id)"
             :aria-label="`${t(d.label, d.fallback)}: ${comboText(d)}`"
             @click="startRecording(d.id)"
           >
             {{ recording === d.id ? t('shortcut.recording', '按下新组合键…') : comboText(d) }}
-          </v-btn>
-          <v-switch
+          </KitButton>
+          <KitSwitch
             :model-value="globalIds.has(d.id)"
+            size="inline"
             :label="t('shortcut.global', '全局')"
             :disabled="isUnbound(d) || off.has(g.id)"
-            color="primary"
-            density="compact"
-            hide-details
-            class="sc-global flex-grow-0"
+            class="sc-global"
             @update:model-value="(v) => setGlobal(d.id, v)"
           />
-          <v-btn
+          <KitButton
             icon="mdi-keyboard-off-outline"
-            variant="text"
-            size="small"
+            icon-only
+            variant="ghost"
+            size="sm"
             :disabled="isUnbound(d)"
             :title="t('shortcut.reset', '解除绑定')"
             :aria-label="t('shortcut.reset', '解除绑定')"
             @click="resetIds([d.id])"
           />
-          <div v-if="globalError(d)" class="sc-warn text-caption text-error">
+          <KitCaption v-if="globalError(d)" class="sc-warn sc-warn--err">
             {{ globalError(d) }}
-          </div>
-          <div v-if="isConflict(d)" class="sc-warn text-caption text-error">
+          </KitCaption>
+          <KitCaption v-if="isConflict(d)" class="sc-warn sc-warn--err">
             {{ t('shortcut.conflict', '与其他快捷键冲突') }}
-          </div>
+          </KitCaption>
         </div>
-      </v-card-text>
-    </v-card>
+      </div>
+    </KitCard>
   </div>
 </template>
 
 <style scoped>
-.sc-row {
+.sc-page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.sc-head {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 12px;
-  padding-block: 6px;
+}
+.sc-head__hint {
+  flex: 1 1 260px;
+}
+.sc-group-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.sc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.sc-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  padding: 6px 10px;
+  border-radius: var(--kit-radius-md);
+  background: var(--kit-control-bg);
+  border: 1px solid var(--kit-divider);
 }
 .sc-label {
   flex: 1 1 200px;
   min-width: 0;
+  font-size: var(--kit-text-body);
 }
 .sc-key {
   min-width: 160px;
@@ -308,6 +348,9 @@ defineExpose({
 .sc-warn {
   flex-basis: 100%;
   text-align: right;
+}
+.sc-warn--err {
+  color: rgb(var(--v-theme-error));
 }
 .sc-global {
   flex: 0 0 auto;

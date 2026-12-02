@@ -156,8 +156,13 @@ watch(
   border-radius: 6px;
 }
 .settings-item {
+  display: flex;
+  flex-direction: column;
   border-radius: 12px;
   transition: box-shadow 0.4s ease;
+}
+.settings-item > :deep(*) {
+  flex: 1 1 auto;
 }
 .settings-item--flash {
   box-shadow: 0 0 0 2px rgb(var(--v-theme-primary));

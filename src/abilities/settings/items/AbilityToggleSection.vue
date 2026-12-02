@@ -1,8 +1,19 @@
 <script setup lang="ts">
-import { computed, ref, inject, onMounted, onBeforeUnmount, type Ref } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted, ref, type Ref } from 'vue'
 import { translate, translateTemplate } from '../../../main/ui/i18n'
 import { getAbilityModules, setAbilityEnabled } from '../../../main/ui/ability-registry'
 import { outsiderPolicy, type OutsiderPolicy } from '../../../main/ui/outsider'
+import {
+  KitAlert,
+  KitButton,
+  KitCaption,
+  KitChip,
+  KitDivider,
+  KitProse,
+  KitSection,
+  KitSwitch,
+  KitTruncated
+} from '@ui/kit'
 
 defineOptions({ name: 'cockpit-settings-abilities' })
 
@@ -14,14 +25,18 @@ const tt = (key: string, vars: Record<string, string>, fallback?: string): strin
 const modules = getAbilityModules()
 const ids = Object.keys(modules).sort()
 const disabled = ref<string[]>([])
-const snackText = ref('')
-const snackColor = ref('success')
-const snackOpen = ref(false)
-
+const notice = ref<{ text: string; tone: 'success' | 'warning' } | null>(null)
+let noticeTimer: ReturnType<typeof setTimeout> | null = null
 let unsub: (() => void) | null = null
 
-// ---- 悬浮窗权限（Outsider SDK，config.json `outsider`；agent 改不了） ----
-/** 声明了悬浮窗的能力 → 悬浮窗显示名 */
+function showNotice(text: string, tone: 'success' | 'warning'): void {
+  notice.value = { text, tone }
+  if (noticeTimer) clearTimeout(noticeTimer)
+  noticeTimer = setTimeout(() => {
+    notice.value = null
+  }, 2400)
+}
+
 const outsiderLabels = computed(() => {
   const map: Record<string, string[]> = {}
   for (const id of ids) {
@@ -69,23 +84,26 @@ async function toggle(id: string, enabled: boolean): Promise<void> {
     } else {
       disabled.value = [...disabled.value, id]
     }
-    snackText.value = enabled
-      ? tt('settings.ability.enabled', { name: name(id) }, `${name(id)} 已启用`)
-      : tt(
-          'settings.ability.disabled',
-          { name: name(id) },
-          `${name(id)} 已禁用（侧边栏与命令即时隐藏）`
-        )
-    snackColor.value = 'success'
-  } else {
-    snackText.value = tt(
-      'settings.ability.disabledProtected',
-      { name: name(id) },
-      `${name(id)} 无法禁用（受保护）`
+    showNotice(
+      enabled
+        ? tt('settings.ability.enabled', { name: name(id) }, `${name(id)} 已启用`)
+        : tt(
+            'settings.ability.disabled',
+            { name: name(id) },
+            `${name(id)} 已禁用（侧边栏与命令即时隐藏）`
+          ),
+      'success'
     )
-    snackColor.value = 'warning'
+  } else {
+    showNotice(
+      tt(
+        'settings.ability.disabledProtected',
+        { name: name(id) },
+        `${name(id)} 无法禁用（受保护）`
+      ),
+      'warning'
+    )
   }
-  snackOpen.value = true
 }
 
 function name(id: string): string {
@@ -107,9 +125,9 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   unsub?.()
   unsub = null
+  if (noticeTimer) clearTimeout(noticeTimer)
 })
 
-/** Deep export: currently disabled abilities. */
 defineExpose({
   toMarkdown: (): string => {
     const list = disabled.value
@@ -121,141 +139,172 @@ defineExpose({
 </script>
 
 <template>
-  <v-card rounded="lg" variant="tonal" class="card-fill">
-    <v-card-title>
-      <v-icon start>mdi-puzzle-outline</v-icon>
-      {{ t('settings.ability.title', '能力开关') }}
-    </v-card-title>
-    <v-card-text class="text-caption text-medium-emphasis">
+  <KitSection
+    variant="card"
+    :title="t('settings.ability.title', '能力开关')"
+    icon="mdi-puzzle-outline"
+  >
+    <KitCaption>
       {{
         t(
           'settings.ability.description',
           '运行时启用/禁用能力（仅当前会话，不持久化）。禁用后该能力的侧边栏入口与命令即时隐藏。'
         )
       }}
-    </v-card-text>
-    <v-divider />
-    <div v-agent-forbidden class="outsider-master px-4 py-3">
-      <v-icon icon="mdi-picture-in-picture-top-right-outline" class="mt-1" />
-      <div class="flex-grow-1 min-w-0">
-        <div class="text-body-2">{{ t('settings.outsider.title', '允许能力弹出悬浮窗') }}</div>
-        <div class="text-caption text-medium-emphasis">
+    </KitCaption>
+
+    <KitAlert v-if="notice" :tone="notice.tone" closable @close="notice = null">
+      {{ notice.text }}
+    </KitAlert>
+
+    <KitDivider />
+
+    <div v-agent-forbidden class="outsider-master">
+      <v-icon
+        icon="mdi-picture-in-picture-top-right-outline"
+        size="20"
+        class="outsider-master__icon"
+      />
+      <div class="outsider-master__main">
+        <KitProse>{{ t('settings.outsider.title', '允许能力弹出悬浮窗') }}</KitProse>
+        <KitCaption>
           {{
             t(
               'settings.outsider.description',
               '关闭后所有能力都不能弹出悬浮窗；也可以展开下面某个能力单独禁止。YAYA 的「AI 在场」悬浮窗与授权弹窗不受影响。'
             )
           }}
-        </div>
+        </KitCaption>
       </div>
-      <v-switch
+      <KitSwitch
         :model-value="outsiderPolicy.enabled"
-        color="primary"
-        hide-details
-        density="compact"
         :aria-label="t('settings.outsider.title', '允许能力弹出悬浮窗')"
-        @update:model-value="setOutsidersEnabled(!!$event)"
+        @update:model-value="setOutsidersEnabled($event)"
       />
     </div>
-    <v-divider />
-    <v-card-text class="d-flex flex-column ga-1 py-2">
+
+    <KitDivider />
+
+    <div class="ability-list">
       <template v-for="id in ids" :key="id">
-        <div
-          class="d-flex align-center ga-3 px-2 py-1"
-          :class="{ 'is-disabled': disabled.includes(id) }"
-        >
+        <div class="ability-row" :class="{ 'is-disabled': disabled.includes(id) }">
           <v-icon
             size="18"
             :icon="disabled.includes(id) ? 'mdi-puzzle-off-outline' : 'mdi-puzzle'"
+            class="ability-row__icon"
           />
-          <span class="text-body-2 flex-grow-1 min-w-0 text-truncate">{{ name(id) }}</span>
-          <v-btn
+          <KitTruncated class="ability-row__name" :text="name(id)">{{ name(id) }}</KitTruncated>
+          <KitButton
             v-if="outsiderLabels[id]"
-            size="small"
-            variant="text"
+            size="sm"
+            variant="ghost"
+            icon-only
             :icon="
               outsiderAllowed(id)
                 ? 'mdi-picture-in-picture-top-right-outline'
                 : 'mdi-picture-in-picture-top-right'
             "
-            :color="outsiderAllowed(id) ? undefined : 'warning'"
             :title="t('settings.outsider.perms', '悬浮窗权限')"
             :aria-label="t('settings.outsider.perms', '悬浮窗权限')"
             :aria-expanded="expanded === id"
             @click="toggleExpand(id)"
           />
-          <span class="text-caption text-medium-emphasis text-truncate ability-id">{{ id }}</span>
-          <v-switch
+          <KitChip :text="id" tone="neutral" class="ability-id" />
+          <KitSwitch
             :model-value="!disabled.includes(id)"
-            color="primary"
-            hide-details
-            density="compact"
-            @update:model-value="toggle(id, $event as boolean)"
+            :aria-label="name(id)"
+            @update:model-value="toggle(id, $event)"
           />
         </div>
-        <v-expand-transition>
-          <div v-if="expanded === id && outsiderLabels[id]" v-agent-forbidden class="ability-perms">
-            <div class="d-flex align-center ga-3">
-              <div class="flex-grow-1 min-w-0">
-                <div class="text-body-2">
-                  {{ t('settings.outsider.allow', '允许弹出悬浮窗') }}
-                </div>
-                <div class="text-caption text-medium-emphasis">
-                  {{
-                    outsiderPolicy.enabled
-                      ? t('settings.outsider.declared', '声明的悬浮窗：') +
-                        outsiderLabels[id].join('、')
-                      : t('settings.outsider.master_off', '已在上方关闭全部能力悬浮窗')
-                  }}
-                </div>
-              </div>
-              <v-switch
-                :model-value="!outsiderPolicy.blocked.includes(id)"
-                :disabled="!outsiderPolicy.enabled"
-                color="primary"
-                hide-details
-                density="compact"
-                :aria-label="t('settings.outsider.allow', '允许弹出悬浮窗')"
-                @update:model-value="setOutsiderAllowed(id, !!$event)"
-              />
+        <div v-if="expanded === id && outsiderLabels[id]" v-agent-forbidden class="ability-perms">
+          <div class="ability-perms__row">
+            <div class="ability-perms__text">
+              <KitProse>{{ t('settings.outsider.allow', '允许弹出悬浮窗') }}</KitProse>
+              <KitCaption>
+                {{
+                  outsiderPolicy.enabled
+                    ? t('settings.outsider.declared', '声明的悬浮窗：') +
+                      outsiderLabels[id].join('、')
+                    : t('settings.outsider.master_off', '已在上方关闭全部能力悬浮窗')
+                }}
+              </KitCaption>
             </div>
+            <KitSwitch
+              :model-value="!outsiderPolicy.blocked.includes(id)"
+              :disabled="!outsiderPolicy.enabled"
+              :aria-label="t('settings.outsider.allow', '允许弹出悬浮窗')"
+              @update:model-value="setOutsiderAllowed(id, $event)"
+            />
           </div>
-        </v-expand-transition>
+        </div>
       </template>
-      <div v-if="!hasAnyOutsider" class="text-caption text-medium-emphasis px-2 pt-2">
+      <KitCaption v-if="!hasAnyOutsider">
         {{ t('settings.outsider.none', '目前没有能力声明悬浮窗。') }}
-      </div>
-    </v-card-text>
-    <v-snackbar v-model="snackOpen" :color="snackColor" location="top" timeout="2200">
-      {{ snackText }}
-    </v-snackbar>
-  </v-card>
+      </KitCaption>
+    </div>
+  </KitSection>
 </template>
 
 <style scoped>
 .is-disabled {
   opacity: 0.55;
 }
+.ability-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ability-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: var(--kit-radius-md);
+  background: var(--kit-control-bg);
+  border: 1px solid var(--kit-divider);
+  min-width: 0;
+}
+.ability-row__icon {
+  flex: none;
+  color: rgb(var(--v-theme-primary));
+}
+.ability-row__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--kit-text-body);
+  font-weight: 500;
+}
 .ability-id {
-  max-width: 200px;
+  max-width: 180px;
 }
 .outsider-master {
   display: flex;
   align-items: flex-start;
   gap: 12px;
 }
-.ability-perms {
-  margin: 0 8px 6px 38px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: rgba(var(--v-theme-on-surface), 0.05);
+.outsider-master__icon {
+  flex: none;
+  margin-top: 2px;
+  color: rgb(var(--v-theme-primary));
 }
-@media (max-width: 720px) {
-  .ability-id {
-    display: none;
-  }
-  .ability-perms {
-    margin-left: 8px;
-  }
+.outsider-master__main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.ability-perms {
+  margin: 0 8px 4px 28px;
+  padding: 10px 12px;
+  border-radius: var(--kit-radius-md);
+  background: rgba(var(--v-theme-on-surface), 0.04);
+  border: 1px solid var(--kit-divider);
+}
+.ability-perms__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ability-perms__text {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 </style>

@@ -1,21 +1,26 @@
 <script setup lang="ts">
 defineOptions({ name: 'cockpit-settings-language' })
 
-import { ref, onMounted, inject } from 'vue'
+import { computed, inject, onMounted, ref } from 'vue'
 import type { Ref } from 'vue'
-import { translate, availableLanguages } from '@ui/i18n'
+import { availableLanguages, translate } from '@ui/i18n'
+import { KitCaption, KitSection, KitSegmented } from '@ui/kit'
 
 const uiLang = inject('cockpit:lang', ref('zh')) as Ref<string>
 
 const selected = ref('zh')
+
+const langOptions = computed(() =>
+  availableLanguages.map((l) => ({ label: l.label, value: l.code }))
+)
 
 onMounted(async () => {
   const cfg = await window.cockpit.getConfig()
   selected.value = (cfg?.language as string) ?? 'zh'
 })
 
-async function setLang(code: string | null): Promise<void> {
-  const v = code || 'zh'
+async function setLang(code: string | number): Promise<void> {
+  const v = String(code || 'zh')
   selected.value = v
   await window.cockpit.setConfig({ language: v })
 }
@@ -30,27 +35,12 @@ defineExpose({
 </script>
 
 <template>
-  <v-card rounded="lg" variant="tonal" class="card-fill">
-    <v-card-title class="text-subtitle-2">{{
-      translate(uiLang, 'settings.languageTitle')
-    }}</v-card-title>
-    <v-card-text>
-      <v-radio-group
-        :model-value="selected"
-        density="compact"
-        hide-details
-        @update:model-value="setLang"
-      >
-        <v-radio
-          v-for="lang in availableLanguages"
-          :key="lang.code"
-          :label="lang.label"
-          :value="lang.code"
-        />
-      </v-radio-group>
-      <div class="text-caption on-surface-variant mt-2">
-        {{ translate(uiLang, 'settings.languageCaption') }}
-      </div>
-    </v-card-text>
-  </v-card>
+  <KitSection
+    variant="card"
+    :title="translate(uiLang, 'settings.languageTitle')"
+    icon="mdi-translate"
+  >
+    <KitSegmented :model-value="selected" :options="langOptions" @update:model-value="setLang" />
+    <KitCaption>{{ translate(uiLang, 'settings.languageCaption') }}</KitCaption>
+  </KitSection>
 </template>

@@ -4,7 +4,17 @@ defineOptions({ name: 'cockpit-settings-boot-services' })
 import { inject, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { Ref } from 'vue'
 import { translate } from '@ui/i18n'
-import { KitCaption, KitEmpty, KitProse, KitSection, KitSwitch , KitTruncated } from '@ui/kit'
+import {
+  KitAlert,
+  KitCaption,
+  KitChip,
+  KitEmpty,
+  KitProgress,
+  KitProse,
+  KitSection,
+  KitSwitch,
+  KitTruncated
+} from '@ui/kit'
 
 /** 与主进程 boot-services.ts 的 BootServiceState 对应 */
 interface BootServiceState {
@@ -88,7 +98,7 @@ defineExpose({
 </script>
 
 <template>
-  <KitSection :title="tr('bootServices.title', '开机服务')" icon="mdi-power-cycle">
+  <KitSection variant="card" :title="tr('bootServices.title', '开机服务')" icon="mdi-power-cycle">
     <KitProse>
       {{
         tr(
@@ -98,11 +108,9 @@ defineExpose({
       }}
     </KitProse>
 
-    <v-alert v-if="error" type="error" variant="tonal" density="compact">
-      {{ error }}
-    </v-alert>
+    <KitAlert v-if="error" tone="error">{{ error }}</KitAlert>
 
-    <v-progress-linear v-if="loading && !services.length" indeterminate color="primary" />
+    <KitProgress v-if="loading && !services.length" indeterminate />
 
     <!-- 行 = 文本组 + 状态/开关组：flex-wrap 分组兜底，窄屏换到下一行不挤压 -->
     <div
@@ -123,14 +131,16 @@ defineExpose({
           </div>
         </div>
         <div class="boot-side">
-          <v-chip v-if="s.running" size="small" variant="tonal" color="success" class="boot-chip">
-            {{ tr('bootServices.running', '运行中') }}
-          </v-chip>
-          <v-chip
+          <KitChip
+            v-if="s.running"
+            :text="tr('bootServices.running', '运行中')"
+            tone="success"
+            class="boot-chip"
+          />
+          <KitChip
             v-else-if="s.failed"
-            size="small"
-            color="error"
-            variant="tonal"
+            :text="tr('bootServices.failed', '启动失败')"
+            tone="error"
             class="boot-chip"
             :title="
               tr(
@@ -138,22 +148,26 @@ defineExpose({
                 '任务启动后以错误结束——打开后台任务面板查看日志；常见原因：对应能力还没完成初始化配置（如 设备发现 未填设备名）'
               )
             "
-          >
-            {{ tr('bootServices.failed', '启动失败') }}
-          </v-chip>
-          <v-chip v-else size="small" variant="tonal" class="boot-chip">
-            {{ tr('bootServices.notRunning', '未运行') }}
-          </v-chip>
-          <v-chip size="small" variant="outlined" class="boot-chip">
-            {{
+          />
+          <KitChip
+            v-else
+            :text="tr('bootServices.notRunning', '未运行')"
+            tone="neutral"
+            class="boot-chip"
+          />
+          <KitChip
+            :text="
               s.mustComplete
                 ? tr('bootServices.mustComplete', '退出前弹窗确认')
                 : tr('bootServices.expendable', '退出时直接结束')
-            }}
-          </v-chip>
+            "
+            variant="outline"
+            tone="neutral"
+            class="boot-chip"
+          />
           <KitSwitch
             :model-value="s.enabled"
-            :loading="busyId === s.id"
+            :disabled="busyId === s.id"
             :aria-label="labelOf(s)"
             @update:model-value="toggle(s, $event)"
           />
@@ -197,6 +211,10 @@ defineExpose({
   gap: 12px;
   flex-wrap: wrap;
   min-width: 0;
+  padding: 10px 12px;
+  border-radius: var(--kit-radius-md);
+  background: var(--kit-control-bg);
+  border: 1px solid var(--kit-divider);
 }
 /* 文本组占主导，窄屏先换行；标题单行省略，描述正常换行（不按字符断词） */
 .boot-text {

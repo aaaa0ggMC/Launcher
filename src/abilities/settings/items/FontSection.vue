@@ -1,10 +1,10 @@
 <script setup lang="ts">
 defineOptions({ name: 'cockpit-settings-font' })
 
-import { ref, inject, onMounted } from 'vue'
+import { computed, inject, onMounted, ref } from 'vue'
 import type { Ref } from 'vue'
 import { translate } from '@ui/i18n'
-import { KitCaption, KitSection, KitTextField } from '@ui/kit'
+import { KitCaption, KitSection, KitSegmented, KitTextField } from '@ui/kit'
 
 type FontMode = 'default' | 'system' | 'custom'
 
@@ -18,6 +18,12 @@ const mode = ref<FontMode>('default')
 const family = ref('')
 const uiLang = inject('cockpit:lang', ref('zh')) as Ref<string>
 
+const modeOptions = computed(() => [
+  { label: translate(uiLang.value, 'font.default'), value: 'default' },
+  { label: translate(uiLang.value, 'font.system'), value: 'system' },
+  { label: translate(uiLang.value, 'font.custom'), value: 'custom' }
+])
+
 onMounted(async () => {
   const cfg = await window.cockpit.getConfig()
   const font = (cfg?.font as { mode?: unknown; family?: unknown } | undefined) ?? {}
@@ -25,9 +31,6 @@ onMounted(async () => {
   family.value = typeof font.family === 'string' ? font.family : ''
 })
 
-/** Whole-object write (same shape as window / animations) so the shallow merge
- *  in config.set never drops the sibling field. An empty custom family is saved
- *  as-is; App.vue falls back to the default stack for it. */
 async function commit(nextMode?: FontMode, nextFamily?: string): Promise<void> {
   const m = nextMode ?? mode.value
   const f = nextFamily ?? family.value
@@ -36,7 +39,7 @@ async function commit(nextMode?: FontMode, nextFamily?: string): Promise<void> {
   await window.cockpit.setConfig({ font: { mode: m, family: f } })
 }
 
-async function setMode(v: string | null): Promise<void> {
+async function setMode(v: string | number): Promise<void> {
   await commit(isFontMode(v) ? v : 'default')
 }
 
@@ -62,12 +65,8 @@ defineExpose({
 </script>
 
 <template>
-  <KitSection :title="translate(uiLang, 'font.title')" icon="mdi-format-font">
-    <v-radio-group :model-value="mode" density="compact" hide-details @update:model-value="setMode">
-      <v-radio :label="translate(uiLang, 'font.default')" value="default" />
-      <v-radio :label="translate(uiLang, 'font.system')" value="system" />
-      <v-radio :label="translate(uiLang, 'font.custom')" value="custom" />
-    </v-radio-group>
+  <KitSection variant="card" :title="translate(uiLang, 'font.title')" icon="mdi-format-font">
+    <KitSegmented :model-value="mode" :options="modeOptions" @update:model-value="setMode" />
     <KitTextField
       v-if="mode === 'custom'"
       v-model="family"

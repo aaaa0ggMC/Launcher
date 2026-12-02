@@ -1,11 +1,21 @@
 <script setup lang="ts">
 defineOptions({ name: 'cockpit-settings-sidebar' })
 
-import { ref, inject, onMounted, onBeforeUnmount } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { Ref } from 'vue'
 import { translate } from '@ui/i18n'
 import AbilityIcon from '@ui/components/AbilityIcon.vue'
 import { resolveSidebarAbilities } from '@ui/ability-registry'
+import {
+  KitButton,
+  KitCaption,
+  KitDivider,
+  KitProse,
+  KitSection,
+  KitSegmented,
+  KitSettingRow,
+  KitTruncated
+} from '@ui/kit'
 
 const config = inject<Ref<Record<string, unknown>>>('cockpit:config', ref({}))
 const uiLang = inject('cockpit:lang', ref('zh')) as Ref<string>
@@ -23,6 +33,19 @@ const clearing = ref(false)
 const customList = ref<AbilityItem[]>([])
 const dragIdx = ref(-1)
 const gridEl = ref<HTMLElement | null>(null)
+
+const modeOptions = computed(() => [
+  { label: translate(uiLang.value, 'sidebar.modeAuto'), value: 'auto' },
+  { label: translate(uiLang.value, 'sidebar.modeAlways'), value: 'always' },
+  { label: translate(uiLang.value, 'sidebar.modeOverlay'), value: 'overlay' }
+])
+
+const sortOptions = computed(() => [
+  { label: translate(uiLang.value, 'sidebar.alpha'), value: 'alpha' },
+  { label: translate(uiLang.value, 'sidebar.frequency'), value: 'frequency' },
+  { label: translate(uiLang.value, 'sidebar.recent'), value: 'recent' },
+  { label: translate(uiLang.value, 'sidebar.custom'), value: 'custom' }
+])
 
 function loadLoadedAbilities(): AbilityItem[] {
   const report = resolveSidebarAbilities(window.cockpit.platform)
@@ -84,7 +107,7 @@ onMounted(() => {
   void loadData()
 })
 
-async function setMode(v: string | null): Promise<void> {
+async function setMode(v: string | number | null): Promise<void> {
   const m = v === 'always' || v === 'overlay' ? v : 'auto'
   mode.value = m
   await window.cockpit.setConfig({
@@ -92,7 +115,7 @@ async function setMode(v: string | null): Promise<void> {
   })
 }
 
-async function setSort(v: string | null): Promise<void> {
+async function setSort(v: string | number | null): Promise<void> {
   const mode = v === 'frequency' || v === 'recent' || v === 'custom' ? v : 'alpha'
   sort.value = mode
   await window.cockpit.setConfig({
@@ -225,150 +248,147 @@ defineExpose({
 </script>
 
 <template>
-  <v-card rounded="lg" variant="tonal" class="card-fill">
-    <v-card-title class="text-subtitle-2">{{ translate(uiLang, 'sidebar.title') }}</v-card-title>
-    <v-card-text>
-      <div class="text-body-2 mb-1">{{ translate(uiLang, 'sidebar.modeTitle') }}</div>
-      <div class="text-caption on-surface-variant mb-2">
-        {{ translate(uiLang, 'sidebar.modeCaption') }}
-      </div>
-      <v-radio-group
-        v-model="mode"
-        color="primary"
-        density="compact"
-        hide-details
-        class="mb-4"
+  <KitSection
+    variant="card"
+    :title="translate(uiLang, 'sidebar.title')"
+    icon="mdi-view-dashboard-outline"
+  >
+    <KitSettingRow :label="translate(uiLang, 'sidebar.modeTitle')">
+      <KitSegmented
+        :model-value="mode"
+        :options="modeOptions"
+        size="sm"
         @update:model-value="setMode"
-      >
-        <v-radio :label="translate(uiLang, 'sidebar.modeAuto')" value="auto" />
-        <v-radio :label="translate(uiLang, 'sidebar.modeAlways')" value="always" />
-        <v-radio :label="translate(uiLang, 'sidebar.modeOverlay')" value="overlay" />
-      </v-radio-group>
+      />
+    </KitSettingRow>
+    <KitCaption>{{ translate(uiLang, 'sidebar.modeCaption') }}</KitCaption>
 
-      <v-divider class="mb-4" />
+    <KitDivider />
 
-      <div class="text-caption on-surface-variant mb-3">
-        {{ translate(uiLang, 'sidebar.caption') }}
+    <KitProse>{{ translate(uiLang, 'sidebar.caption') }}</KitProse>
+    <KitSegmented
+      :model-value="sort"
+      :options="sortOptions"
+      size="sm"
+      @update:model-value="setSort"
+    />
+
+    <!-- Custom reorder card grid (AIDJ song-swap style) -->
+    <div v-if="sort === 'custom'" class="custom-sort-section">
+      <div class="custom-sort-head">
+        <KitCaption class="custom-sort-hint">
+          <v-icon size="14">mdi-information-outline</v-icon>
+          {{ translate(uiLang, 'sidebar.customHint') }}
+        </KitCaption>
+        <KitButton
+          variant="ghost"
+          size="sm"
+          icon="mdi-sort-alphabetical-ascending"
+          @click="resetToAlpha"
+        >
+          {{ translate(uiLang, 'sidebar.resetOrder') }}
+        </KitButton>
       </div>
-      <v-radio-group
-        v-model="sort"
-        color="primary"
-        density="compact"
-        hide-details
-        class="mb-3"
-        @update:model-value="setSort"
-      >
-        <v-radio :label="translate(uiLang, 'sidebar.alpha')" value="alpha" />
-        <v-radio :label="translate(uiLang, 'sidebar.frequency')" value="frequency" />
-        <v-radio :label="translate(uiLang, 'sidebar.recent')" value="recent" />
-        <v-radio :label="translate(uiLang, 'sidebar.custom')" value="custom" />
-      </v-radio-group>
 
-      <!-- Custom reorder card grid (AIDJ song-swap style) -->
-      <v-expand-transition>
-        <div v-if="sort === 'custom'" class="custom-sort-section mb-4">
-          <div class="d-flex align-center justify-space-between mb-2 flex-wrap ga-2">
-            <div class="text-caption text-medium-emphasis">
-              <v-icon size="14" class="mr-1">mdi-information-outline</v-icon>
-              {{ translate(uiLang, 'sidebar.customHint') }}
-            </div>
-            <v-btn
-              variant="text"
-              prepend-icon="mdi-sort-alphabetical-ascending"
-              @click="resetToAlpha"
-            >
-              {{ translate(uiLang, 'sidebar.resetOrder') }}
-            </v-btn>
+      <TransitionGroup
+        ref="gridEl"
+        tag="div"
+        name="ability"
+        class="ability-grid"
+        @dragover.prevent="onDragOver"
+        @drop.prevent="onGridDrop"
+      >
+        <div
+          v-for="(item, idx) in customList"
+          :key="item.id"
+          draggable="true"
+          class="ability-card"
+          :class="{ 'drag-over': dragIdx === idx }"
+          @dragstart="onDragStart($event, idx)"
+          @dragover.prevent
+          @drop="onDrop($event, idx)"
+          @dragend="cleanupDrag"
+        >
+          <span class="ability-index kit-num">{{ idx + 1 }}</span>
+
+          <AbilityIcon :icon="item.icon" :size="22" />
+
+          <div class="ability-card__text">
+            <KitTruncated class="ability-card__name" :text="item.name">{{
+              item.name
+            }}</KitTruncated>
+            <KitCaption class="ability-card__cat">{{ item.category }}</KitCaption>
           </div>
 
-          <TransitionGroup
-            ref="gridEl"
-            tag="div"
-            name="ability"
-            class="ability-grid"
-            @dragover.prevent="onDragOver"
-            @drop.prevent="onGridDrop"
-          >
-            <div
-              v-for="(item, idx) in customList"
-              :key="item.id"
-              draggable="true"
-              class="ability-card d-flex align-center ga-2 px-3 py-2"
-              :class="{ 'drag-over': dragIdx === idx }"
-              @dragstart="onDragStart($event, idx)"
-              @dragover.prevent
-              @drop="onDrop($event, idx)"
-              @dragend="cleanupDrag"
-            >
-              <span class="ability-index text-caption text-medium-emphasis flex-shrink-0">
-                {{ idx + 1 }}
-              </span>
+          <div class="action-buttons">
+            <KitButton
+              icon="mdi-chevron-up"
+              icon-only
+              size="sm"
+              variant="ghost"
+              :disabled="idx === 0"
+              aria-label="上移"
+              @click.stop="moveItem(idx, idx - 1)"
+            />
+            <KitButton
+              icon="mdi-chevron-down"
+              icon-only
+              size="sm"
+              variant="ghost"
+              :disabled="idx === customList.length - 1"
+              aria-label="下移"
+              @click.stop="moveItem(idx, idx + 1)"
+            />
+          </div>
 
-              <AbilityIcon :icon="item.icon" :size="24" class="flex-shrink-0" />
-
-              <div class="d-flex flex-column flex-grow-1 min-w-0">
-                <span class="text-body-2 font-weight-medium text-truncate" :title="item.name">
-                  {{ item.name }}
-                </span>
-                <span class="text-caption text-medium-emphasis text-truncate">
-                  {{ item.category }}
-                </span>
-              </div>
-
-              <div class="d-flex align-center ga-1 flex-shrink-0 action-buttons">
-                <v-btn
-                  icon
-                  size="small"
-                  variant="text"
-                  :disabled="idx === 0"
-                  @click.stop="moveItem(idx, idx - 1)"
-                >
-                  <v-icon size="16">mdi-chevron-up</v-icon>
-                </v-btn>
-                <v-btn
-                  icon
-                  size="small"
-                  variant="text"
-                  :disabled="idx === customList.length - 1"
-                  @click.stop="moveItem(idx, idx + 1)"
-                >
-                  <v-icon size="16">mdi-chevron-down</v-icon>
-                </v-btn>
-              </div>
-
-              <v-icon size="16" class="drag-handle text-medium-emphasis flex-shrink-0">
-                mdi-drag
-              </v-icon>
-            </div>
-          </TransitionGroup>
+          <v-icon size="16" class="drag-handle">mdi-drag</v-icon>
         </div>
-      </v-expand-transition>
+      </TransitionGroup>
+    </div>
 
-      <v-divider class="my-3" />
+    <KitDivider />
 
-      <div class="text-caption text-medium-emphasis mb-2">
-        {{ translate(uiLang, 'sidebar.statsHint') }}
+    <div class="sidebar-clear">
+      <KitCaption>{{ translate(uiLang, 'sidebar.statsHint') }}</KitCaption>
+      <div>
+        <KitButton
+          variant="danger"
+          size="sm"
+          icon="mdi-delete-outline"
+          :disabled="clearing"
+          :loading="clearing"
+          @click="clearRecords"
+        >
+          {{ translate(uiLang, 'sidebar.clear') }}
+        </KitButton>
       </div>
-      <v-btn
-        variant="text"
-        color="error"
-        prepend-icon="mdi-delete-outline"
-        :disabled="clearing"
-        :loading="clearing"
-        @click="clearRecords"
-      >
-        {{ translate(uiLang, 'sidebar.clear') }}
-      </v-btn>
-    </v-card-text>
-  </v-card>
+    </div>
+  </KitSection>
 </template>
 
 <style scoped>
 .custom-sort-section {
-  background: rgba(var(--v-theme-surface), 0.35);
-  border: 1px solid rgba(var(--v-theme-surface-bright), 0.15);
-  border-radius: 10px;
+  background: rgba(var(--v-theme-on-surface), 0.03);
+  border: 1px solid var(--kit-divider);
+  border-radius: var(--kit-radius-md);
   padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.custom-sort-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.custom-sort-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .ability-grid {
@@ -379,9 +399,13 @@ defineExpose({
 }
 
 .ability-card {
-  border-radius: 8px;
-  border: 1px solid rgba(var(--v-theme-surface-bright), 0.18);
-  background: rgba(var(--v-theme-surface-variant), 0.22);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--kit-radius-md);
+  border: 1px solid var(--kit-divider);
+  background: var(--kit-control-bg);
   cursor: grab;
   user-select: none;
   transition:
@@ -389,6 +413,36 @@ defineExpose({
     border-color 0.15s;
   min-width: 0;
   overflow: hidden;
+}
+
+.ability-card__text {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ability-card__name {
+  font-size: var(--kit-text-body);
+  font-weight: 500;
+}
+
+.ability-card__cat {
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.action-buttons {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+
+.sidebar-clear {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .ability-card:active {

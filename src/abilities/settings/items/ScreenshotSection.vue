@@ -1,9 +1,10 @@
 <script setup lang="ts">
 defineOptions({ name: 'cockpit-settings-screenshot' })
 
-import { ref, inject, onMounted } from 'vue'
+import { inject, onMounted, ref } from 'vue'
 import type { Ref } from 'vue'
 import { translate } from '@ui/i18n'
+import { KitProse, KitSection, KitSettingRow, KitSwitch } from '@ui/kit'
 
 const config = inject<{ value: Record<string, unknown> }>('cockpit:config', { value: {} })
 const uiLang = inject('cockpit:lang', ref('zh')) as Ref<string>
@@ -14,7 +15,7 @@ onMounted(async () => {
   enabled.value = !!(cfg?.screenshot as { enabled?: boolean } | undefined)?.enabled
 })
 
-async function setEnabled(v: boolean | null): Promise<void> {
+async function setEnabled(v: boolean): Promise<void> {
   const val = !!v
   enabled.value = val
   await window.cockpit.setConfig({
@@ -36,20 +37,18 @@ defineExpose({
 </script>
 
 <template>
-  <v-card rounded="lg" variant="tonal" class="card-fill">
-    <v-card-title class="text-subtitle-2">{{ translate(uiLang, 'screenshot.title') }}</v-card-title>
-    <v-card-text>
-      <v-switch
+  <KitSection
+    variant="card"
+    :title="translate(uiLang, 'screenshot.title')"
+    icon="mdi-camera-outline"
+  >
+    <KitSettingRow :label="translate(uiLang, 'screenshot.switch')">
+      <KitSwitch
         :model-value="enabled"
-        :label="translate(uiLang, 'screenshot.switch')"
-        color="primary"
-        density="compact"
-        hide-details
+        :aria-label="translate(uiLang, 'screenshot.switch')"
         @update:model-value="setEnabled"
       />
-      <div class="text-body-2 text-medium-emphasis mt-3">
-        {{ translate(uiLang, 'screenshot.hint') }}
-      </div>
-    </v-card-text>
-  </v-card>
+    </KitSettingRow>
+    <KitProse>{{ translate(uiLang, 'screenshot.hint') }}</KitProse>
+  </KitSection>
 </template>

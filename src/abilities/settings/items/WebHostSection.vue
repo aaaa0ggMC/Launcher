@@ -4,6 +4,18 @@ defineOptions({ name: 'cockpit-settings-web-host' })
 import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { Ref } from 'vue'
 import { translate } from '@ui/i18n'
+import {
+  KitAlert,
+  KitButton,
+  KitCaption,
+  KitChip,
+  KitCodeInline,
+  KitProse,
+  KitSection,
+  KitSettingRow,
+  KitSwitch,
+  KitTextField
+} from '@ui/kit'
 
 interface WebHostStatus {
   mode: 'electron' | 'headless'
@@ -51,7 +63,6 @@ onMounted(async () => {
   lan.value = w.host === '0.0.0.0'
   port.value = String(w.port ?? 47810)
   await refresh()
-  // 在线标签页数 / 启动结果
   timer = setInterval(refresh, 4000)
 })
 onBeforeUnmount(() => timer && clearInterval(timer))
@@ -68,7 +79,6 @@ async function save(): Promise<void> {
         port: Number(port.value)
       }
     })
-    // config.set 触发主进程重启服务；稍等再取状态
     await new Promise((r) => setTimeout(r, 400))
     await refresh()
   } finally {
@@ -104,110 +114,126 @@ defineExpose({
 </script>
 
 <template>
-  <v-card rounded="lg" variant="tonal" class="card-fill">
-    <v-card-title class="text-subtitle-2">{{ tr('web.title', '网页服务') }}</v-card-title>
-    <v-card-text class="d-flex flex-column ga-3">
-      <p class="text-body-2 text-medium-emphasis">
-        {{
-          tr(
-            'web.hint',
-            '在浏览器 / 手机上打开同一个 Cockpit：和桌面版共用同一个进程，后台任务、播放器、配置都只有一份。'
-          )
-        }}
-      </p>
+  <KitSection variant="card" :title="tr('web.title', '网页服务')" icon="mdi-web">
+    <KitProse>
+      {{
+        tr(
+          'web.hint',
+          '在浏览器 / 手机上打开同一个 Cockpit：和桌面版共用同一个进程，后台任务、播放器、配置都只有一份。'
+        )
+      }}
+    </KitProse>
 
-      <template v-if="headless">
-        <div class="text-body-2">
-          {{ tr('web.headless_mode', '当前就是无头宿主（网页服务由启动参数决定）：') }}
-          <code>{{ status?.url }}</code>
-        </div>
-      </template>
+    <template v-if="headless">
+      <div class="web-headless">
+        <KitProse>{{
+          tr('web.headless_mode', '当前就是无头宿主（网页服务由启动参数决定）：')
+        }}</KitProse>
+        <KitCodeInline v-if="status?.url">{{ status.url }}</KitCodeInline>
+      </div>
+    </template>
 
-      <template v-else>
-        <v-switch
+    <template v-else>
+      <KitSettingRow :label="tr('web.enable', '开启网页服务')">
+        <KitSwitch
           :model-value="enabled"
-          :label="tr('web.enable', '开启网页服务')"
-          color="primary"
-          density="compact"
-          hide-details
           :disabled="busy"
+          :aria-label="tr('web.enable', '开启网页服务')"
           @update:model-value="toggle"
         />
-        <div v-agent-forbidden class="d-flex flex-column ga-3">
-          <v-switch
+      </KitSettingRow>
+
+      <div v-agent-forbidden class="web-controls">
+        <KitSettingRow :label="tr('web.lan', '允许局域网访问（0.0.0.0）')">
+          <KitSwitch
             :model-value="lan"
-            :label="tr('web.lan', '允许局域网访问（0.0.0.0）')"
-            color="warning"
-            density="compact"
-            hide-details
             :disabled="busy"
+            :aria-label="tr('web.lan', '允许局域网访问（0.0.0.0）')"
             @update:model-value="toggleLan"
           />
-          <p v-if="lan" class="text-caption text-warning">
-            {{
-              tr(
-                'web.lan_warning',
-                '明文 HTTP：同一网络里的人只要拿到带 token 的链接就能完全控制 Cockpit。只在可信网络里开。'
-              )
-            }}
-          </p>
-          <div class="d-flex align-center flex-wrap ga-3">
-            <v-text-field
+        </KitSettingRow>
+
+        <KitAlert v-if="lan" tone="warning">
+          {{
+            tr(
+              'web.lan_warning',
+              '明文 HTTP：同一网络里的人只要拿到带 token 的链接就能完全控制 Cockpit。只在可信网络里开。'
+            )
+          }}
+        </KitAlert>
+
+        <div class="web-port-row">
+          <div class="port-field">
+            <KitTextField
               v-model="port"
               :label="tr('web.port', '端口')"
               type="number"
-              density="comfortable"
-              variant="outlined"
-              hide-details="auto"
-              :error-messages="portValid ? [] : [tr('web.port_invalid', '1024–65535')]"
-              class="port-field"
+              numeric
+              :error="portValid ? false : tr('web.port_invalid', '1024–65535')"
             />
-            <v-btn variant="tonal" :loading="busy" :disabled="!portValid" @click="save">
-              {{ tr('web.apply', '应用') }}
-            </v-btn>
           </div>
+          <KitButton variant="tonal" :loading="busy" :disabled="!portValid" @click="save">
+            {{ tr('web.apply', '应用') }}
+          </KitButton>
         </div>
-      </template>
+      </div>
+    </template>
 
-      <div v-if="status" class="status">
-        <span class="dot" :class="{ 'is-on': status.running, 'is-err': !!status.error }" />
-        <span v-if="status.running" class="text-body-2">
-          {{ tr('web.running', '运行中') }} · <code>{{ status.url }}</code> ·
+    <div v-if="status" class="status">
+      <span class="dot" :class="{ 'is-on': status.running, 'is-err': !!status.error }" />
+      <template v-if="status.running">
+        <KitChip :text="tr('web.running', '运行中')" tone="success" />
+        <KitCodeInline v-if="status.url">{{ status.url }}</KitCodeInline>
+        <KitCaption>
           {{
             translate(uiLang, 'web.clients', '{n} 个页面在线').replace(
               '{n}',
               String(status.clients)
             )
           }}
-        </span>
-        <span v-else-if="status.error" class="text-body-2 text-error">{{ status.error }}</span>
-        <span v-else class="text-body-2 text-medium-emphasis">{{
-          tr('web.stopped', '未运行')
-        }}</span>
-      </div>
-      <p v-if="status && !status.webBuilt && !headless" class="text-caption text-medium-emphasis">
-        {{
-          tr('web.not_built', '网页资源还没构建：先运行 pnpm build:web（pnpm build 会一并构建）')
-        }}
-      </p>
+        </KitCaption>
+      </template>
+      <KitAlert v-else-if="status.error" tone="error">{{ status.error }}</KitAlert>
+      <KitChip v-else :text="tr('web.stopped', '未运行')" tone="neutral" />
+    </div>
 
-      <div v-if="status?.running" v-agent-forbidden>
-        <v-btn
-          variant="tonal"
-          :prepend-icon="copied ? 'mdi-check' : 'mdi-link-variant'"
-          @click="copyLink"
-        >
-          {{ copied ? tr('web.copied', '已复制') : tr('web.copy_link', '复制带 token 的链接') }}
-        </v-btn>
-        <p class="text-caption text-medium-emphasis mt-2">
-          {{ tr('web.token_hint', '链接里的 token 等同于登录凭据，不要发给别人。') }}
-        </p>
-      </div>
-    </v-card-text>
-  </v-card>
+    <KitCaption v-if="status && !status.webBuilt && !headless">
+      {{ tr('web.not_built', '网页资源还没构建：先运行 pnpm build:web（pnpm build 会一并构建）') }}
+    </KitCaption>
+
+    <div v-if="status?.running" v-agent-forbidden class="web-link-box">
+      <KitButton
+        variant="tonal"
+        :icon="copied ? 'mdi-check' : 'mdi-link-variant'"
+        @click="copyLink"
+      >
+        {{ copied ? tr('web.copied', '已复制') : tr('web.copy_link', '复制带 token 的链接') }}
+      </KitButton>
+      <KitCaption>{{
+        tr('web.token_hint', '链接里的 token 等同于登录凭据，不要发给别人。')
+      }}</KitCaption>
+    </div>
+  </KitSection>
 </template>
 
 <style scoped>
+.web-headless {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.web-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.web-port-row {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
 .port-field {
   max-width: 160px;
   min-width: 120px;
@@ -230,6 +256,12 @@ defineExpose({
 }
 .dot.is-err {
   background: rgb(var(--v-theme-error));
+}
+.web-link-box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
 }
 code {
   word-break: break-all;

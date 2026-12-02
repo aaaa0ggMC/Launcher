@@ -45,15 +45,14 @@ function previewColors(s: (typeof schemeList)[number]): { bg: string; dots: stri
 </script>
 
 <template>
-  <KitSection :title="translate(uiLang, 'theme.title')" icon="mdi-palette-outline">
+  <KitSection variant="card" :title="translate(uiLang, 'theme.title')" icon="mdi-palette-outline">
     <!-- 按容器宽度自动排列（不看窗口断点）：卡片所在栏变窄时减少列数，而不是挤压格子 -->
     <div class="theme-grid">
       <div v-for="s in schemeList" :key="s.id">
-        <v-card
-          variant="tonal"
+        <button
+          type="button"
           class="theme-card"
           :class="{ 'theme-card--active': theme === s.id }"
-          :ripple="false"
           :aria-label="translate(uiLang, s.name, s.id)"
           :aria-pressed="theme === s.id"
           @click="setTheme(s.id)"
@@ -72,24 +71,36 @@ function previewColors(s: (typeof schemeList)[number]): { bg: string; dots: stri
                 class="theme-dot"
                 :style="{ background: dot }"
               />
-            </template></div
-        ></v-card>
-      </div></div
-  ></KitSection>
+            </template>
+          </div>
+        </button>
+      </div>
+    </div>
+  </KitSection>
 </template>
 
 <style scoped>
 .theme-card {
   position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border-radius: var(--kit-radius-md);
+  background: var(--kit-control-bg);
   cursor: pointer;
-  border: 1px solid rgba(var(--v-theme-surface-bright), 0.32);
+  border: 1px solid var(--kit-control-border);
   transition:
-    border-color 0.15s ease,
-    transform 0.15s ease,
-    box-shadow 0.15s ease;
+    border-color var(--kit-dur-fast) var(--kit-ease),
+    transform var(--kit-dur-fast) var(--kit-ease),
+    box-shadow var(--kit-dur-fast) var(--kit-ease);
 }
 .theme-card:hover {
   transform: translateY(-2px);
+  border-color: var(--kit-control-border-hover);
+}
+.theme-card:focus-visible {
+  outline: none;
+  box-shadow: var(--kit-focus-ring);
 }
 .theme-card--active {
   border-color: rgb(var(--v-theme-primary));

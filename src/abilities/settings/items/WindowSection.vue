@@ -6,9 +6,10 @@ import type { Ref } from 'vue'
 import { translate } from '@ui/i18n'
 import { backgrounds, isBackgroundAvailable } from '../../../background'
 import {
+  KitButton,
   KitCaption,
-  KitProse,
   KitSection,
+  KitSegmented,
   KitSelect,
   KitSettingRow,
   KitSlider,
@@ -85,11 +86,17 @@ function saveWindow(patch: Record<string, unknown>): Promise<unknown> {
   })
 }
 
-async function setBlurMode(v: string | null): Promise<void> {
+async function setBlurMode(v: string | number | null): Promise<void> {
   const m = v === 'off' || v === 'auto' ? v : 'on'
   blurMode.value = m
   await saveWindow({ blur: m })
 }
+
+const blurModeOptions = computed(() => [
+  { label: translate(uiLang.value, 'window.blurOn'), value: 'on' },
+  { label: translate(uiLang.value, 'window.blurAuto'), value: 'auto' },
+  { label: translate(uiLang.value, 'window.blurOff'), value: 'off' }
+])
 
 async function setBackground(v: string | null): Promise<void> {
   background.value = v ?? 'transparent'
@@ -145,7 +152,7 @@ defineExpose({
 </script>
 
 <template>
-  <KitSection :title="translate(uiLang, 'window.title')" icon="mdi-window-maximize">
+  <KitSection variant="card" :title="translate(uiLang, 'window.title')" icon="mdi-window-maximize">
     <KitSettingRow v-if="hasFrame" :label="translate(uiLang, 'window.frameless')">
       <KitSwitch
         :model-value="frameless"
@@ -187,17 +194,16 @@ defineExpose({
         :aria-label="translate(uiLang, 'window.imgPath')"
         @change="setBackgroundImage"
       >
-        <template #append-inner>
-          <v-btn
-            icon
-            variant="text"
-            size="small"
+        <template #append>
+          <KitButton
+            variant="ghost"
+            size="sm"
+            icon="mdi-folder-image"
+            icon-only
             :title="translate(uiLang, 'dialog.selectBackground')"
             :aria-label="translate(uiLang, 'dialog.selectBackground')"
             @click="browseBackgroundImage"
-          >
-            <v-icon>mdi-folder-image</v-icon>
-          </v-btn>
+          />
         </template>
       </KitTextField>
     </KitSettingRow>
@@ -245,19 +251,15 @@ defineExpose({
       />
     </KitSettingRow>
 
-    <KitProse>{{ translate(uiLang, 'window.blurMode') }}</KitProse>
+    <KitSettingRow :label="translate(uiLang, 'window.blurMode')">
+      <KitSegmented
+        :model-value="blurMode"
+        :options="blurModeOptions"
+        size="sm"
+        @update:model-value="setBlurMode"
+      />
+    </KitSettingRow>
     <KitCaption>{{ translate(uiLang, 'window.blurModeHint') }}</KitCaption>
-    <v-radio-group
-      :model-value="blurMode"
-      color="primary"
-      density="compact"
-      hide-details
-      @update:model-value="setBlurMode"
-    >
-      <v-radio :label="translate(uiLang, 'window.blurOn')" value="on" />
-      <v-radio :label="translate(uiLang, 'window.blurAuto')" value="auto" />
-      <v-radio :label="translate(uiLang, 'window.blurOff')" value="off" />
-    </v-radio-group>
 
     <KitCaption>{{ translate(uiLang, 'window.note') }}</KitCaption>
   </KitSection>

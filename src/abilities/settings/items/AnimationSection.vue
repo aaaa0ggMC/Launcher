@@ -1,11 +1,11 @@
 <script setup lang="ts">
 defineOptions({ name: 'cockpit-settings-animations' })
 
-import { ref, onMounted, inject } from 'vue'
+import { computed, inject, onMounted, ref } from 'vue'
 import type { Ref } from 'vue'
 import { translate } from '@ui/i18n'
 import { PAGE_TRANSITIONS, type PageTransitionKey } from '@ui/animations'
-import { KitCaption, KitProse, KitSection, KitSettingRow, KitSwitch } from '@ui/kit'
+import { KitCaption, KitSection, KitSegmented, KitSelect, KitSettingRow, KitSwitch } from '@ui/kit'
 
 const uiLang = inject('cockpit:lang', ref('zh')) as Ref<string>
 
@@ -25,6 +25,18 @@ const themeTransition = ref<ThemeTransition>('corner')
 function isKnown(v: string | null | undefined): v is PageTransitionKey {
   return !!v && PAGE_TRANSITIONS.some((t) => t.key === v)
 }
+
+const transitionItems = computed(() =>
+  PAGE_TRANSITIONS.map((t) => ({
+    title: translate(uiLang.value, t.labelKey, t.key),
+    value: t.key
+  }))
+)
+
+const themeTransitionOptions = computed(() => [
+  { label: translate(uiLang.value, 'animation.themeCorner'), value: 'corner' },
+  { label: translate(uiLang.value, 'animation.themeCursor'), value: 'cursor' }
+])
 
 onMounted(async () => {
   const cfg = await window.cockpit.getConfig()
@@ -70,12 +82,14 @@ async function setEnabled(v: boolean | null): Promise<void> {
   await save({ enabled: !!v })
 }
 
-async function setStyle(v: string | null): Promise<void> {
-  await save({ pageTransition: isKnown(v) ? v : 'fade' })
+async function setStyle(v: unknown): Promise<void> {
+  const str = typeof v === 'string' ? v : null
+  await save({ pageTransition: isKnown(str) ? str : 'fade' })
 }
 
-async function setThemeTransition(v: string | null): Promise<void> {
-  await save({ themeTransition: isThemeTransition(v) ? v : 'corner' })
+async function setThemeTransition(v: string | number): Promise<void> {
+  const str = String(v)
+  await save({ themeTransition: isThemeTransition(str) ? str : 'corner' })
 }
 
 /** Deep export: animation switches + transition style. */
@@ -96,7 +110,11 @@ defineExpose({
 </script>
 
 <template>
-  <KitSection :title="translate(uiLang, 'animation.title')" icon="mdi-motion-play-outline">
+  <KitSection
+    variant="card"
+    :title="translate(uiLang, 'animation.title')"
+    icon="mdi-motion-play-outline"
+  >
     <KitSettingRow :label="translate(uiLang, 'animation.modernMotion')">
       <KitSwitch
         :model-value="modernMotion"
@@ -115,34 +133,26 @@ defineExpose({
       />
     </KitSettingRow>
 
-    <KitProse>{{ translate(uiLang, 'animation.style') }}</KitProse>
-    <v-radio-group
-      :model-value="enabled ? pageTransition : null"
-      density="compact"
-      hide-details
-      :disabled="!enabled || !modernMotion"
-      @update:model-value="setStyle"
-    >
-      <v-radio
-        v-for="t in PAGE_TRANSITIONS"
-        :key="t.key"
-        :label="translate(uiLang, t.labelKey)"
-        :value="t.key"
+    <KitSettingRow :label="translate(uiLang, 'animation.style')">
+      <KitSelect
+        :model-value="pageTransition"
+        :items="transitionItems"
+        :disabled="!enabled || !modernMotion"
+        :aria-label="translate(uiLang, 'animation.style')"
+        @update:model-value="setStyle"
       />
-    </v-radio-group>
+    </KitSettingRow>
     <KitCaption>{{ translate(uiLang, 'animation.caption') }}</KitCaption>
 
-    <KitProse>{{ translate(uiLang, 'animation.themeTransition') }}</KitProse>
-    <v-radio-group
-      :model-value="themeTransition"
-      density="compact"
-      hide-details
-      :disabled="!modernMotion"
-      @update:model-value="setThemeTransition"
-    >
-      <v-radio :label="translate(uiLang, 'animation.themeCorner')" value="corner" />
-      <v-radio :label="translate(uiLang, 'animation.themeCursor')" value="cursor" />
-    </v-radio-group>
+    <KitSettingRow :label="translate(uiLang, 'animation.themeTransition')">
+      <KitSegmented
+        :model-value="themeTransition"
+        :options="themeTransitionOptions"
+        size="sm"
+        :disabled="!modernMotion"
+        @update:model-value="setThemeTransition"
+      />
+    </KitSettingRow>
     <KitCaption>{{ translate(uiLang, 'animation.themeTransitionCaption') }}</KitCaption>
   </KitSection>
 </template>

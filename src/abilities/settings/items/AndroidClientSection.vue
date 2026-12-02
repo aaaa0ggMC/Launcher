@@ -10,6 +10,20 @@ import { computed, inject, onMounted, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 import { translate } from '@ui/i18n'
 import AbilityIcon from '@ui/components/AbilityIcon.vue'
+import {
+  KitAlert,
+  KitButton,
+  KitCaption,
+  KitCodeInline,
+  KitDivider,
+  KitProse,
+  KitSection,
+  KitSelect,
+  KitSettingRow,
+  KitSwitch,
+  KitTextField,
+  KitTitle
+} from '@ui/kit'
 import { iconToDataUrl } from './shortcut-icon'
 
 interface ClientInfo {
@@ -102,88 +116,91 @@ async function pinPage(): Promise<void> {
 </script>
 
 <template>
-  <v-card rounded="lg" variant="tonal" class="card-fill">
-    <v-card-title class="text-subtitle-2">{{ tr('android.title', 'Android 客户端') }}</v-card-title>
-    <v-card-text class="d-flex flex-column ga-3">
-      <p class="text-body-2 text-medium-emphasis">
-        {{
-          tr('android.hint', '这些选项只保存在这台手机的 App 里，不影响同一个宿主上的浏览器页面。')
-        }}
-      </p>
+  <KitSection variant="card" :title="tr('android.title', 'Android 客户端')" icon="mdi-cellphone">
+    <KitProse>
+      {{
+        tr('android.hint', '这些选项只保存在这台手机的 App 里，不影响同一个宿主上的浏览器页面。')
+      }}
+    </KitProse>
 
-      <div v-if="info" class="info-grid text-body-2">
-        <span class="text-medium-emphasis">{{ tr('android.version', '版本') }}</span>
-        <span>{{ info.version }}</span>
-        <span class="text-medium-emphasis">{{ tr('android.device', '设备') }}</span>
-        <span>{{ info.device }} · Android API {{ info.sdk }}</span>
-        <span class="text-medium-emphasis">{{ tr('android.host', '宿主') }}</span>
-        <code class="text-truncate">{{ info.url }}</code>
-      </div>
+    <div v-if="info" class="info-grid">
+      <KitCaption>{{ tr('android.version', '版本') }}</KitCaption>
+      <KitProse>{{ info.version }}</KitProse>
+      <KitCaption>{{ tr('android.device', '设备') }}</KitCaption>
+      <KitProse>{{ info.device }} · Android API {{ info.sdk }}</KitProse>
+      <KitCaption>{{ tr('android.host', '宿主') }}</KitCaption>
+      <KitCodeInline>{{ info.url }}</KitCodeInline>
+    </div>
 
-      <v-switch
-        v-if="info"
+    <KitSettingRow
+      v-if="info"
+      :label="tr('android.keep_alive', '后台保持运行（常驻通知，切到后台时播放器与连接不断）')"
+    >
+      <KitSwitch
         :model-value="info.keepAlive"
-        :label="tr('android.keep_alive', '后台保持运行（常驻通知，切到后台时播放器与连接不断）')"
-        color="primary"
-        density="compact"
-        hide-details
         :disabled="busy"
+        :aria-label="tr('android.keep_alive', '后台保持运行')"
         @update:model-value="setKeepAlive"
       />
+    </KitSettingRow>
 
-      <p v-if="error" class="text-caption text-error">{{ error }}</p>
+    <KitAlert v-if="error" tone="error">{{ error }}</KitAlert>
 
-      <template v-if="info?.pinShortcuts">
-        <div class="text-subtitle-2 pt-1">{{ tr('android.pin_title', '添加到桌面') }}</div>
-        <p class="text-caption text-medium-emphasis">
-          {{ tr('android.pin_hint', '把某个页面放到手机桌面，点它直接打开 App 并跳到这一页。') }}
-        </p>
-        <div class="d-flex flex-wrap align-center ga-2">
-          <div ref="iconEl" class="pin-icon" aria-hidden="true">
-            <AbilityIcon v-if="pinAbility" :icon="pinIcon" :size="32" />
-          </div>
-          <v-select
-            v-model="pinAbility"
-            :items="pageOptions"
-            :label="tr('android.pin_page', '页面')"
-            variant="outlined"
-            density="compact"
-            hide-details
-            class="pin-field"
-          />
-          <v-text-field
-            v-model="pinLabel"
-            :label="tr('android.pin_label', '名字')"
-            variant="outlined"
-            density="compact"
-            hide-details
-            class="pin-field"
-            :disabled="!pinAbility"
-          />
-          <v-btn
-            variant="tonal"
-            color="primary"
-            prepend-icon="mdi-cellphone-arrow-down"
-            :disabled="!pinAbility"
-            :loading="pinBusy"
-            @click="pinPage"
-          >
-            {{ tr('android.pin_button', '添加') }}
-          </v-btn>
+    <template v-if="info?.pinShortcuts">
+      <KitDivider />
+      <KitTitle level="sub">{{ tr('android.pin_title', '添加到桌面') }}</KitTitle>
+      <KitCaption>
+        {{ tr('android.pin_hint', '把某个页面放到手机桌面，点它直接打开 App 并跳到这一页。') }}
+      </KitCaption>
+      <div class="pin-row">
+        <div ref="iconEl" class="pin-icon" aria-hidden="true">
+          <AbilityIcon v-if="pinAbility" :icon="pinIcon" :size="32" />
         </div>
-        <p v-if="pinMsg" class="text-caption">{{ pinMsg }}</p>
-      </template>
-
-      <div class="d-flex flex-wrap ga-2">
-        <v-btn variant="tonal" prepend-icon="mdi-swap-horizontal" @click="switchHost">
-          {{ tr('android.switch_host', '切换宿主') }}
-        </v-btn>
+        <KitSelect
+          v-model="pinAbility"
+          :items="pageOptions"
+          :label="tr('android.pin_page', '页面')"
+          class="pin-field"
+        />
+        <KitTextField
+          v-model="pinLabel"
+          :label="tr('android.pin_label', '名字')"
+          class="pin-field"
+          :disabled="!pinAbility"
+        />
+        <KitButton
+          variant="tonal"
+          icon="mdi-cellphone-arrow-down"
+          :disabled="!pinAbility"
+          :loading="pinBusy"
+          @click="pinPage"
+        >
+          {{ tr('android.pin_button', '添加') }}
+        </KitButton>
       </div>
-    </v-card-text>
-  </v-card>
+      <KitCaption v-if="pinMsg">{{ pinMsg }}</KitCaption>
+    </template>
+
+    <div class="pin-actions">
+      <KitButton variant="secondary" icon="mdi-swap-horizontal" @click="switchHost">
+        {{ tr('android.switch_host', '切换宿主') }}
+      </KitButton>
+    </div>
+  </KitSection>
 </template>
 
 <style scoped>
+.pin-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+.pin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .pin-icon {
   width: 40px;
   height: 40px;

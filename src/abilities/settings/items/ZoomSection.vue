@@ -27,7 +27,11 @@ defineExpose({
 </script>
 
 <template>
-  <KitSection :title="translate(uiLang, 'zoom.title')" icon="mdi-magnify-plus-outline">
+  <KitSection
+    variant="card"
+    :title="translate(uiLang, 'zoom.title')"
+    icon="mdi-magnify-plus-outline"
+  >
     <KitSmartRow :gap="8">
       <!-- 不传 slot：走 KitRowItem 的内置 KitTruncated（text 即全文，截断可揭示）。
            原来的 slot 是没接原语的裸 span，slot 优先后会把揭示顶掉（A-2 回归口径）。 -->
