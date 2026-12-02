@@ -12,14 +12,14 @@ import {
   onDeactivated,
   onBeforeUnmount
 } from 'vue'
-import type { Ref, ComponentPublicInstance } from 'vue'
+import type { ComponentPublicInstance, Ref } from 'vue'
 import type { SettingsCategory, SettingsItem } from '@ui/ability-registry'
 import AbilityIcon from '@ui/components/AbilityIcon.vue'
 import SettingsCategoryView from '@ui/components/SettingsCategoryView.vue'
 import { translate, translateTemplate } from '@ui/i18n'
 import { useNavStack } from '@ui/back-nav'
 import { scoreFields, type SearchField } from '@ui/composables/search'
-import { KitTextField } from '@ui/kit'
+import { KitButton, KitEmpty, KitTextField } from '@ui/kit'
 import { settingsSessionMemory } from './session-memory'
 
 /**
@@ -104,10 +104,10 @@ const searching = computed(() => trimmed.value.length > 0)
  * 点图标才展开搜索框——比原来「搜索框整行 + 下拉整行」少占约 56px。
  */
 const searchOpen = ref(false)
-const searchInputEl = ref<ComponentPublicInstance | null>(null)
+const searchInputWrap = ref<HTMLElement | null>(null)
 function openSearch(): void {
   searchOpen.value = true
-  void nextTick(() => searchInputEl.value?.$el?.querySelector('input')?.focus())
+  void nextTick(() => searchInputWrap.value?.querySelector('input')?.focus())
 }
 function closeSearch(): void {
   searchOpen.value = false
@@ -386,25 +386,23 @@ defineExpose({ toMarkdown, onActivate, onBack })
             @clear="query = ''"
           />
         </div>
-        <v-list nav class="settings-nav-list pa-0 min-h-0" bg-color="transparent">
+        <nav class="settings-nav-list min-h-0" aria-label="Settings categories">
           <template v-for="g in navGroups" :key="g.label">
-            <v-list-subheader class="settings-nav-group">{{ g.label }}</v-list-subheader>
-            <v-list-item
+            <div class="settings-nav-group">{{ g.label }}</div>
+            <button
               v-for="cat in g.categories"
               :key="cat.id"
-              :active="!searching && activeCategory?.id === cat.id"
-              rounded="lg"
-              color="primary"
-              density="compact"
+              type="button"
               class="settings-nav-item"
+              :class="{ 'is-active': !searching && activeCategory?.id === cat.id }"
               @click="selectCategory(cat.id)"
             >
-              <template #prepend>
-                <v-icon v-if="isMdiIcon(cat.icon)" size="18">{{ cat.icon }}</v-icon>
-                <AbilityIcon v-else :icon="cat.icon" :size="18" />
-              </template>
-              <v-list-item-title>{{ catLabel(cat) }}</v-list-item-title>
-            </v-list-item>
+              <v-icon v-if="isMdiIcon(cat.icon)" size="18" class="flex-shrink-0">{{
+                cat.icon
+              }}</v-icon>
+              <AbilityIcon v-else :icon="cat.icon" :size="18" class="flex-shrink-0" />
+              <span class="settings-nav-title text-truncate">{{ catLabel(cat) }}</span>
+            </button>
           </template>
           <div
             v-if="searching && !navGroups.length"
@@ -412,7 +410,7 @@ defineExpose({ toMarkdown, onActivate, onBack })
           >
             {{ translate(uiLang, 'settings.searchEmpty') }}
           </div>
-        </v-list>
+        </nav>
       </aside>
 
       <div v-else class="settings-narrow-bar d-flex align-center ga-2 pb-3 flex-shrink-0">
@@ -422,6 +420,7 @@ defineExpose({ toMarkdown, onActivate, onBack })
             :model-value="activeCategory?.id"
             :items="pickerItems"
             :aria-label="t('settings.jumpTo', '设置分类')"
+            :menu-props="{ contentClass: 'kit-popover' }"
             variant="solo-filled"
             flat
             rounded="lg"
@@ -429,39 +428,36 @@ defineExpose({ toMarkdown, onActivate, onBack })
             class="settings-narrow-picker"
             @update:model-value="(id: string) => selectCategory(id)"
           />
-          <v-btn
-            icon
-            variant="text"
+          <KitButton
+            icon-only
+            size="md"
+            variant="ghost"
+            icon="mdi-magnify"
             :title="t('settings.searchAction', '搜索设置')"
             :aria-label="t('settings.searchAction', '搜索设置')"
             @click="openSearch"
-          >
-            <v-icon icon="mdi-magnify" />
-          </v-btn>
+          />
         </template>
         <template v-else>
-          <v-btn
-            icon
-            variant="text"
+          <KitButton
+            icon-only
+            size="md"
+            variant="ghost"
+            icon="mdi-arrow-left"
             :title="t('settings.searchBack', '返回分类')"
             :aria-label="t('settings.searchBack', '返回分类')"
             @click="closeSearch"
-          >
-            <v-icon icon="mdi-arrow-left" />
-          </v-btn>
-          <v-text-field
-            ref="searchInputEl"
-            v-model="query"
-            prepend-inner-icon="mdi-magnify"
-            :placeholder="translate(uiLang, 'settings.searchPlaceholder')"
-            variant="solo-filled"
-            flat
-            hide-details
-            clearable
-            rounded="lg"
-            class="settings-narrow-search"
-            @click:clear="query = ''"
           />
+          <div ref="searchInputWrap" class="settings-narrow-search">
+            <KitTextField
+              v-model="query"
+              size="md"
+              prefix-icon="mdi-magnify"
+              :placeholder="translate(uiLang, 'settings.searchPlaceholder')"
+              clearable
+              @clear="query = ''"
+            />
+          </div>
         </template>
       </div>
 
@@ -482,11 +478,11 @@ defineExpose({ toMarkdown, onActivate, onBack })
               @item-ref="setItemRef"
             />
           </template>
-          <v-empty-state
+          <KitEmpty
             v-else
             icon="mdi-magnify-close"
             :title="translate(uiLang, 'settings.searchEmpty')"
-            :text="translate(uiLang, 'settings.searchEmptyText')"
+            :description="translate(uiLang, 'settings.searchEmptyText')"
           />
         </template>
         <SettingsCategoryView
@@ -500,11 +496,11 @@ defineExpose({ toMarkdown, onActivate, onBack })
       </section>
     </div>
 
-    <v-empty-state
+    <KitEmpty
       v-else
       icon="mdi-tune"
       :title="translate(uiLang, 'settings.empty')"
-      :text="translate(uiLang, 'settings.emptyText')"
+      :description="translate(uiLang, 'settings.emptyText')"
     />
   </div>
 </template>
@@ -521,16 +517,47 @@ defineExpose({ toMarkdown, onActivate, onBack })
   width: 200px;
 }
 .settings-nav-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   overflow-y: auto;
   flex: 1 1 auto;
 }
 .settings-nav-group {
-  min-height: 32px;
-  padding-top: 8px;
+  min-height: 28px;
+  padding: 10px 10px 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  opacity: 0.65;
 }
 .settings-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
   min-height: 36px;
-  margin-bottom: 2px !important;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: var(--kit-radius-md, 8px);
+  background: transparent;
+  color: rgb(var(--v-theme-on-surface));
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+.settings-nav-item:hover {
+  background: rgba(var(--v-theme-on-surface), 0.06);
+}
+.settings-nav-item.is-active {
+  background: rgba(var(--v-theme-primary), 0.14);
+  color: rgb(var(--v-theme-primary));
+  font-weight: 500;
+}
+.settings-nav-title {
+  min-width: 0;
+  flex: 1 1 auto;
 }
 .settings-narrow-bar > * {
   min-width: 0;

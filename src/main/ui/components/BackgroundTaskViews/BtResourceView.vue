@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { ref, inject } from 'vue'
+import { inject, onBeforeUnmount, ref } from 'vue'
 import type { Ref } from 'vue'
 import type { BtTaskInfo, BtNetworkPort } from '@shared/types'
+import { KitButton, KitCard, KitChip, KitGrid, KitProgress, useKitSurface } from '@ui/kit'
 import { translate } from '@ui/i18n'
 
 defineProps<{
@@ -12,12 +13,22 @@ const uiLang = inject<Ref<string>>('cockpit:lang', ref('zh'))
 const t = (key: string, fallback?: string): string => translate(uiLang.value, key, fallback)
 
 const copiedSnack = ref(false)
+let copyTimer: ReturnType<typeof setTimeout> | null = null
+useKitSurface()
 
 async function copyCommand(text?: string): Promise<void> {
   if (!text) return
   await window.cockpit.copyText(text)
   copiedSnack.value = true
+  if (copyTimer !== null) clearTimeout(copyTimer)
+  copyTimer = setTimeout(() => {
+    copiedSnack.value = false
+    copyTimer = null
+  }, 2000)
 }
+onBeforeUnmount(() => {
+  if (copyTimer !== null) clearTimeout(copyTimer)
+})
 
 async function openWebUrl(url?: string): Promise<void> {
   if (!url) return
@@ -45,7 +56,7 @@ function fmtUptime(ms?: number): string {
   return `${s}s`
 }
 
-function portTypeColor(type: BtNetworkPort['type']): string {
+function portTypeTone(type: BtNetworkPort['type']): 'primary' | 'info' | 'warning' | 'neutral' {
   switch (type) {
     case 'web':
       return 'primary'
@@ -54,7 +65,7 @@ function portTypeColor(type: BtNetworkPort['type']): string {
     case 'udp':
       return 'warning'
     default:
-      return 'default'
+      return 'neutral'
   }
 }
 
@@ -89,61 +100,51 @@ function portTypeLabel(type: BtNetworkPort['type']): string {
   <div class="bt-resources-root px-4 py-3">
     <div class="d-flex flex-column ga-4 pb-4">
       <!-- CPU & Memory Metrics -->
-      <v-card variant="tonal" rounded="lg" class="pa-4">
+      <KitCard variant="subtle" padding="md">
         <div class="text-subtitle-2 font-weight-bold mb-3 d-flex align-center ga-2">
           <v-icon color="primary">mdi-speedometer</v-icon>
           <span>{{ t('bt.tabResources') }}</span>
         </div>
 
-        <v-row dense class="ga-y-3">
+        <KitGrid :min-col="220" :gap="12">
           <!-- CPU -->
-          <v-col cols="12" sm="6">
-            <div
-              class="d-flex flex-column justify-space-between ga-2 pa-3 rounded-lg bt-metric-box"
-            >
-              <div class="d-flex align-center justify-space-between">
-                <span class="text-caption on-surface-variant font-weight-medium">
-                  {{ t('bt.res.cpu') }}
-                </span>
-                <span class="text-body-2 font-weight-bold font-family-mono">
-                  {{ task.stats.cpu !== undefined ? `${task.stats.cpu}%` : '—' }}
-                </span>
-              </div>
-              <v-progress-linear
-                :model-value="task.stats.cpu ?? 0"
-                :color="(task.stats.cpu ?? 0) > 80 ? 'error' : 'primary'"
-                height="8"
-                rounded
-              />
+          <div class="d-flex flex-column justify-space-between ga-2 pa-3 rounded-lg bt-metric-box">
+            <div class="d-flex align-center justify-space-between">
+              <span class="text-caption on-surface-variant font-weight-medium">
+                {{ t('bt.res.cpu') }}
+              </span>
+              <span class="text-body-2 font-weight-bold font-family-mono">
+                {{ task.stats.cpu !== undefined ? `${task.stats.cpu}%` : '—' }}
+              </span>
             </div>
-          </v-col>
+            <KitProgress
+              :value="task.stats.cpu ?? 0"
+              :tone="(task.stats.cpu ?? 0) > 80 ? 'error' : 'primary'"
+              :height="8"
+            />
+          </div>
 
           <!-- Memory -->
-          <v-col cols="12" sm="6">
-            <div
-              class="d-flex flex-column justify-space-between ga-2 pa-3 rounded-lg bt-metric-box"
-            >
-              <div class="d-flex align-center justify-space-between">
-                <span class="text-caption on-surface-variant font-weight-medium">
-                  {{ t('bt.res.mem') }}
-                </span>
-                <span class="text-body-2 font-weight-bold font-family-mono">
-                  {{ fmtMem(task.stats.mem) }}
-                </span>
-              </div>
-              <v-progress-linear
-                :model-value="Math.min(100, ((task.stats.mem ?? 0) / 4096) * 100)"
-                color="secondary"
-                height="8"
-                rounded
-              />
+          <div class="d-flex flex-column justify-space-between ga-2 pa-3 rounded-lg bt-metric-box">
+            <div class="d-flex align-center justify-space-between">
+              <span class="text-caption on-surface-variant font-weight-medium">
+                {{ t('bt.res.mem') }}
+              </span>
+              <span class="text-body-2 font-weight-bold font-family-mono">
+                {{ fmtMem(task.stats.mem) }}
+              </span>
             </div>
-          </v-col>
-        </v-row>
-      </v-card>
+            <KitProgress
+              :value="Math.min(100, ((task.stats.mem ?? 0) / 4096) * 100)"
+              tone="info"
+              :height="8"
+            />
+          </div>
+        </KitGrid>
+      </KitCard>
 
       <!-- GPU & VRAM Metrics -->
-      <v-card variant="tonal" rounded="lg" class="pa-4">
+      <KitCard variant="subtle" padding="md">
         <div class="text-subtitle-2 font-weight-bold mb-3 d-flex align-center ga-2">
           <v-icon color="primary">mdi-expansion-card</v-icon>
           <span>{{ t('bt.res.gpu') }}</span>
@@ -151,137 +152,120 @@ function portTypeLabel(type: BtNetworkPort['type']): string {
 
         <template v-if="task.stats.gpuInfo || task.stats.gpu !== undefined">
           <div class="d-flex align-center ga-2 mb-3 flex-wrap">
-            <v-chip
+            <KitChip
               v-if="task.stats.gpuInfo?.name"
-              variant="flat"
-              color="secondary-container"
-              prepend-icon="mdi-expansion-card"
+              size="inline"
+              icon="mdi-expansion-card"
               class="font-weight-medium"
             >
               {{ task.stats.gpuInfo.name }}
-            </v-chip>
-            <v-chip
+            </KitChip>
+            <KitChip
               v-if="task.stats.gpuInfo?.temperature !== undefined"
-              variant="tonal"
-              color="warning"
-              prepend-icon="mdi-thermometer"
+              size="inline"
+              tone="warning"
+              icon="mdi-thermometer"
             >
               {{ task.stats.gpuInfo.temperature }} °C
-            </v-chip>
+            </KitChip>
           </div>
 
-          <v-row dense class="ga-y-3">
+          <KitGrid :min-col="180" :gap="12">
             <!-- GPU Load -->
-            <v-col cols="12" sm="4">
-              <div
-                class="d-flex flex-column justify-space-between ga-2 pa-3 rounded-lg bt-metric-box"
-              >
-                <div class="d-flex align-center justify-space-between">
-                  <span class="text-caption on-surface-variant font-weight-medium">
-                    {{ t('bt.res.gpuLoad') }}
-                  </span>
-                  <span class="text-body-2 font-weight-bold font-family-mono">
-                    {{
-                      task.stats.gpuInfo?.utilization !== undefined
-                        ? `${task.stats.gpuInfo.utilization}%`
-                        : '—'
-                    }}
-                  </span>
-                </div>
-                <v-progress-linear
-                  :model-value="task.stats.gpuInfo?.utilization ?? 0"
-                  color="accent"
-                  height="8"
-                  rounded
-                />
+            <div
+              class="d-flex flex-column justify-space-between ga-2 pa-3 rounded-lg bt-metric-box"
+            >
+              <div class="d-flex align-center justify-space-between">
+                <span class="text-caption on-surface-variant font-weight-medium">
+                  {{ t('bt.res.gpuLoad') }}
+                </span>
+                <span class="text-body-2 font-weight-bold font-family-mono">
+                  {{
+                    task.stats.gpuInfo?.utilization !== undefined
+                      ? `${task.stats.gpuInfo.utilization}%`
+                      : '—'
+                  }}
+                </span>
               </div>
-            </v-col>
+              <KitProgress
+                :value="task.stats.gpuInfo?.utilization ?? 0"
+                tone="primary"
+                :height="8"
+              />
+            </div>
 
             <!-- Process VRAM -->
-            <v-col cols="12" sm="4">
-              <div
-                class="d-flex flex-column justify-space-between ga-2 pa-3 rounded-lg bt-metric-box"
-              >
-                <div class="d-flex align-center justify-space-between">
-                  <span class="text-caption on-surface-variant font-weight-medium">
-                    {{ t('bt.res.gpuProcessMem') }}
-                  </span>
-                  <span class="text-body-2 font-weight-bold font-family-mono">
-                    {{
-                      task.stats.gpu !== undefined
-                        ? `${task.stats.gpu} MB`
-                        : fmtMem(task.stats.gpuInfo?.processMemory)
-                    }}
-                  </span>
-                </div>
-                <v-progress-linear
-                  :model-value="
-                    task.stats.gpuInfo?.totalMemory
-                      ? ((task.stats.gpu ?? 0) / task.stats.gpuInfo.totalMemory) * 100
-                      : 0
-                  "
-                  color="primary"
-                  height="8"
-                  rounded
-                />
+            <div
+              class="d-flex flex-column justify-space-between ga-2 pa-3 rounded-lg bt-metric-box"
+            >
+              <div class="d-flex align-center justify-space-between">
+                <span class="text-caption on-surface-variant font-weight-medium">
+                  {{ t('bt.res.gpuProcessMem') }}
+                </span>
+                <span class="text-body-2 font-weight-bold font-family-mono">
+                  {{
+                    task.stats.gpu !== undefined
+                      ? `${task.stats.gpu} MB`
+                      : fmtMem(task.stats.gpuInfo?.processMemory)
+                  }}
+                </span>
               </div>
-            </v-col>
+              <KitProgress
+                :value="
+                  task.stats.gpuInfo?.totalMemory
+                    ? ((task.stats.gpu ?? 0) / task.stats.gpuInfo.totalMemory) * 100
+                    : 0
+                "
+                tone="primary"
+                :height="8"
+              />
+            </div>
 
             <!-- Total System VRAM -->
-            <v-col cols="12" sm="4">
-              <div
-                class="d-flex flex-column justify-space-between ga-2 pa-3 rounded-lg bt-metric-box"
-              >
-                <div class="d-flex align-center justify-space-between">
-                  <span class="text-caption on-surface-variant font-weight-medium">
-                    {{ t('bt.res.gpuTotalMem') }}
-                  </span>
-                  <span class="text-body-2 font-weight-bold font-family-mono">
-                    {{
-                      task.stats.gpuInfo?.usedMemory !== undefined &&
-                      task.stats.gpuInfo?.totalMemory !== undefined
-                        ? `${task.stats.gpuInfo.usedMemory} / ${task.stats.gpuInfo.totalMemory} MB`
-                        : '—'
-                    }}
-                  </span>
-                </div>
-                <v-progress-linear
-                  :model-value="
-                    task.stats.gpuInfo?.totalMemory
-                      ? ((task.stats.gpuInfo.usedMemory ?? 0) / task.stats.gpuInfo.totalMemory) *
-                        100
-                      : 0
-                  "
-                  color="secondary"
-                  height="8"
-                  rounded
-                />
+            <div
+              class="d-flex flex-column justify-space-between ga-2 pa-3 rounded-lg bt-metric-box"
+            >
+              <div class="d-flex align-center justify-space-between">
+                <span class="text-caption on-surface-variant font-weight-medium">
+                  {{ t('bt.res.gpuTotalMem') }}
+                </span>
+                <span class="text-body-2 font-weight-bold font-family-mono">
+                  {{
+                    task.stats.gpuInfo?.usedMemory !== undefined &&
+                    task.stats.gpuInfo?.totalMemory !== undefined
+                      ? `${task.stats.gpuInfo.usedMemory} / ${task.stats.gpuInfo.totalMemory} MB`
+                      : '—'
+                  }}
+                </span>
               </div>
-            </v-col>
-          </v-row>
+              <KitProgress
+                :value="
+                  task.stats.gpuInfo?.totalMemory
+                    ? ((task.stats.gpuInfo.usedMemory ?? 0) / task.stats.gpuInfo.totalMemory) * 100
+                    : 0
+                "
+                tone="info"
+                :height="8"
+              />
+            </div>
+          </KitGrid>
         </template>
 
         <div v-else class="d-flex align-center ga-2 pa-2 on-surface-variant text-caption">
           <v-icon size="small">mdi-information-outline</v-icon>
           <span>{{ t('bt.res.gpuNone') }}</span>
         </div>
-      </v-card>
+      </KitCard>
 
       <!-- Network Ports & Web Services -->
-      <v-card variant="tonal" rounded="lg" class="pa-4">
+      <KitCard variant="subtle" padding="md">
         <div class="d-flex align-center justify-space-between mb-3">
           <div class="text-subtitle-2 font-weight-bold d-flex align-center ga-2">
             <v-icon color="primary">mdi-lan</v-icon>
             <span>{{ t('bt.res.ports') }}</span>
-            <v-chip
-              v-if="task.stats.ports?.length"
-              variant="tonal"
-              color="primary"
-              size="small"
-              class="ml-1"
-            >
+            <KitChip v-if="task.stats.ports?.length" size="inline" tone="primary" class="ml-1">
               {{ task.stats.ports.length }}
-            </v-chip>
+            </KitChip>
           </div>
         </div>
 
@@ -292,14 +276,14 @@ function portTypeLabel(type: BtNetworkPort['type']): string {
             class="d-flex align-center justify-space-between pa-3 rounded-lg bt-port-row flex-wrap ga-2"
           >
             <div class="d-flex align-center ga-3 flex-wrap">
-              <v-chip
-                variant="tonal"
-                :color="portTypeColor(p.type)"
-                :prepend-icon="portTypeIcon(p.type)"
+              <KitChip
+                size="inline"
+                :tone="portTypeTone(p.type)"
+                :icon="portTypeIcon(p.type)"
                 class="font-weight-medium"
               >
                 {{ portTypeLabel(p.type) }}
-              </v-chip>
+              </KitChip>
 
               <div class="d-flex flex-column">
                 <div class="d-flex align-center ga-2">
@@ -321,14 +305,9 @@ function portTypeLabel(type: BtNetworkPort['type']): string {
 
             <!-- Web Browser Action -->
             <div v-if="p.type === 'web' && p.url" class="d-flex align-center ga-2">
-              <v-btn
-                variant="tonal"
-                color="primary"
-                prepend-icon="mdi-open-in-new"
-                @click="openWebUrl(p.url)"
-              >
+              <KitButton variant="tonal" icon="mdi-open-in-new" @click="openWebUrl(p.url)">
                 {{ t('bt.res.openWeb') }}
-              </v-btn>
+              </KitButton>
             </div>
           </div>
         </div>
@@ -337,10 +316,10 @@ function portTypeLabel(type: BtNetworkPort['type']): string {
           <v-icon size="small">mdi-lan-disconnect</v-icon>
           <span>{{ t('bt.res.noPorts') }}</span>
         </div>
-      </v-card>
+      </KitCard>
 
       <!-- Process Details -->
-      <v-card variant="tonal" rounded="lg" class="pa-4">
+      <KitCard variant="subtle" padding="md">
         <div class="text-subtitle-2 font-weight-bold mb-3 d-flex align-center ga-2">
           <v-icon color="primary">mdi-information-outline</v-icon>
           <span>{{ t('bt.res.processInfo') }}</span>
@@ -375,32 +354,48 @@ function portTypeLabel(type: BtNetworkPort['type']): string {
           <div v-if="task.command" class="d-flex flex-column py-1">
             <div class="d-flex align-center justify-space-between mb-1">
               <span class="text-caption on-surface-variant">{{ t('bt.res.command') }}</span>
-              <v-btn
-                size="small"
-                variant="text"
-                icon
+              <KitButton
+                icon-only
+                size="sm"
+                variant="ghost"
+                icon="mdi-content-copy"
                 :title="t('bt.res.copied')"
                 @click="copyCommand(task.command)"
-              >
-                <v-icon size="small">mdi-content-copy</v-icon>
-              </v-btn>
+              />
             </div>
             <span class="text-body-2 font-family-mono word-break-all pa-2 rounded bt-cmd-box">
               {{ task.command }}
             </span>
           </div>
         </div>
-      </v-card>
+      </KitCard>
     </div>
 
-    <!-- Copied snackbar -->
-    <v-snackbar v-model="copiedSnack" :timeout="2000" color="success" location="top">
-      {{ t('bt.res.copied') }}
-    </v-snackbar>
+    <!-- Copied toast -->
+    <Teleport to="body">
+      <div v-if="copiedSnack" class="bt-res-toast kit-popover" role="status">
+        <v-icon icon="mdi-check-circle-outline" size="18" color="success" />
+        <span>{{ t('bt.res.copied') }}</span>
+      </div>
+    </Teleport>
   </div>
 </template>
 
 <style scoped>
+.bt-res-toast {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2600;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: var(--kit-radius-md, 10px);
+  color: rgb(var(--v-theme-on-surface));
+  font-size: 0.875rem;
+}
 .bt-resources-root {
   height: 100%;
   overflow-y: auto;

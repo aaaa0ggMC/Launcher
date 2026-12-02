@@ -2,6 +2,7 @@
 import { computed, ref, watch, nextTick, inject } from 'vue'
 import type { Ref } from 'vue'
 import type { BtOutputMessage, BtTaskInfo } from '@shared/types'
+import { KitButton, KitProgress, KitTextField } from '@ui/kit'
 import { translate } from '@ui/i18n'
 import { ansiToHtml } from '@ui/ansi'
 
@@ -138,7 +139,7 @@ function onCtrlD(): void {
           {{ t('bt.noOutput') }}
         </div>
         <div v-if="task.kind === 'job' && task.progress !== undefined" class="bt-console-progress">
-          <v-progress-linear :model-value="task.progress" color="primary" height="6" rounded />
+          <KitProgress :value="task.progress" :height="6" />
         </div>
       </div>
     </div>
@@ -148,39 +149,24 @@ function onCtrlD(): void {
       v-if="task.kind === 'process' && task.status === 'running'"
       class="d-flex align-center ga-2 px-4 py-4 bt-input-row"
     >
-      <v-btn
-        variant="tonal"
-        color="warning"
-        prepend-icon="mdi-console"
-        :title="t('bt.ctrlC')"
-        @click="onCtrlC"
-      >
+      <KitButton variant="tonal" icon="mdi-console" :title="t('bt.ctrlC')" @click="onCtrlC">
         ^C
-      </v-btn>
-      <v-btn variant="tonal" :title="t('bt.ctrlD')" @click="onCtrlD"> ^D </v-btn>
-      <v-text-field
+      </KitButton>
+      <KitButton variant="tonal" :title="t('bt.ctrlD')" @click="onCtrlD">^D</KitButton>
+      <KitTextField
         v-model="inputText"
+        size="sm"
         :placeholder="t('bt.inputPlaceholder')"
-        density="compact"
-        variant="solo-filled"
-        flat
-        hide-details
         clearable
         class="flex-grow-1"
-        @click:clear="inputText = ''"
+        @clear="inputText = ''"
         @keydown.enter.prevent="onEnter"
         @keydown.ctrl.c.prevent="onCtrlC"
         @keydown.ctrl.d.prevent="onCtrlD"
       />
-      <v-btn
-        variant="tonal"
-        color="primary"
-        prepend-icon="mdi-send"
-        :disabled="!inputText.trim()"
-        @click="onEnter"
-      >
+      <KitButton variant="tonal" icon="mdi-send" :disabled="!inputText.trim()" @click="onEnter">
         {{ t('bt.send') }}
-      </v-btn>
+      </KitButton>
     </div>
   </div>
 </template>

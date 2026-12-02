@@ -9,6 +9,7 @@
  */
 import { computed, inject, ref } from 'vue'
 import type { Ref } from 'vue'
+import { KitAlert, KitButton } from '@ui/kit'
 import { translate, translateTemplate } from '../i18n'
 import { useExclusive, formatHeld, type HeldUnits, type LeaseView } from '../composables/exclusive'
 
@@ -102,22 +103,18 @@ async function onTakeOver(): Promise<void> {
 </script>
 
 <template>
-  <v-alert
+  <KitAlert
     v-if="first"
     v-agent-forbidden
     class="excl-banner"
-    type="warning"
-    variant="tonal"
-    density="compact"
-    border="start"
+    tone="warning"
     :class="{ 'excl-banner--hint': !!hint }"
   >
     <div class="excl-banner__row">
       <span class="excl-banner__text">{{ message }}</span>
-      <v-btn
-        class="text-none"
+      <KitButton
         variant="tonal"
-        color="warning"
+        size="sm"
         :loading="busy"
         :disabled="busy"
         :title="t('agent.excl.take_over', '接管')"
@@ -125,10 +122,10 @@ async function onTakeOver(): Promise<void> {
         @click="onTakeOver"
       >
         {{ t('agent.excl.take_over', '接管') }}
-      </v-btn>
+      </KitButton>
     </div>
     <div v-if="hint" class="excl-banner__hint text-body-2 text-medium-emphasis">{{ hint }}</div>
-  </v-alert>
+  </KitAlert>
 </template>
 
 <style scoped>

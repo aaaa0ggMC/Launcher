@@ -6,6 +6,7 @@
  */
 import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { Ref } from 'vue'
+import { KitButton, KitModal } from '@ui/kit'
 import { translate } from '../i18n'
 import type { ExportTargetRequest } from '../composables/export'
 
@@ -43,32 +44,27 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <v-dialog v-model="open" max-width="440" @update:model-value="(v: boolean) => !v && finish(null)">
-    <v-card class="pa-2">
-      <v-card-title class="text-h6 pt-4 px-4">
-        {{ req?.opts.title || t('export.title', '导出') }}
-      </v-card-title>
-      <v-card-text class="px-4 pb-2 text-medium-emphasis">
-        <div v-if="fileName" class="file-name">{{ fileName }}</div>
-        {{ t('export.desc', '保存为文件，或者直接复制到剪贴板。') }}
-      </v-card-text>
-      <v-card-actions class="px-4 pb-4 ga-2 flex-wrap">
-        <v-btn variant="text" @click="finish(null)">{{ t('export.cancel', '取消') }}</v-btn>
-        <v-spacer />
-        <v-btn variant="tonal" prepend-icon="mdi-content-copy" @click="finish('clipboard')">
-          {{ t('export.clipboard', '复制到剪贴板') }}
-        </v-btn>
-        <v-btn
-          color="primary"
-          variant="flat"
-          prepend-icon="mdi-content-save-outline"
-          @click="finish('file')"
-        >
-          {{ t('export.file', '保存为文件…') }}
-        </v-btn>
-      </v-card-actions>
-    </v-card>
-  </v-dialog>
+  <KitModal
+    v-model="open"
+    :max-width="440"
+    :title="req?.opts.title || t('export.title', '导出')"
+    @update:model-value="(v: boolean) => !v && finish(null)"
+  >
+    <div class="text-body-2 text-medium-emphasis">
+      <div v-if="fileName" class="file-name">{{ fileName }}</div>
+      {{ t('export.desc', '保存为文件，或者直接复制到剪贴板。') }}
+    </div>
+    <template #footer>
+      <KitButton variant="ghost" @click="finish(null)">{{ t('export.cancel', '取消') }}</KitButton>
+      <div class="flex-grow-1" />
+      <KitButton variant="tonal" icon="mdi-content-copy" @click="finish('clipboard')">
+        {{ t('export.clipboard', '复制到剪贴板') }}
+      </KitButton>
+      <KitButton variant="primary" icon="mdi-content-save-outline" @click="finish('file')">
+        {{ t('export.file', '保存为文件…') }}
+      </KitButton>
+    </template>
+  </KitModal>
 </template>
 
 <style scoped>

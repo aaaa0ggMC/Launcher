@@ -107,22 +107,20 @@ watch(
     <div v-if="!compactHeader && category.description" class="text-body-2 on-surface-variant pb-4">
       {{ translate(uiLang, 'desc.' + category.id, category.description) }}
     </div>
-    <v-row dense>
-      <v-col
+    <div class="settings-cat-grid">
+      <div
         v-for="item in items ?? category.items"
         :id="`settings-item-${item.id}`"
         :key="item.id"
-        cols="12"
-        :md="item.fullWidth ? 12 : 6"
         class="settings-item"
-        :class="{ 'settings-item--flash': flash === item.id }"
+        :class="{ 'is-full': item.fullWidth, 'settings-item--flash': flash === item.id }"
       >
         <component
           :is="item.component"
           :ref="(el: unknown) => emit('itemRef', item.id, el as ComponentPublicInstance | null)"
         />
-      </v-col>
-    </v-row>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -155,11 +153,24 @@ watch(
   outline-offset: 2px;
   border-radius: 6px;
 }
+.settings-cat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
 .settings-item {
   display: flex;
   flex-direction: column;
   border-radius: 12px;
   transition: box-shadow 0.4s ease;
+}
+.settings-item.is-full {
+  grid-column: 1 / -1;
+}
+@media (max-width: 960px) {
+  .settings-cat-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .settings-item > :deep(*) {
   flex: 1 1 auto;

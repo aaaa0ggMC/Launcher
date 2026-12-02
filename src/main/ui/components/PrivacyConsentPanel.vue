@@ -29,6 +29,7 @@ export type ConsentDecision = 'deny' | 'once' | 'agent' | 'session'
  * 本组件只负责展示，决定经 `decide` / `denyAll` 交给宿主（宿主决定怎么提交、要不要校验手势）。
  */
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { KitAlert, KitButton, KitChip } from '@ui/kit'
 import { translate, translateTemplate } from '@ui/i18n'
 
 const props = defineProps<{
@@ -48,7 +49,7 @@ const isExec = computed(() => !!current.value?.scopes.some((s) => s.capability =
 // 800ms 解锁延迟：每次切换到新请求都重新计时
 const armed = ref(false)
 let armTimer: ReturnType<typeof setTimeout> | undefined
-const denyBtn = ref<{ $el?: HTMLElement } | null>(null)
+const denyWrap = ref<HTMLElement | null>(null)
 watch(
   () => current.value?.id,
   async (id) => {
@@ -57,7 +58,7 @@ watch(
     if (!id) return
     armTimer = setTimeout(() => (armed.value = true), 800)
     await nextTick()
-    denyBtn.value?.$el?.focus()
+    denyWrap.value?.querySelector('button')?.focus()
   },
   { immediate: true }
 )
@@ -75,7 +76,7 @@ function scopeLabel(s: ScopeView): string {
 function scopeAbility(s: ScopeView): string {
   return s.ability === 'system' ? '' : t(`ability.${s.ability}.name`, s.ability)
 }
-function levelColor(s: ScopeView): string {
+function levelTone(s: ScopeView): 'error' | 'warning' | 'info' {
   if (s.capability === 'exec') return 'error'
   if (s.level === 'sensitive') return 'warning'
   return 'info'
@@ -115,9 +116,9 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <v-alert v-if="isExec" type="error" variant="tonal" class="mb-4">
+      <KitAlert v-if="isExec" tone="error" class="mb-4">
         {{ t('privacy.consent.exec_warning') }}
-      </v-alert>
+      </KitAlert>
 
       <div class="consent-section">
         <div class="consent-label">{{ t('privacy.consent.client') }}</div>
@@ -131,13 +132,13 @@ onBeforeUnmount(() => {
         <div class="consent-label">{{ t('privacy.consent.scopes') }}</div>
         <div class="d-flex flex-column ga-2">
           <div v-for="s in current.scopes" :key="s.id" class="scope-row">
-            <v-chip class="consent-chip" :color="levelColor(s)" variant="tonal">
+            <KitChip size="inline" class="consent-chip" :tone="levelTone(s)">
               {{
                 s.capability === 'exec'
                   ? t('privacy.level.exec')
                   : t(`privacy.level.${s.level}`, s.level)
               }}
-            </v-chip>
+            </KitChip>
             <div class="min-w-0">
               <div class="text-body-1">
                 <span v-if="scopeAbility(s)" class="text-medium-emphasis"
@@ -163,7 +164,7 @@ onBeforeUnmount(() => {
         </blockquote>
       </div>
 
-      <v-spacer />
+      <div class="flex-grow-1" />
 
       <div class="d-flex align-center flex-wrap ga-2 pt-4">
         <span class="text-body-2 text-medium-emphasis">
@@ -172,39 +173,28 @@ onBeforeUnmount(() => {
         <span v-if="requests.length > 1" class="text-body-2 text-medium-emphasis">
           · {{ tt('privacy.consent.queue', { n: String(requests.length - 1) }) }}
         </span>
-        <v-spacer />
-        <v-btn v-if="requests.length > 1" variant="text" @click="onDenyAll($event)">
+        <div class="flex-grow-1" />
+        <KitButton v-if="requests.length > 1" variant="ghost" @click="onDenyAll($event)">
           {{ t('privacy.consent.deny_all') }}
-        </v-btn>
+        </KitButton>
       </div>
       <!--
         按钮层级：主按钮是「允许本次」（授权范围最小的同意）；「本次执行都允许」（这个 AI 会话结束即撤销）次之；
         「关闭 Cockpit 前都允许」范围最大，降为文字按钮单独放左侧，不做视觉引导。
       -->
       <div class="d-flex align-center flex-wrap ga-2 pt-3">
-        <v-btn
-          variant="text"
-          :color="isExec ? 'error' : undefined"
-          :disabled="!armed || busy"
-          @click="onDecide('session', $event)"
-        >
+        <KitButton variant="ghost" :disabled="!armed || busy" @click="onDecide('session', $event)">
           {{ t('privacy.consent.session') }}
-        </v-btn>
-        <v-spacer />
-        <div class="d-flex flex-wrap justify-end ga-2">
-          <v-btn
-            ref="denyBtn"
-            variant="tonal"
-            prepend-icon="mdi-close"
-            @click="onDecide('deny', $event)"
-          >
+        </KitButton>
+        <div class="flex-grow-1" />
+        <div ref="denyWrap" class="d-flex flex-wrap justify-end ga-2">
+          <KitButton variant="tonal" icon="mdi-close" @click="onDecide('deny', $event)">
             {{ t('privacy.consent.deny') }}
-          </v-btn>
-          <v-btn
-            variant="tonal"
-            :color="isExec ? 'error' : 'primary'"
+          </KitButton>
+          <KitButton
+            :variant="isExec ? 'danger' : 'tonal'"
             :disabled="!armed || busy"
-            prepend-icon="mdi-check-all"
+            icon="mdi-check-all"
             @click="onDecide('agent', $event)"
           >
             {{
@@ -212,16 +202,15 @@ onBeforeUnmount(() => {
                 ? t('privacy.consent.agent_run', '本次执行都允许')
                 : t('privacy.consent.agent_conn', '本次连接都允许')
             }}
-          </v-btn>
-          <v-btn
-            variant="flat"
-            :color="isExec ? 'error' : 'primary'"
+          </KitButton>
+          <KitButton
+            :variant="isExec ? 'danger' : 'primary'"
             :disabled="!armed || busy"
-            prepend-icon="mdi-check"
+            icon="mdi-check"
             @click="onDecide('once', $event)"
           >
             {{ t('privacy.consent.once') }}
-          </v-btn>
+          </KitButton>
         </div>
       </div>
     </template>

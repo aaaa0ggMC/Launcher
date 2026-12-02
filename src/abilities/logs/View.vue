@@ -6,7 +6,15 @@ import type { Ref } from 'vue'
 import type { LogEntry, LogLevel, LogQueryResult } from './types'
 import { translate, translateTemplate } from '@ui/i18n'
 import { copyExportText, pickExportTarget } from '@ui/composables/export'
-import { KitButton, KitCaption, KitEmpty, KitSelect, KitSwitch, KitTitle } from '@ui/kit'
+import {
+  KitButton,
+  KitCaption,
+  KitEmpty,
+  KitSelect,
+  KitSwitch,
+  KitTitle,
+  useKitSurface
+} from '@ui/kit'
 
 const uiLang = inject('cockpit:lang', ref('zh')) as Ref<string>
 const t = (key: string, fallback?: string): string => translate(uiLang.value, key, fallback)
@@ -178,6 +186,7 @@ onBeforeUnmount(() => {
   unsub?.()
   ro?.disconnect()
   rootRo?.disconnect()
+  if (snackTimer !== null) clearTimeout(snackTimer)
 })
 
 watch(level, () => void loadInitial())
@@ -192,6 +201,18 @@ watch(ignoreSelf, () => {
 const exporting = ref(false)
 const snackOpen = ref(false)
 const snackText = ref('')
+let snackTimer: ReturnType<typeof setTimeout> | null = null
+useKitSurface()
+
+function showSnack(text: string): void {
+  snackText.value = text
+  snackOpen.value = true
+  if (snackTimer !== null) clearTimeout(snackTimer)
+  snackTimer = setTimeout(() => {
+    snackOpen.value = false
+    snackTimer = null
+  }, 2500)
+}
 
 async function doExport(): Promise<void> {
   const target = await pickExportTarget({
@@ -205,8 +226,7 @@ async function doExport(): Promise<void> {
     if (target.kind === 'clipboard') {
       const res = (await window.cockpit.command('logs.export-text', {})) as { text: string }
       await copyExportText(res.text)
-      snackText.value = t('logs.copied')
-      snackOpen.value = true
+      showSnack(t('logs.copied'))
       return
     }
     const res = (await window.cockpit.command('logs.export', { path: target.path })) as {
@@ -215,11 +235,9 @@ async function doExport(): Promise<void> {
       error?: string
     } | null
     if (!res || res.ok === false) throw new Error(res?.error ?? t('logs.exportFailed'))
-    snackText.value = te('logs.exported', { n: String(res.count ?? 0) })
-    snackOpen.value = true
+    showSnack(te('logs.exported', { n: String(res.count ?? 0) }))
   } catch (e) {
-    snackText.value = e instanceof Error ? e.message : String(e)
-    snackOpen.value = true
+    showSnack(e instanceof Error ? e.message : String(e))
   } finally {
     exporting.value = false
   }
@@ -341,13 +359,30 @@ defineExpose({ toMarkdown })
       class="align-self-center mt-8"
     />
 
-    <v-snackbar v-model="snackOpen" :timeout="2500" color="success" location="top">
-      {{ snackText }}
-    </v-snackbar>
+    <Teleport to="body">
+      <div v-if="snackOpen" class="logs-toast kit-popover" role="status">
+        <v-icon icon="mdi-check-circle-outline" size="18" color="success" />
+        <span>{{ snackText }}</span>
+      </div>
+    </Teleport>
   </div>
 </template>
 
 <style scoped>
+.logs-toast {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2600;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: var(--kit-radius-md, 10px);
+  color: rgb(var(--v-theme-on-surface));
+  font-size: 0.875rem;
+}
 .logs-root {
   display: flex;
   flex-direction: column;

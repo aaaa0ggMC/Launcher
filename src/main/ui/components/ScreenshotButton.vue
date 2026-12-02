@@ -22,8 +22,9 @@ registerShortcut({
 </script>
 
 <script setup lang="ts">
-import { inject, ref } from 'vue'
+import { inject, onBeforeUnmount, ref } from 'vue'
 import type { Ref } from 'vue'
+import { KitButton, useKitSurface } from '@ui/kit'
 import { translate, translateTemplate } from '../i18n'
 import { useShortcut } from '../shortcuts'
 
@@ -41,10 +42,27 @@ const t = (key: string, fb?: string): string => translate(lang.value, key, fb)
 const queue = ref<string[]>([])
 const busy = ref(false)
 const toast = ref({ open: false, text: '', error: false })
+let toastTimer: ReturnType<typeof setTimeout> | null = null
+useKitSurface()
+
+function hideToast(): void {
+  if (toastTimer !== null) {
+    clearTimeout(toastTimer)
+    toastTimer = null
+  }
+  toast.value.open = false
+}
 
 function say(text: string, error = false): void {
   toast.value = { open: true, text, error }
+  if (toastTimer !== null) clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => {
+    toast.value.open = false
+    toastTimer = null
+  }, 3500)
 }
+
+onBeforeUnmount(() => hideToast())
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -81,7 +99,7 @@ async function merge(shots: string[]): Promise<string> {
 async function capture(): Promise<string | null> {
   // 先收起上一条提示、去掉按钮焦点，等一帧让它们真正从画面里消失，别被截进图里
   const hadToast = toast.value.open
-  toast.value.open = false
+  hideToast()
   ;(document.activeElement as HTMLElement | null)?.blur?.()
   await new Promise((r) => setTimeout(r, hadToast ? 300 : 50))
   return window.cockpit.screenshotCapture()
@@ -149,35 +167,76 @@ useShortcut('screenshot.clear', clearQueue)
 </script>
 
 <template>
-  <v-badge
-    :model-value="queue.length > 0"
-    :content="queue.length"
-    color="primary"
-    offset-x="4"
-    offset-y="4"
-  >
-    <v-btn
+  <span class="screenshot-wrap">
+    <KitButton
       v-agent-forbidden
-      variant="text"
-      icon
-      density="comfortable"
+      icon-only
+      size="md"
+      variant="ghost"
+      icon="mdi-camera-outline"
       :loading="busy"
       :aria-label="t('screenshot.label', '截图模式')"
       class="screenshot-btn appbar-icon-btn"
       @click="onLeft"
       @contextmenu.prevent="onRight"
       @auxclick.prevent="onAux"
+    />
+    <span v-if="queue.length > 0" class="screenshot-badge">{{ queue.length }}</span>
+  </span>
+  <Teleport to="body">
+    <div
+      v-if="toast.open"
+      class="screenshot-toast kit-popover"
+      :class="{ 'is-error': toast.error }"
+      role="status"
     >
-      <v-icon size="21">mdi-camera-outline</v-icon>
-    </v-btn>
-  </v-badge>
-  <v-snackbar v-model="toast.open" :color="toast.error ? 'error' : undefined" :timeout="3500">
-    <span style="word-break: break-all">{{ toast.text }}</span>
-  </v-snackbar>
+      <span class="screenshot-toast__text">{{ toast.text }}</span>
+    </div>
+  </Teleport>
 </template>
 
 <style scoped>
+.screenshot-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
 .screenshot-btn {
   -webkit-app-region: no-drag;
+}
+.screenshot-badge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: rgb(var(--v-theme-primary));
+  color: rgb(var(--v-theme-on-primary));
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+  pointer-events: none;
+}
+.screenshot-toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2600;
+  max-width: min(460px, calc(100vw - 32px));
+  padding: 10px 16px;
+  border-radius: var(--kit-radius-md, 10px);
+  color: rgb(var(--v-theme-on-surface));
+  font-size: 0.875rem;
+}
+.screenshot-toast.is-error {
+  border-color: rgba(var(--v-theme-error), 0.55);
+  color: rgb(var(--v-theme-error));
+}
+.screenshot-toast__text {
+  word-break: break-all;
 }
 </style>

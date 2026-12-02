@@ -2,6 +2,17 @@
 import { ref, shallowRef, computed, inject, watch, onMounted, onBeforeUnmount } from 'vue'
 import type { Ref } from 'vue'
 import type { BtOutputMessage, BtTaskInfo, BtStats, ChildWindowInfo } from '@shared/types'
+import {
+  KitButton,
+  KitChip,
+  KitDivider,
+  KitEmpty,
+  KitModal,
+  KitSegmented,
+  KitSelect,
+  KitTextField,
+  useKitSurface
+} from '@ui/kit'
 import { translate, translateTemplate } from '@ui/i18n'
 import { scoreFields } from '@ui/composables/search'
 import { resolveBtView } from '@ui/bt-views'
@@ -247,6 +258,23 @@ function clearConsole(): void {
 const exporting = ref(false)
 const exportSnackOpen = ref(false)
 const exportSnackText = ref('')
+let exportSnackTimer: ReturnType<typeof setTimeout> | null = null
+useKitSurface()
+
+function showExportSnack(text: string): void {
+  exportSnackText.value = text
+  exportSnackOpen.value = true
+  if (exportSnackTimer !== null) clearTimeout(exportSnackTimer)
+  exportSnackTimer = setTimeout(() => {
+    exportSnackOpen.value = false
+    exportSnackTimer = null
+  }, 2500)
+}
+
+const tabOptions = computed(() => [
+  { value: 'view', label: t('bt.tabConsole'), icon: 'mdi-console' },
+  { value: 'resources', label: t('bt.tabResources'), icon: 'mdi-chart-box-outline' }
+])
 
 /** Export the selected task's full output to a text file via the native dialog. */
 async function exportConsole(): Promise<void> {
@@ -272,8 +300,7 @@ async function exportConsole(): Promise<void> {
         .map((m) => m.line ?? (m.data !== undefined ? JSON.stringify(m.data) : ''))
         .join('\n')
       await copyExportText(body)
-      exportSnackText.value = te('bt.copied', { name: selName })
-      exportSnackOpen.value = true
+      showExportSnack(te('bt.copied', { name: selName }))
       return
     }
     const path = target.path
@@ -285,11 +312,9 @@ async function exportConsole(): Promise<void> {
       error?: string
     } | null
     if (!res?.ok) throw new Error(res?.error ?? t('bt.exportFailed'))
-    exportSnackText.value = te('bt.exported', { name: selName })
-    exportSnackOpen.value = true
+    showExportSnack(te('bt.exported', { name: selName }))
   } catch (e) {
-    exportSnackText.value = e instanceof Error ? e.message : String(e)
-    exportSnackOpen.value = true
+    showExportSnack(e instanceof Error ? e.message : String(e))
   } finally {
     exporting.value = false
   }
@@ -329,7 +354,9 @@ async function removeSelected(): Promise<void> {
 // ---------------------------------------------------------------------------
 // Status / stats helpers
 // ---------------------------------------------------------------------------
-function statusColor(s: BtTaskInfo['status']): string {
+function statusTone(
+  s: BtTaskInfo['status']
+): 'primary' | 'success' | 'error' | 'warning' | 'neutral' {
   switch (s) {
     case 'running':
       return 'primary'
@@ -341,7 +368,7 @@ function statusColor(s: BtTaskInfo['status']): string {
     case 'stopped':
       return 'warning'
     default:
-      return 'default'
+      return 'neutral'
   }
 }
 
@@ -434,102 +461,80 @@ onBeforeUnmount(() => {
   unsub?.()
   winUnsub?.()
   if (clockTimer) clearInterval(clockTimer)
+  if (exportSnackTimer !== null) clearTimeout(exportSnackTimer)
 })
 </script>
 
 <template>
-  <v-dialog v-model="visible" content-class="bt-overlay" scrim="rgba(13, 17, 23, 0.45)">
-    <v-card class="bt-dialog" rounded="xl">
-      <v-card-title
-        class="bt-heading d-flex align-center flex-wrap ga-3 text-subtitle-1 px-5 pt-4 pb-3"
-      >
-        <v-icon color="primary">mdi-tray-full</v-icon>
-        <span class="text-body-1 font-weight-medium">{{ t('bt.dialogTitle') }}</span>
-        <v-chip v-if="runningCount" variant="tonal" color="primary" class="bt-title-chip">
+  <KitModal v-model="visible" :max-width="1080" :title="t('bt.dialogTitle')" icon="mdi-tray-full">
+    <template #header>
+      <div class="d-flex align-center ga-2 flex-wrap">
+        <KitChip v-if="runningCount" size="inline" tone="primary" class="bt-title-chip">
           {{ te('bt.runningCount', { n: String(runningCount) }) }}
-        </v-chip>
-        <v-spacer />
+        </KitChip>
         <v-tooltip v-if="finishedCount > 0" :text="t('bt.clearFinishedTip')" location="bottom">
           <template #activator="{ props: tp }">
-            <v-btn
-              density="default"
-              v-bind="tp"
-              variant="tonal"
-              color="secondary"
-              prepend-icon="mdi-archive-off-outline"
-              :disabled="clearing"
-              @click="clearFinished"
-            >
-              {{ te('bt.clearFinished', { n: String(finishedCount) }) }}
-            </v-btn>
-          </template>
-        </v-tooltip>
-        <v-tooltip :text="t('bt.tooltip')" location="bottom">
-          <template #activator="{ props: tp }">
-            <v-btn v-bind="tp" size="small" variant="text" icon @click="visible = false">
-              <v-icon>mdi-close</v-icon>
-            </v-btn>
-          </template>
-        </v-tooltip>
-      </v-card-title>
-
-      <v-divider />
-
-      <div class="bt-body" :class="{ 'bt-body--detail': !!selected }">
-        <!-- Task list -->
-        <div class="bt-list">
-          <div class="px-3 pt-3 d-flex align-center ga-2">
-            <v-text-field
-              v-model="searchText"
-              prepend-inner-icon="mdi-magnify"
-              :placeholder="t('bt.searchPlaceholder')"
-              density="compact"
-              variant="solo-filled"
-              flat
-              hide-details
-              clearable
-              rounded="lg"
-              class="flex-grow-1"
-              @click:clear="searchText = ''"
-            />
-            <v-select
-              v-model="statusFilter"
-              :items="statusOptions"
-              density="compact"
-              variant="solo-filled"
-              flat
-              hide-details
-              attach
-              :menu-props="{ maxHeight: 200, contentClass: 'bt-filter-menu' }"
-              class="bt-filter"
-            />
-          </div>
-          <v-list v-if="entries.length" density="compact" class="pa-2">
-            <template
-              v-for="entry in entries"
-              :key="entry.type === 'task' ? entry.task.id : 'win:' + entry.window.id"
-            >
-              <v-list-item
-                v-if="entry.type === 'task'"
-                :active="selectedId === entry.task.id"
-                rounded="lg"
-                class="mb-1 px-1"
-                @click="selectEntry(entry.task.id)"
+            <span v-bind="tp">
+              <KitButton
+                variant="tonal"
+                size="sm"
+                icon="mdi-archive-off-outline"
+                :disabled="clearing"
+                @click="clearFinished"
               >
-                <v-list-item-title class="d-flex align-center ga-2">
-                  <span class="text-truncate">{{ entry.task.name }}</span>
-                  <v-chip
-                    variant="tonal"
-                    :color="statusColor(entry.task.status)"
+                {{ te('bt.clearFinished', { n: String(finishedCount) }) }}
+              </KitButton>
+            </span>
+          </template>
+        </v-tooltip>
+      </div>
+    </template>
+
+    <div class="bt-body" :class="{ 'bt-body--detail': !!selected }">
+      <!-- Task list -->
+      <div class="bt-list">
+        <div class="px-3 pt-1 pb-2 d-flex align-center ga-2">
+          <KitTextField
+            v-model="searchText"
+            size="sm"
+            prefix-icon="mdi-magnify"
+            :placeholder="t('bt.searchPlaceholder')"
+            clearable
+            class="flex-grow-1"
+            @clear="searchText = ''"
+          />
+          <KitSelect v-model="statusFilter" size="sm" :items="statusOptions" class="bt-filter" />
+        </div>
+        <div v-if="entries.length" class="bt-entry-list pa-2">
+          <template
+            v-for="entry in entries"
+            :key="entry.type === 'task' ? entry.task.id : 'win:' + entry.window.id"
+          >
+            <button
+              v-if="entry.type === 'task'"
+              type="button"
+              class="bt-entry"
+              :class="{ 'is-active': selectedId === entry.task.id }"
+              @click="selectEntry(entry.task.id)"
+            >
+              <div class="bt-entry__main">
+                <div class="bt-entry__head">
+                  <span class="text-truncate font-weight-medium">{{ entry.task.name }}</span>
+                  <KitChip
+                    size="inline"
+                    :tone="statusTone(entry.task.status)"
                     class="ml-auto bt-status-chip"
                   >
                     {{ statusLabel(entry.task.status) }}
-                  </v-chip>
-                </v-list-item-title>
-                <v-list-item-subtitle v-if="entry.task.description" class="text-truncate mt-1">
+                  </KitChip>
+                </div>
+                <div
+                  v-if="entry.task.description"
+                  class="text-caption on-surface-variant text-truncate mt-1"
+                >
                   {{ entry.task.description }}
-                </v-list-item-subtitle>
-                <v-list-item-subtitle class="d-flex align-center ga-2 mt-1">
+                </div>
+                <div class="d-flex align-center ga-2 mt-1">
                   <span class="text-caption on-surface-variant">{{
                     kindLabel(entry.task.kind)
                   }}</span>
@@ -542,250 +547,241 @@ onBeforeUnmount(() => {
                   <span class="text-caption on-surface-variant ml-auto">{{
                     fmtElapsed(entry.task.startedAt, entry.task.endedAt, now)
                   }}</span>
-                </v-list-item-subtitle>
-                <template v-if="entry.task.status === 'running'" #append>
-                  <div class="d-flex flex-column align-end ga-1 mr-1">
-                    <v-chip
-                      v-for="c in statsChips(entry.task.stats)"
-                      :key="c.icon"
-                      variant="flat"
-                      color="secondary-container"
-                      :prepend-icon="c.icon"
-                      class="bt-stat-chip"
-                    >
-                      {{ c.text }}
-                    </v-chip>
-                  </div>
-                </template>
-              </v-list-item>
-
-              <v-list-item
-                v-else
-                :active="selectedId === 'win:' + entry.window.id"
-                rounded="lg"
-                class="mb-1 px-1"
-                @click="selectEntry('win:' + entry.window.id)"
+                </div>
+              </div>
+              <div
+                v-if="entry.task.status === 'running' && statsChips(entry.task.stats).length"
+                class="d-flex flex-column align-end ga-1 flex-shrink-0"
               >
-                <v-list-item-title class="d-flex align-center ga-2">
+                <KitChip
+                  v-for="c in statsChips(entry.task.stats)"
+                  :key="c.icon"
+                  size="inline"
+                  :icon="c.icon"
+                  class="bt-stat-chip"
+                >
+                  {{ c.text }}
+                </KitChip>
+              </div>
+            </button>
+
+            <button
+              v-else
+              type="button"
+              class="bt-entry"
+              :class="{ 'is-active': selectedId === 'win:' + entry.window.id }"
+              @click="selectEntry('win:' + entry.window.id)"
+            >
+              <div class="bt-entry__main">
+                <div class="bt-entry__head">
                   <v-icon size="small" class="on-surface-variant">mdi-apps</v-icon>
-                  <span class="text-truncate">{{ entry.window.id }}</span>
-                  <v-chip variant="tonal" color="info" class="ml-auto bt-status-chip">
+                  <span class="text-truncate font-weight-medium">{{ entry.window.id }}</span>
+                  <KitChip size="inline" tone="info" class="ml-auto bt-status-chip">
                     {{ t('bt.kind.window') }}
-                  </v-chip>
-                </v-list-item-title>
-                <v-list-item-subtitle class="d-flex align-center ga-2 mt-1">
+                  </KitChip>
+                </div>
+                <div class="d-flex align-center ga-2 mt-1">
                   <span class="text-caption on-surface-variant">{{ entry.window.view }}</span>
                   <span class="text-caption on-surface-variant ml-auto"
                     >{{ entry.window.width }}×{{ entry.window.height }}</span
                   >
-                </v-list-item-subtitle>
-              </v-list-item>
-            </template>
-          </v-list>
-          <v-empty-state
-            v-if="statusFilter === 'window' && windows.length === 0"
-            icon="mdi-apps"
-            :title="t('bt.noWindows')"
-            :text="t('bt.noWindowsText')"
-            class="mt-8"
-          />
-          <v-empty-state
-            v-else-if="tasks.length === 0 && windows.length === 0"
-            icon="mdi-tray-full"
-            :title="t('bt.empty')"
-            :text="t('bt.emptyText')"
-            class="mt-8"
-          />
-          <v-empty-state
-            v-else-if="entries.length === 0"
-            icon="mdi-magnify-close"
-            :title="t('bt.noMatch')"
-            :text="t('bt.noMatchText')"
-            class="mt-8"
-          />
+                </div>
+              </div>
+            </button>
+          </template>
         </div>
+        <KitEmpty
+          v-if="statusFilter === 'window' && windows.length === 0"
+          icon="mdi-apps"
+          :title="t('bt.noWindows')"
+          :description="t('bt.noWindowsText')"
+          class="mt-8"
+        />
+        <KitEmpty
+          v-else-if="tasks.length === 0 && windows.length === 0"
+          icon="mdi-tray-full"
+          :title="t('bt.empty')"
+          :description="t('bt.emptyText')"
+          class="mt-8"
+        />
+        <KitEmpty
+          v-else-if="entries.length === 0"
+          icon="mdi-magnify-close"
+          :title="t('bt.noMatch')"
+          :description="t('bt.noMatchText')"
+          class="mt-8"
+        />
+      </div>
 
-        <v-divider vertical class="bt-vdivider" />
+      <KitDivider vertical class="bt-vdivider" />
 
-        <!-- Detail: console + interaction -->
-        <div class="bt-detail">
-          <!-- 窄屏主从布局：选中后只显示详情，这里是回列表的入口（宽屏隐藏） -->
-          <div v-if="selected" class="bt-back px-2 pt-2">
-            <v-btn
-              density="default"
-              variant="text"
-              prepend-icon="mdi-arrow-left"
-              @click="selectedId = null"
-            >
-              {{ t('bt.back', '返回列表') }}
-            </v-btn>
-          </div>
-          <template v-if="selected">
-            <template v-if="selected.type === 'task'">
-              <div class="bt-toolbar d-flex align-center ga-2 px-4 pt-3 pb-3 flex-wrap">
-                <span class="text-subtitle-2 font-weight-medium">{{ selected.task.name }}</span>
-                <v-chip variant="tonal" :color="statusColor(selected.task.status)">
-                  {{ statusLabel(selected.task.status) }}
-                </v-chip>
+      <!-- Detail: console + interaction -->
+      <div class="bt-detail">
+        <!-- 窄屏主从布局：选中后只显示详情，这里是回列表的入口（宽屏隐藏） -->
+        <div v-if="selected" class="bt-back px-2 pt-2">
+          <KitButton variant="ghost" icon="mdi-arrow-left" @click="selectedId = null">
+            {{ t('bt.back', '返回列表') }}
+          </KitButton>
+        </div>
+        <template v-if="selected">
+          <template v-if="selected.type === 'task'">
+            <div class="bt-toolbar d-flex align-center ga-2 px-4 pt-3 pb-3 flex-wrap">
+              <span class="text-subtitle-2 font-weight-medium">{{ selected.task.name }}</span>
+              <KitChip size="inline" :tone="statusTone(selected.task.status)">
+                {{ statusLabel(selected.task.status) }}
+              </KitChip>
 
-                <!-- Sub-page switcher for process tasks: 控制台 / 资源监控 -->
-                <v-btn-toggle
-                  v-if="selected.task.kind === 'process'"
-                  v-model="activeTab"
-                  mandatory
-                  color="primary"
-                  variant="tonal"
-                  rounded="lg"
-                  class="ml-2"
-                >
-                  <v-btn value="view" prepend-icon="mdi-console">
-                    {{ t('bt.tabConsole') }}
-                  </v-btn>
-                  <v-btn value="resources" prepend-icon="mdi-chart-box-outline">
-                    {{ t('bt.tabResources') }}
-                  </v-btn>
-                </v-btn-toggle>
+              <!-- Sub-page switcher for process tasks: 控制台 / 资源监控 -->
+              <KitSegmented
+                v-if="selected.task.kind === 'process'"
+                v-model="activeTab"
+                :options="tabOptions"
+                size="sm"
+                class="ml-2"
+              />
 
-                <v-spacer />
+              <div class="flex-grow-1" />
 
-                <!-- view tools (icon-only, compact) - on console/view sub-page -->
-                <div v-if="activeTab === 'view'" class="d-flex align-center ga-1">
-                  <v-tooltip :text="t('bt.clear')" location="bottom">
-                    <template #activator="{ props: tp }">
-                      <v-btn v-bind="tp" size="small" variant="text" icon @click="clearConsole">
-                        <v-icon size="small">mdi-broom</v-icon>
-                      </v-btn>
-                    </template>
-                  </v-tooltip>
-                  <v-tooltip :text="t('bt.export')" location="bottom">
-                    <template #activator="{ props: tp }">
-                      <v-btn
-                        v-bind="tp"
-                        size="small"
-                        variant="text"
+              <!-- view tools (icon-only, compact) - on console/view sub-page -->
+              <div v-if="activeTab === 'view'" class="d-flex align-center ga-1">
+                <v-tooltip :text="t('bt.clear')" location="bottom">
+                  <template #activator="{ props: tp }">
+                    <span v-bind="tp">
+                      <KitButton
+                        icon-only
+                        size="sm"
+                        variant="ghost"
+                        icon="mdi-broom"
+                        @click="clearConsole"
+                      />
+                    </span>
+                  </template>
+                </v-tooltip>
+                <v-tooltip :text="t('bt.export')" location="bottom">
+                  <template #activator="{ props: tp }">
+                    <span v-bind="tp">
+                      <KitButton
+                        icon-only
+                        size="sm"
+                        variant="ghost"
+                        icon="mdi-export"
                         :loading="exporting"
-                        icon
                         @click="exportConsole"
-                      >
-                        <v-icon size="small">mdi-export</v-icon>
-                      </v-btn>
-                    </template>
-                  </v-tooltip>
-                </div>
-
-                <!-- lifecycle actions (text buttons, separated) -->
-                <div class="bt-actions d-flex align-center ga-2 flex-wrap">
-                  <v-btn
-                    v-if="selected.task.kind === 'process'"
-                    density="default"
-                    variant="tonal"
-                    color="primary"
-                    prepend-icon="mdi-restart"
-                    :loading="busy"
-                    @click="restartSelected"
-                  >
-                    {{ t('bt.restart') }}
-                  </v-btn>
-                  <v-btn
-                    v-if="selected.task.status === 'running'"
-                    density="default"
-                    variant="tonal"
-                    color="warning"
-                    prepend-icon="mdi-stop-circle-outline"
-                    :loading="busy"
-                    @click="stopSelected"
-                  >
-                    {{ selected.task.kind === 'job' ? t('bt.cancel') : t('bt.stop') }}
-                  </v-btn>
-                  <v-btn
-                    v-if="selected.task.kind === 'process' && selected.task.status === 'running'"
-                    density="default"
-                    variant="tonal"
-                    color="error"
-                    prepend-icon="mdi-close-octagon-outline"
-                    @click="killSelected"
-                  >
-                    {{ t('bt.kill') }}
-                  </v-btn>
-                  <v-btn
-                    v-if="selected.task.status !== 'running'"
-                    density="default"
-                    variant="tonal"
-                    prepend-icon="mdi-archive-arrow-up-outline"
-                    @click="removeSelected"
-                  >
-                    {{ t('bt.remove') }}
-                  </v-btn>
-                </div>
+                      />
+                    </span>
+                  </template>
+                </v-tooltip>
               </div>
 
-              <div v-if="activeTab === 'view' && selected.task.command" class="px-4 pb-3">
-                <span class="text-caption on-surface-variant font-family-mono bt-cmd">{{
-                  selected.task.command
-                }}</span>
+              <!-- lifecycle actions (text buttons, separated) -->
+              <div class="bt-actions d-flex align-center ga-2 flex-wrap">
+                <KitButton
+                  v-if="selected.task.kind === 'process'"
+                  variant="tonal"
+                  icon="mdi-restart"
+                  :loading="busy"
+                  @click="restartSelected"
+                >
+                  {{ t('bt.restart') }}
+                </KitButton>
+                <KitButton
+                  v-if="selected.task.status === 'running'"
+                  variant="tonal"
+                  icon="mdi-stop-circle-outline"
+                  :loading="busy"
+                  @click="stopSelected"
+                >
+                  {{ selected.task.kind === 'job' ? t('bt.cancel') : t('bt.stop') }}
+                </KitButton>
+                <KitButton
+                  v-if="selected.task.kind === 'process' && selected.task.status === 'running'"
+                  variant="danger"
+                  icon="mdi-close-octagon-outline"
+                  @click="killSelected"
+                >
+                  {{ t('bt.kill') }}
+                </KitButton>
+                <KitButton
+                  v-if="selected.task.status !== 'running'"
+                  variant="tonal"
+                  icon="mdi-archive-arrow-up-outline"
+                  @click="removeSelected"
+                >
+                  {{ t('bt.remove') }}
+                </KitButton>
               </div>
+            </div>
 
-              <v-divider />
+            <div v-if="activeTab === 'view' && selected.task.command" class="px-4 pb-3">
+              <span class="text-caption on-surface-variant font-family-mono bt-cmd">{{
+                selected.task.command
+              }}</span>
+            </div>
 
-              <!-- Task view: resolved from the task's `view` id (default: log console).
-                   Wrapped in a flex:1 min-height:0 container so the view fills the
-                   remaining detail area without overflowing the dialog. -->
-              <div v-if="selectedView && selected" class="bt-view">
-                <!-- 1. Console / Custom View -->
-                <component
-                  :is="selectedView.component"
-                  v-if="activeTab === 'view' || selected.task.kind !== 'process'"
-                  :key="selected.task.id"
-                  :task="selected.task"
-                  :messages="selectedMessages"
-                  v-bind="selectedView.props ?? {}"
-                />
-                <!-- 2. Resources Sub-Page View -->
-                <BtResourceView
-                  v-else-if="activeTab === 'resources' && selected.task.kind === 'process'"
-                  :key="'res-' + selected.task.id"
-                  :task="selected.task"
-                />
-              </div>
-            </template>
+            <KitDivider />
 
-            <!-- Child window: its own management view (pin / frameless / rounded /
-                 minimize / maximize / close) replaces the task toolbar + console. -->
-            <div v-else class="bt-winview">
-              <BtWindowView :window="selected.window" />
+            <!-- Task view: resolved from the task's `view` id (default: log console).
+                 Wrapped in a flex:1 min-height:0 container so the view fills the
+                 remaining detail area without overflowing the dialog. -->
+            <div v-if="selectedView && selected" class="bt-view">
+              <!-- 1. Console / Custom View -->
+              <component
+                :is="selectedView.component"
+                v-if="activeTab === 'view' || selected.task.kind !== 'process'"
+                :key="selected.task.id"
+                :task="selected.task"
+                :messages="selectedMessages"
+                v-bind="selectedView.props ?? {}"
+              />
+              <!-- 2. Resources Sub-Page View -->
+              <BtResourceView
+                v-else-if="activeTab === 'resources' && selected.task.kind === 'process'"
+                :key="'res-' + selected.task.id"
+                :task="selected.task"
+              />
             </div>
           </template>
 
-          <div v-else class="d-flex flex-column align-center justify-center h-100 ga-2">
-            <v-icon size="48" class="on-surface-variant">mdi-tray-full</v-icon>
-            <span class="text-caption on-surface-variant">{{ t('bt.noSelect') }}</span>
+          <!-- Child window: its own management view (pin / frameless / rounded /
+               minimize / maximize / close) replaces the task toolbar + console. -->
+          <div v-else class="bt-winview">
+            <BtWindowView :window="selected.window" />
           </div>
+        </template>
+
+        <div v-else class="d-flex flex-column align-center justify-center h-100 ga-2">
+          <v-icon size="48" class="on-surface-variant">mdi-tray-full</v-icon>
+          <span class="text-caption on-surface-variant">{{ t('bt.noSelect') }}</span>
         </div>
       </div>
+    </div>
 
-      <v-snackbar v-model="exportSnackOpen" :timeout="2500" color="success" location="top">
-        {{ exportSnackText }}
-      </v-snackbar>
-    </v-card>
-  </v-dialog>
+    <Teleport to="body">
+      <div v-if="exportSnackOpen" class="bt-export-toast kit-popover" role="status">
+        <v-icon icon="mdi-check-circle-outline" size="18" color="success" />
+        <span>{{ exportSnackText }}</span>
+      </div>
+    </Teleport>
+  </KitModal>
 </template>
 
 <style scoped>
-/* Fuse-color translucency: panels follow the app's translucent chrome
-   (surface at low alpha + backdrop blur) so the background/fuse shows through. */
-.bt-dialog {
-  height: 100%;
-  max-height: 100%;
-  min-height: 0;
-  overflow: hidden !important;
-  display: flex;
-  flex-direction: column;
-  background: rgba(var(--v-theme-surface), var(--glass-a, 0.55)) !important;
-  backdrop-filter: blur(18px);
-  border: 1px solid rgba(var(--v-theme-surface-bright), 0.32);
+.bt-export-toast {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2600;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: var(--kit-radius-md, 10px);
+  color: rgb(var(--v-theme-on-surface));
+  font-size: 0.875rem;
 }
 .bt-body {
-  flex: 1;
+  height: min(620px, calc(var(--app-vh, 100vh) - 180px));
   min-height: 0;
   display: flex;
 }
@@ -795,20 +791,40 @@ onBeforeUnmount(() => {
   overflow-y: auto;
   border-right: 1px solid rgba(var(--v-theme-surface-bright), 0.12);
 }
-/* Translucent task list: the v-list defaults to a solid surface which clashes
-   with the dialog's frosted chrome. Make items inherit the translucent look. */
-.bt-list :deep(.v-list) {
+.bt-entry-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.bt-entry {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--kit-radius-md, 8px);
   background: transparent;
+  color: rgb(var(--v-theme-on-surface));
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
 }
-.bt-list :deep(.v-list-item) {
-  background: rgba(var(--v-theme-surface), var(--glass-a, 0.28));
-  backdrop-filter: blur(8px);
+.bt-entry:hover {
+  background: rgba(var(--v-theme-on-surface), 0.06);
 }
-.bt-list :deep(.v-list-item:hover) {
-  background: rgba(var(--v-theme-surface), 0.45);
+.bt-entry.is-active {
+  background: rgba(var(--v-theme-primary), 0.14);
 }
-.bt-list :deep(.v-list-item--active) {
-  background: rgba(var(--v-theme-primary), 0.18);
+.bt-entry__main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.bt-entry__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 .bt-detail {
   flex: 1;

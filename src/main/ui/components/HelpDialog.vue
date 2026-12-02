@@ -16,6 +16,7 @@ import MarkdownIt from 'markdown-it'
 import anchor from 'markdown-it-anchor'
 import type { HLJSApi } from 'highlight.js'
 import type { HelpMessageResult, HelpNode, HelpTreeResult } from '@shared/types'
+import { KitAlert, KitModal } from '@ui/kit'
 import AbilityIcon from './AbilityIcon.vue'
 import { translate } from '../i18n'
 
@@ -238,74 +239,94 @@ function onContentClick(e: MouseEvent): void {
 </script>
 
 <template>
-  <v-dialog v-model="open" max-width="1080">
-    <v-card rounded="lg" class="help-card">
-      <v-card-title class="d-flex align-center ga-3 px-6 pt-5 pb-3">
-        <AbilityIcon v-if="ability" :icon="ability.icon ?? null" :size="24" class="flex-shrink-0" />
-        <span class="text-subtitle-1 font-weight-medium text-truncate">
-          {{ ability?.name }}
-        </span>
-        <v-chip size="small" variant="tonal" class="help-chip">
-          {{ t('help.title', '使用帮助') }}
-        </v-chip>
-        <v-spacer />
-        <v-btn
-          icon="mdi-close"
-          size="small"
-          variant="text"
-          :aria-label="t('bt.tooltip', '关闭')"
-          @click="open = false"
-        />
-      </v-card-title>
-      <v-divider />
+  <KitModal
+    v-model="open"
+    :max-width="1080"
+    :title="ability?.name ?? ''"
+    :subtitle="t('help.title', '使用帮助')"
+  >
+    <template #header>
+      <AbilityIcon v-if="ability" :icon="ability.icon ?? null" :size="20" class="flex-shrink-0" />
+    </template>
 
-      <div class="help-body">
-        <nav class="help-nav">
-          <v-list density="compact" nav class="py-2">
-            <template v-for="row in navRows" :key="row.key">
-              <v-list-subheader
-                v-if="row.group"
-                class="help-nav-group"
-                :style="{ paddingInlineStart: `${12 + row.depth * 14}px` }"
-              >
-                <v-icon size="14" class="mr-1">mdi-folder-outline</v-icon>
-                {{ row.title }}
-              </v-list-subheader>
-              <v-list-item
-                v-else
-                rounded="lg"
-                :title="displayTitle(row)"
-                :aria-label="displayTitle(row)"
-                :active="row.path === currentPath"
-                class="text-body-2"
-                :style="{ paddingInlineStart: `${8 + row.depth * 14}px` }"
-                @click="go(row.path!)"
-              />
-            </template>
-          </v-list>
-        </nav>
-
-        <div ref="bodyEl" class="help-content">
-          <div v-if="loading" class="help-center">
-            <v-progress-circular indeterminate size="28" color="primary" />
-          </div>
-          <v-alert
-            v-else-if="error"
-            type="error"
-            variant="tonal"
-            density="comfortable"
-            class="ma-4"
-          >
-            {{ error }}
-          </v-alert>
-          <article v-else class="help-markdown" @click="onContentClick" v-html="rendered" />
+    <div class="help-body">
+      <nav class="help-nav">
+        <div class="help-nav-list py-2">
+          <template v-for="row in navRows" :key="row.key">
+            <div
+              v-if="row.group"
+              class="help-nav-group"
+              :style="{ paddingInlineStart: `${12 + row.depth * 14}px` }"
+            >
+              <v-icon size="14" class="mr-1">mdi-folder-outline</v-icon>
+              {{ row.title }}
+            </div>
+            <button
+              v-else
+              type="button"
+              class="help-nav-item"
+              :class="{ 'is-active': row.path === currentPath }"
+              :aria-label="displayTitle(row)"
+              :style="{ paddingInlineStart: `${8 + row.depth * 14}px` }"
+              @click="go(row.path!)"
+            >
+              <span class="text-truncate">{{ displayTitle(row) }}</span>
+            </button>
+          </template>
         </div>
+      </nav>
+
+      <div ref="bodyEl" class="help-content">
+        <div v-if="loading" class="help-center">
+          <v-icon icon="mdi-loading" size="28" color="primary" class="help-spin" />
+        </div>
+        <KitAlert v-else-if="error" tone="error" class="ma-4">
+          {{ error }}
+        </KitAlert>
+        <article v-else class="help-markdown" @click="onContentClick" v-html="rendered" />
       </div>
-    </v-card>
-  </v-dialog>
+    </div>
+  </KitModal>
 </template>
 
 <style scoped>
+.help-spin {
+  animation: help-spin 0.9s linear infinite;
+}
+@keyframes help-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.help-nav-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.help-nav-item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 34px;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: var(--kit-radius-md, 8px);
+  background: transparent;
+  color: rgb(var(--v-theme-on-surface));
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+.help-nav-item:hover {
+  background: rgba(var(--v-theme-on-surface), 0.06);
+}
+.help-nav-item.is-active {
+  background: rgba(var(--v-theme-primary), 0.14);
+  color: rgb(var(--v-theme-primary));
+  font-weight: 500;
+}
 .help-card {
   overflow: hidden;
 }

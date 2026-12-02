@@ -24,6 +24,7 @@ export interface PresenceFinished {
 
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
+import { KitButton, useKitSurface } from '@ui/kit'
 import { translate, translateTemplate } from '../i18n'
 import AgentAvatar from './AgentAvatar.vue'
 
@@ -201,12 +202,13 @@ onBeforeUnmount(() => {
   offActivity?.()
   if (tick) clearInterval(tick)
 })
+useKitSurface()
 </script>
 
 <template>
   <div
     v-if="first"
-    class="presence"
+    class="presence kit-popover"
     :class="{ 'presence--collapsed': collapsed, 'presence--flash': flash }"
   >
     <template v-if="collapsed">
@@ -261,10 +263,11 @@ onBeforeUnmount(() => {
             <div v-else class="presence__line text-truncate">{{ line(s) }}</div>
           </div>
           <div class="presence__actions">
-            <v-btn
+            <KitButton
               v-if="focusName(s)"
-              size="small"
-              variant="text"
+              icon-only
+              size="sm"
+              variant="ghost"
               icon="mdi-crosshairs-gps"
               :title="
                 tt(
@@ -282,29 +285,32 @@ onBeforeUnmount(() => {
               "
               @click="goFocus(s)"
             />
-            <v-btn
+            <KitButton
               v-if="s.controls?.pause && !s.attention"
-              size="small"
-              variant="tonal"
-              :color="s.paused ? 'primary' : undefined"
+              icon-only
+              size="sm"
+              :variant="s.paused ? 'tonal' : 'ghost'"
+              :active="!!s.paused"
               :icon="s.paused ? 'mdi-play' : 'mdi-pause'"
               :title="s.paused ? t('agent.resume', '继续') : t('agent.pause', '暂停')"
               :aria-label="s.paused ? t('agent.resume', '继续') : t('agent.pause', '暂停')"
               @click="control(s, s.paused ? 'resume' : 'pause')"
             />
-            <v-btn
+            <KitButton
               v-if="s.controls?.stop"
-              size="small"
-              variant="text"
+              icon-only
+              size="sm"
+              variant="ghost"
               icon="mdi-stop"
               :title="t('agent.stop', '停止')"
               :aria-label="t('agent.stop', '停止')"
               @click="control(s, 'stop')"
             />
-            <v-btn
+            <KitButton
               v-if="s.openAbility"
-              size="small"
-              variant="text"
+              icon-only
+              size="sm"
+              variant="ghost"
               icon="mdi-message-text-outline"
               :title="t('agent.openOwner', '打开对话')"
               :aria-label="t('agent.openOwner', '打开对话')"
@@ -314,7 +320,7 @@ onBeforeUnmount(() => {
         </div>
         <div v-if="expandedId === s.id" class="presence__detail" data-outsider-nodrag>
           <div v-if="!detail" class="d-flex justify-center py-2">
-            <v-progress-circular indeterminate size="18" width="2" color="primary" />
+            <v-icon icon="mdi-loading" size="18" color="primary" class="presence-spin" />
           </div>
           <template v-else>
             <div v-if="!detail.fields.length" class="text-caption text-medium-emphasis">
@@ -329,23 +335,21 @@ onBeforeUnmount(() => {
         </div>
         <div v-if="s.attention?.kind === 'approval' && s.controls?.approve" class="presence__ask">
           <!-- 「去对话里看」= 标题行右侧的「打开对话」按钮；这里只放决定，窄宽度下也排得下一行 -->
-          <v-btn variant="tonal" prepend-icon="mdi-close" @click="control(s, 'reject')">
+          <KitButton variant="tonal" icon="mdi-close" @click="control(s, 'reject')">
             {{ t('agent.presence.reject', '拒绝') }}
-          </v-btn>
+          </KitButton>
           <div class="presence__split">
-            <v-btn
-              color="primary"
-              variant="flat"
-              prepend-icon="mdi-check"
+            <KitButton
+              variant="primary"
+              icon="mdi-check"
               class="presence__split-main"
               @click="control(s, 'approve', 'once')"
             >
               {{ t('agent.presence.approve', '批准') }}
-            </v-btn>
+            </KitButton>
             <!-- 不用 icon 按钮：图标按钮在触屏下会被放大成圆形，和左半边高度对不齐 -->
-            <v-btn
-              color="primary"
-              variant="flat"
+            <KitButton
+              variant="primary"
               class="presence__split-more"
               :title="t('agent.presence.approve_more', '更多批准方式')"
               :aria-label="t('agent.presence.approve_more', '更多批准方式')"
@@ -353,26 +357,21 @@ onBeforeUnmount(() => {
               @click="moreApproveId = moreApproveId === s.id ? null : s.id"
             >
               <v-icon :icon="moreApproveId === s.id ? 'mdi-chevron-up' : 'mdi-chevron-down'" />
-            </v-btn>
+            </KitButton>
           </div>
         </div>
         <div v-if="moreApproveId === s.id" class="presence__ask presence__ask--more">
-          <v-spacer />
-          <v-btn
-            variant="tonal"
-            color="primary"
-            prepend-icon="mdi-check-all"
-            @click="control(s, 'approve', 'run')"
-          >
+          <div class="flex-grow-1" />
+          <KitButton variant="tonal" icon="mdi-check-all" @click="control(s, 'approve', 'run')">
             {{ t('agent.presence.approve_run', '本次执行都允许') }}
-          </v-btn>
-          <v-btn
-            variant="text"
-            prepend-icon="mdi-shield-check-outline"
+          </KitButton>
+          <KitButton
+            variant="ghost"
+            icon="mdi-shield-check-outline"
             @click="control(s, 'approve', 'session')"
           >
             {{ t('agent.presence.approve_session', '本对话都允许') }}
-          </v-btn>
+          </KitButton>
         </div>
       </div>
       <div v-for="f in finished" :key="f.id" class="presence__item">
@@ -387,9 +386,10 @@ onBeforeUnmount(() => {
             </div>
           </div>
           <div class="presence__actions">
-            <v-btn
-              size="small"
-              variant="text"
+            <KitButton
+              icon-only
+              size="sm"
+              variant="ghost"
               icon="mdi-close"
               :title="t('agent.presence.dismiss', '关闭')"
               :aria-label="t('agent.presence.dismiss', '关闭')"
@@ -398,15 +398,10 @@ onBeforeUnmount(() => {
           </div>
         </div>
         <div v-if="f.openAbility" class="presence__ask">
-          <v-spacer />
-          <v-btn
-            color="primary"
-            variant="tonal"
-            prepend-icon="mdi-message-reply-text-outline"
-            @click="backToChat(f)"
-          >
+          <div class="flex-grow-1" />
+          <KitButton variant="tonal" icon="mdi-message-reply-text-outline" @click="backToChat(f)">
             {{ t('agent.presence.back', '回到对话') }}
-          </v-btn>
+          </KitButton>
         </div>
       </div>
     </template>
@@ -414,6 +409,14 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.presence-spin {
+  animation: presence-spin 0.9s linear infinite;
+}
+@keyframes presence-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
 .presence {
   display: flex;
   flex-direction: column;
@@ -422,9 +425,6 @@ onBeforeUnmount(() => {
   max-width: 100%;
   padding: 10px 10px 10px 12px;
   border-radius: 18px;
-  background: rgba(var(--v-theme-surface), var(--glass-a, 0.9));
-  backdrop-filter: blur(16px);
-  border: 1px solid rgba(var(--v-theme-on-surface), 0.1);
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.22);
   color: rgb(var(--v-theme-on-surface));
   transition: box-shadow 0.3s ease;

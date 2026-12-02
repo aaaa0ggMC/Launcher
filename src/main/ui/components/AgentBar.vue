@@ -14,6 +14,7 @@ registerShortcut({
 
 <script setup lang="ts">
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useKitSurface } from '@ui/kit'
 import { translate, translateTemplate } from '../i18n'
 import AgentAvatar from './AgentAvatar.vue'
 import AgentSessionDialog from './AgentSessionDialog.vue'
@@ -133,6 +134,8 @@ const abilitiesApi = inject<{
   activate: (id: string, target: Record<string, unknown>) => void
 } | null>('cockpit:abilities', null)
 const controlMenu = ref<{ id: string; x: number; y: number } | null>(null)
+const controlMenuEl = ref<HTMLElement | null>(null)
+useKitSurface()
 const controlSession = computed(() =>
   controlMenu.value ? (sessions.value.find((x) => x.id === controlMenu.value!.id) ?? null) : null
 )
@@ -142,6 +145,16 @@ const controlMenuOpen = computed({
     if (!v) controlMenu.value = null
   }
 })
+function onControlDocDown(e: PointerEvent): void {
+  if (!controlMenu.value) return
+  const target = e.target as Node | null
+  if (controlMenuEl.value && target && !controlMenuEl.value.contains(target)) {
+    controlMenu.value = null
+  }
+}
+function onControlEsc(e: KeyboardEvent): void {
+  if (e.key === 'Escape' && controlMenu.value) controlMenu.value = null
+}
 function openControls(s: Session, ev?: Event): void {
   const el = ev?.currentTarget as HTMLElement | undefined
   const r = el?.getBoundingClientRect()
@@ -292,6 +305,8 @@ onMounted(() => {
     bar.querySelectorAll(':scope > .v-btn, .v-app-bar-title span').forEach((e) => ro?.observe(e))
   }
   relayout()
+  document.addEventListener('pointerdown', onControlDocDown)
+  window.addEventListener('keydown', onControlEsc)
 })
 onBeforeUnmount(() => {
   narrowMql?.removeEventListener('change', updateNarrow)
@@ -299,6 +314,8 @@ onBeforeUnmount(() => {
   offActivity?.()
   if (tick) clearInterval(tick)
   ro?.disconnect()
+  document.removeEventListener('pointerdown', onControlDocDown)
+  window.removeEventListener('keydown', onControlEsc)
 })
 
 // 会话增减后内容宽度变了，重算两侧是否溢出
@@ -375,40 +392,57 @@ watch(
     </div>
 
     <!-- 可控会话的操作菜单（暂停 / 继续 / 停止 / 打开） -->
-    <v-menu
-      v-model="controlMenuOpen"
-      :target="[controlMenu?.x ?? 0, controlMenu?.y ?? 0]"
-      location="bottom center"
-    >
-      <v-list v-if="controlSession" density="compact" min-width="180" class="agent-bar__menu">
-        <v-list-subheader>{{ name(controlSession) }}</v-list-subheader>
-        <v-list-item
+    <Teleport to="body">
+      <div
+        v-if="controlMenuOpen && controlSession && controlMenu"
+        ref="controlMenuEl"
+        class="agent-bar__menu kit-popover"
+        :style="{ left: `${controlMenu.x}px`, top: `${controlMenu.y}px` }"
+        role="menu"
+      >
+        <div class="agent-bar__menu-head">{{ name(controlSession) }}</div>
+        <button
           v-if="controlSession.controls?.pause && !controlSession.paused"
-          prepend-icon="mdi-pause"
-          :title="tr('agent.pause', '暂停')"
+          type="button"
+          class="agent-bar__menu-item"
+          role="menuitem"
           @click="control('pause')"
-        />
-        <v-list-item
+        >
+          <v-icon icon="mdi-pause" size="18" />
+          <span>{{ tr('agent.pause', '暂停') }}</span>
+        </button>
+        <button
           v-if="controlSession.controls?.pause && controlSession.paused"
-          prepend-icon="mdi-play"
-          :title="tr('agent.resume', '继续')"
+          type="button"
+          class="agent-bar__menu-item"
+          role="menuitem"
           @click="control('resume')"
-        />
-        <v-list-item
+        >
+          <v-icon icon="mdi-play" size="18" />
+          <span>{{ tr('agent.resume', '继续') }}</span>
+        </button>
+        <button
           v-if="controlSession.controls?.stop"
-          prepend-icon="mdi-stop"
-          base-color="error"
-          :title="tr('agent.stop', '停止')"
+          type="button"
+          class="agent-bar__menu-item is-danger"
+          role="menuitem"
           @click="control('stop')"
-        />
-        <v-list-item
+        >
+          <v-icon icon="mdi-stop" size="18" />
+          <span>{{ tr('agent.stop', '停止') }}</span>
+        </button>
+        <button
           v-if="controlSession.openAbility"
-          prepend-icon="mdi-open-in-app"
-          :title="tr('agent.openOwner', '打开对话')"
+          type="button"
+          class="agent-bar__menu-item"
+          role="menuitem"
           @click="openOwner"
-        />
-      </v-list>
-    </v-menu>
+        >
+          <v-icon icon="mdi-open-in-app" size="18" />
+          <span>{{ tr('agent.openOwner', '打开对话') }}</span>
+        </button>
+      </div>
+    </Teleport>
 
     <!-- AI 会话详情与移动端弹窗 -->
     <AgentSessionDialog
@@ -530,7 +564,43 @@ watch(
   color: rgb(var(--v-theme-on-warning));
   box-shadow: 0 0 0 2px rgb(var(--v-theme-surface));
 }
-.agent-bar__menu :deep(.v-list-item) {
-  min-height: 40px;
+.agent-bar__menu {
+  position: fixed;
+  transform: translateX(-50%);
+  z-index: 2600;
+  min-width: 180px;
+  max-width: calc(100vw - 16px);
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.agent-bar__menu-head {
+  padding: 6px 12px 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  opacity: 0.65;
+}
+.agent-bar__menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 38px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: var(--kit-radius-sm, 6px);
+  background: transparent;
+  color: rgb(var(--v-theme-on-surface));
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: left;
+  cursor: pointer;
+}
+.agent-bar__menu-item:hover {
+  background: rgba(var(--v-theme-on-surface), 0.08);
+}
+.agent-bar__menu-item.is-danger {
+  color: rgb(var(--v-theme-error));
 }
 </style>

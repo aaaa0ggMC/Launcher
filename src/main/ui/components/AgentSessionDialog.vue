@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, inject, ref } from 'vue'
+import { KitButton, KitCard, KitChip, KitModal, KitProgress } from '@ui/kit'
 import { translate, translateTemplate } from '../i18n'
 import AgentAvatar from './AgentAvatar.vue'
 import type { AgentUiConfig } from '../composables/agentUi'
@@ -97,201 +98,158 @@ function followSession(s: Session): void {
 </script>
 
 <template>
-  <v-dialog v-model="visible" max-width="560" scrollable transition="dialog-bottom-transition">
-    <v-card class="agent-dialog-card rounded-xl">
-      <!-- 弹窗标题栏 -->
-      <v-card-item class="px-5 pt-4 pb-2">
-        <div class="d-flex align-center justify-space-between">
-          <div class="d-flex align-center ga-3">
-            <v-icon icon="mdi-robot-happy" color="primary" size="28" />
-            <div>
-              <div class="text-subtitle-1 font-weight-bold">
-                {{ tr('agent.dialog.title', 'AI 会话与客户端') }}
+  <KitModal
+    v-model="visible"
+    :max-width="560"
+    :title="tr('agent.dialog.title', 'AI 会话与客户端')"
+    :subtitle="
+      te('agent.dialog.online', { n: String(sessions.length) }, `${sessions.length} 个在线会话`)
+    "
+    icon="mdi-robot-happy"
+  >
+    <div class="agent-dialog-list">
+      <div v-if="sessions.length === 0" class="py-12 text-center text-medium-emphasis">
+        <v-icon icon="mdi-robot-off-outline" size="48" class="mb-3 opacity-60" />
+        <div class="text-body-1">{{ tr('agent.dialog.empty', '当前没有活跃的 AI 会话') }}</div>
+      </div>
+
+      <div v-else class="d-flex flex-column ga-3">
+        <KitCard
+          v-for="s in sessions"
+          :key="s.id"
+          variant="outlined"
+          padding="md"
+          class="agent-session-item"
+          :class="{ 'agent-session-item--busy': isBusy(s.id) }"
+        >
+          <!-- 头部：头像、名字、徽章 -->
+          <div class="d-flex align-center ga-3 mb-3">
+            <div class="agent-avatar-wrap" :class="{ busy: isBusy(s.id) }">
+              <AgentAvatar
+                :avatar="ui.allowAvatar ? s.avatar : undefined"
+                :icon="ui.defaultIcon === 'icon' ? s.icon : undefined"
+                :initial="initial(s)"
+              />
+            </div>
+
+            <div class="flex-grow-1 overflow-hidden">
+              <div class="d-flex align-center ga-2 flex-wrap">
+                <span class="text-subtitle-2 font-weight-bold text-truncate">{{
+                  clientName(s)
+                }}</span>
+                <KitChip size="inline" tone="primary">
+                  {{ s.transport === 'mcp' ? 'MCP' : 'Remote' }}
+                </KitChip>
+                <KitChip v-if="isBusy(s.id)" size="inline" tone="primary">
+                  {{ tr('agent.dialog.executing', '执行中') }}
+                </KitChip>
               </div>
-              <div class="text-caption text-medium-emphasis">
+              <div class="text-caption text-medium-emphasis mt-1">
+                ID: <span class="font-mono">{{ s.id.slice(0, 12) }}</span> ·
                 {{
                   te(
-                    'agent.dialog.online',
-                    { n: String(sessions.length) },
-                    `${sessions.length} 个在线会话`
+                    'agent.dialog.startedAt',
+                    {
+                      time: fmtUptime(
+                        Math.max(0, Math.floor((Date.now() - s.startedAt) / 1000)),
+                        lang
+                      )
+                    },
+                    `已连接 ${fmtUptime(Math.max(0, Math.floor((Date.now() - s.startedAt) / 1000)), lang)}`
                   )
                 }}
               </div>
             </div>
           </div>
-          <v-btn
-            icon="mdi-close"
-            variant="text"
-            size="small"
-            :title="tr('hostpick.cancel', '关闭')"
-            :aria-label="tr('hostpick.cancel', '关闭')"
-            @click="visible = false"
-          />
-        </div>
-      </v-card-item>
 
-      <v-divider />
-
-      <!-- 会话卡片列表 -->
-      <v-card-text class="px-4 py-4" style="max-height: 70vh">
-        <div v-if="sessions.length === 0" class="py-12 text-center text-medium-emphasis">
-          <v-icon icon="mdi-robot-off-outline" size="48" class="mb-3 opacity-60" />
-          <div class="text-body-1">{{ tr('agent.dialog.empty', '当前没有活跃的 AI 会话') }}</div>
-        </div>
-
-        <div v-else class="d-flex flex-column ga-3">
-          <v-card
-            v-for="s in sessions"
-            :key="s.id"
-            variant="outlined"
-            class="agent-session-item rounded-lg pa-4"
-            :class="{ 'agent-session-item--busy': isBusy(s.id) }"
-          >
-            <!-- 头部：头像、名字、徽章 -->
-            <div class="d-flex align-center ga-3 mb-3">
-              <div class="agent-avatar-wrap" :class="{ busy: isBusy(s.id) }">
-                <AgentAvatar
-                  :avatar="ui.allowAvatar ? s.avatar : undefined"
-                  :icon="ui.defaultIcon === 'icon' ? s.icon : undefined"
-                  :initial="initial(s)"
+          <!-- 活动指示 UI Hint -->
+          <div class="agent-activity-box rounded-lg px-3 py-2 mb-3">
+            <div class="d-flex align-center justify-space-between mb-1">
+              <div class="d-flex align-center ga-2">
+                <span
+                  class="status-indicator-dot"
+                  :class="{ 'status-indicator-dot--active': isBusy(s.id) }"
                 />
+                <span class="text-caption font-weight-medium">
+                  <template v-if="isBusy(s.id)">
+                    {{ tr('agent.dialog.lastTool', '正在执行') }}:
+                    <span class="font-mono text-primary font-weight-bold">{{
+                      live[s.id]?.tool || 'tool'
+                    }}</span>
+                  </template>
+                  <template v-else-if="live[s.id]?.tool">
+                    {{ tr('agent.lastTool', '最近操作') }}:
+                    <span class="font-mono text-medium-emphasis">{{ live[s.id]?.tool }}</span>
+                  </template>
+                  <template v-else>
+                    {{ tr('agent.idle', '空闲') }}
+                  </template>
+                </span>
               </div>
-
-              <div class="flex-grow-1 overflow-hidden">
-                <div class="d-flex align-center ga-2 flex-wrap">
-                  <span class="text-subtitle-2 font-weight-bold text-truncate">{{
-                    clientName(s)
-                  }}</span>
-                  <v-chip
-                    size="x-small"
-                    variant="tonal"
-                    color="primary"
-                    class="font-weight-medium px-2"
-                  >
-                    {{ s.transport === 'mcp' ? 'MCP' : 'Remote' }}
-                  </v-chip>
-                  <v-chip
-                    v-if="isBusy(s.id)"
-                    size="x-small"
-                    color="primary"
-                    variant="flat"
-                    class="font-weight-medium px-2"
-                  >
-                    {{ tr('agent.dialog.executing', '执行中') }}
-                  </v-chip>
-                </div>
-                <div class="text-caption text-medium-emphasis mt-1">
-                  ID: <span class="font-mono">{{ s.id.slice(0, 12) }}</span> ·
-                  {{
-                    te(
-                      'agent.dialog.startedAt',
-                      {
-                        time: fmtUptime(
-                          Math.max(0, Math.floor((Date.now() - s.startedAt) / 1000)),
-                          lang
-                        )
-                      },
-                      `已连接 ${fmtUptime(Math.max(0, Math.floor((Date.now() - s.startedAt) / 1000)), lang)}`
-                    )
-                  }}
-                </div>
+              <div class="text-caption text-medium-emphasis">
+                {{ te('agent.dialog.calls', { n: String(s.calls) }, `调用 ${s.calls} 次`) }}
               </div>
             </div>
 
-            <!-- 活动指示 UI Hint -->
-            <div class="agent-activity-box rounded-lg px-3 py-2 mb-3">
-              <div class="d-flex align-center justify-space-between mb-1">
-                <div class="d-flex align-center ga-2">
-                  <span
-                    class="status-indicator-dot"
-                    :class="{ 'status-indicator-dot--active': isBusy(s.id) }"
-                  />
-                  <span class="text-caption font-weight-medium">
-                    <template v-if="isBusy(s.id)">
-                      {{ tr('agent.dialog.lastTool', '正在执行') }}:
-                      <span class="font-mono text-primary font-weight-bold">{{
-                        live[s.id]?.tool || 'tool'
-                      }}</span>
-                    </template>
-                    <template v-else-if="live[s.id]?.tool">
-                      {{ tr('agent.lastTool', '最近操作') }}:
-                      <span class="font-mono text-medium-emphasis">{{ live[s.id]?.tool }}</span>
-                    </template>
-                    <template v-else>
-                      {{ tr('agent.idle', '空闲') }}
-                    </template>
-                  </span>
-                </div>
-                <div class="text-caption text-medium-emphasis">
-                  {{ te('agent.dialog.calls', { n: String(s.calls) }, `调用 ${s.calls} 次`) }}
-                </div>
+            <!-- 自报 status 文本与进度 -->
+            <div v-if="s.status" class="mt-2 pt-2 border-t">
+              <div class="text-caption font-weight-medium mb-1">
+                {{ s.status.text }}
+                <span v-if="s.status.progress != null">({{ s.status.progress }}%)</span>
               </div>
-
-              <!-- 自报 status 文本与进度 -->
-              <div v-if="s.status" class="mt-2 pt-2 border-t">
-                <div class="text-caption font-weight-medium mb-1">
-                  {{ s.status.text }}
-                  <span v-if="s.status.progress != null">({{ s.status.progress }}%)</span>
-                </div>
-                <v-progress-linear
-                  v-if="s.status.progress != null"
-                  :model-value="s.status.progress"
-                  color="primary"
-                  height="4"
-                  rounded
-                />
-              </div>
-
-              <!-- 独占资源占用提示 -->
-              <div
-                v-if="forSession(s.id).length"
-                class="mt-2 pt-2 border-t d-flex align-center ga-1 flex-wrap"
-              >
-                <span class="text-caption text-medium-emphasis mr-1"
-                  >{{ tr('agent.dialog.heldLease', '占用资源') }}:</span
-                >
-                <v-chip
-                  v-for="held in forSession(s.id)"
-                  :key="`${held.scope}-${held.key}`"
-                  size="x-small"
-                  variant="outlined"
-                  color="warning"
-                >
-                  {{ tr(held.label, held.scope) }} · {{ held.key }}
-                </v-chip>
-              </div>
+              <KitProgress
+                v-if="s.status.progress != null"
+                :value="s.status.progress"
+                :height="4"
+              />
             </div>
 
-            <!-- 操作按钮组 -->
-            <v-card-actions class="px-0 pb-0 pt-1 ga-2">
-              <v-btn
-                v-if="canFollow"
-                variant="tonal"
-                color="primary"
-                prepend-icon="mdi-eye-outline"
-                @click="followSession(s)"
+            <!-- 独占资源占用提示 -->
+            <div
+              v-if="forSession(s.id).length"
+              class="mt-2 pt-2 border-t d-flex align-center ga-1 flex-wrap"
+            >
+              <span class="text-caption text-medium-emphasis mr-1"
+                >{{ tr('agent.dialog.heldLease', '占用资源') }}:</span
               >
-                {{ tr('agent.dialog.follow', '跟随视图') }}
-              </v-btn>
-              <v-btn variant="tonal" prepend-icon="mdi-text-box-outline" @click="goToLogs">
-                {{ tr('agent.dialog.viewLogs', '查看日志') }}
-              </v-btn>
-              <v-spacer />
-              <v-btn
-                variant="text"
-                color="error"
-                prepend-icon="mdi-power"
-                :loading="disconnecting[s.id]"
-                @click="disconnect(s)"
+              <KitChip
+                v-for="held in forSession(s.id)"
+                :key="`${held.scope}-${held.key}`"
+                size="inline"
+                tone="warning"
               >
-                {{ tr('agent.dialog.disconnect', '断开') }}
-              </v-btn>
-            </v-card-actions>
-          </v-card>
-        </div>
-      </v-card-text>
-    </v-card>
-  </v-dialog>
+                {{ tr(held.label, held.scope) }} · {{ held.key }}
+              </KitChip>
+            </div>
+          </div>
+
+          <!-- 操作按钮组 -->
+          <div class="d-flex align-center flex-wrap ga-2 pt-1">
+            <KitButton
+              v-if="canFollow"
+              variant="tonal"
+              icon="mdi-eye-outline"
+              @click="followSession(s)"
+            >
+              {{ tr('agent.dialog.follow', '跟随视图') }}
+            </KitButton>
+            <KitButton variant="tonal" icon="mdi-text-box-outline" @click="goToLogs">
+              {{ tr('agent.dialog.viewLogs', '查看日志') }}
+            </KitButton>
+            <div class="flex-grow-1" />
+            <KitButton
+              variant="danger"
+              icon="mdi-power"
+              :loading="disconnecting[s.id]"
+              @click="disconnect(s)"
+            >
+              {{ tr('agent.dialog.disconnect', '断开') }}
+            </KitButton>
+          </div>
+        </KitCard>
+      </div>
+    </div>
+  </KitModal>
 </template>
 
 <style scoped>

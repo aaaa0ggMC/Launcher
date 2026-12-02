@@ -7,6 +7,7 @@
  */
 import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { Ref } from 'vue'
+import { KitButton, KitCheckbox, KitModal, KitProgress, KitTextField } from '@ui/kit'
 import { translate, translateTemplate } from '../i18n'
 
 interface PickOpts {
@@ -407,74 +408,65 @@ function size(n?: number): string {
 </script>
 
 <template>
-  <v-dialog
+  <KitModal
     v-model="open"
-    max-width="640"
-    scrollable
+    :max-width="640"
+    :title="title"
     @update:model-value="(v: boolean) => !v && finish(null)"
   >
-    <v-card>
-      <v-card-title class="px-6 pt-5 pb-3">{{ title }}</v-card-title>
-
-      <div class="px-6 pb-3 d-flex align-center ga-2">
-        <v-btn
+    <div class="hp-body">
+      <div class="pb-3 d-flex align-center ga-2">
+        <KitButton
+          icon-only
+          size="sm"
+          variant="ghost"
           icon="mdi-arrow-up"
-          variant="text"
-          size="small"
           :disabled="!listing?.parent"
           :aria-label="t('hostpick.up', '上一级')"
           :title="t('hostpick.up', '上一级')"
           @click="listing?.parent && go(listing.parent)"
         />
-        <v-text-field
+        <KitTextField
           v-model="pathInput"
-          density="compact"
-          variant="outlined"
-          hide-details
+          size="sm"
+          class="flex-grow-1"
           :aria-label="t('hostpick.path', '路径')"
           @keyup.enter="submitPath"
           @keydown.enter="submitPath"
         />
       </div>
 
-      <div class="px-6 pb-3 d-flex flex-wrap ga-2">
-        <v-chip
+      <div class="pb-3 d-flex flex-wrap ga-2">
+        <KitButton
           v-for="r in listing?.roots ?? []"
           :key="r.path"
-          class="py-1"
-          style="min-height: 24px"
-          label
+          size="sm"
+          variant="secondary"
           @click="go(r.path)"
         >
           {{ t('hostpick.root.' + r.label, r.label) }}
-        </v-chip>
-        <v-chip
+        </KitButton>
+        <KitButton
           v-if="canUpload"
-          class="py-1"
-          style="min-height: 24px"
-          label
-          color="primary"
+          size="sm"
           variant="tonal"
-          prepend-icon="mdi-upload"
+          icon="mdi-upload"
           :disabled="uploading"
           @click="pickFromDevice"
         >
           {{ t('hostpick.fromDevice', '从此设备选择') }}
-        </v-chip>
+        </KitButton>
         <!-- 目录模式：安卓 App 用系统目录选择器；浏览器给不了宿主持有路径，只说明 -->
-        <v-chip
+        <KitButton
           v-if="canSysDir"
-          class="py-1"
-          style="min-height: 24px"
-          label
-          color="primary"
+          size="sm"
           variant="tonal"
-          prepend-icon="mdi-folder-open"
+          icon="mdi-folder-open"
           :disabled="sysDirBusy"
           @click="pickDirFromSystem"
         >
           {{ t('hostpick.fromSystemDir', '从设备选择文件夹') }}
-        </v-chip>
+        </KitButton>
         <span v-else-if="cannotSysDir" class="text-caption text-medium-emphasis align-self-center">
           {{ t('hostpick.noSystemDir', '浏览器拿不到宿主持有的目录路径，请浏览或在上方输入') }}
         </span>
@@ -491,7 +483,7 @@ function size(n?: number): string {
         />
       </div>
 
-      <div v-if="uploading || uploadError" class="px-6 pb-3">
+      <div v-if="uploading || uploadError" class="pb-3">
         <template v-if="uploading">
           <div class="d-flex align-center ga-2 mb-1">
             <span class="text-body-2">
@@ -509,16 +501,18 @@ function size(n?: number): string {
                 >{{ t('hostpick.uploading', '正在上传…') }} {{ uploadPct }}%</template
               >
             </span>
-            <v-spacer />
-            <v-btn variant="text" @click="cancelUpload">{{ t('hostpick.cancel', '取消') }}</v-btn>
+            <div class="flex-grow-1" />
+            <KitButton variant="ghost" size="sm" @click="cancelUpload">
+              {{ t('hostpick.cancel', '取消') }}
+            </KitButton>
           </div>
-          <v-progress-linear :model-value="uploadPct" color="primary" height="6" rounded />
+          <KitProgress :value="uploadPct" :height="6" />
         </template>
         <div v-else class="d-flex flex-wrap align-center ga-2">
           <span class="text-error text-body-2">
             {{ t('hostpick.uploadFailed', '上传失败，请重试') }}
           </span>
-          <v-btn v-if="uploadedPaths.length" variant="text" @click="useUploaded">
+          <KitButton v-if="uploadedPaths.length" variant="ghost" size="sm" @click="useUploaded">
             {{
               te(
                 'hostpick.use_uploaded',
@@ -526,98 +520,131 @@ function size(n?: number): string {
                 '仅使用已上传的 {n} 个'
               )
             }}
-          </v-btn>
+          </KitButton>
         </div>
       </div>
 
-      <v-divider />
-      <v-card-text class="pa-0" style="height: 360px">
-        <v-progress-linear v-if="loading" indeterminate />
+      <div class="hp-list-box">
+        <KitProgress v-if="loading" indeterminate :height="3" />
         <div v-if="listing?.error" class="pa-6 text-error">
           {{ t('hostpick.error', '无法读取该目录') }}：{{ listing.error }}
         </div>
         <div v-else-if="!loading && !visible.length" class="pa-6 text-medium-emphasis">
           {{ t('hostpick.empty', '这里没有可选的内容') }}
         </div>
-        <v-list density="comfortable" class="py-0">
-          <v-list-item
+        <div class="hp-list">
+          <div
             v-for="e in visible"
             :key="e.name"
-            :active="multi ? isPicked(e) : selected === e.name"
-            :prepend-icon="
-              multi ? undefined : e.type === 'dir' ? 'mdi-folder-outline' : 'mdi-file-outline'
-            "
-            :title="e.name"
-            :subtitle="size(e.size)"
+            class="hp-row"
+            :class="{ 'is-active': multi ? isPicked(e) : selected === e.name }"
             @click="onItem(e)"
             @dblclick="
               !multi && e.type === 'file' && mode === 'open' && ((selected = e.name), confirm())
             "
           >
-            <template v-if="multi && e.type === 'file'" #prepend>
-              <v-checkbox
+            <span v-if="multi && e.type === 'file'" class="hp-row-check" @click.stop>
+              <KitCheckbox
                 :model-value="isPicked(e)"
-                density="compact"
-                hide-details
                 :title="te('hostpick.toggle', { name: e.name }, '选择 {name}')"
                 :aria-label="te('hostpick.toggle', { name: e.name }, '选择 {name}')"
-                @click.stop="onItem(e)"
+                @update:model-value="onItem(e)"
               />
-            </template>
-          </v-list-item>
-        </v-list>
-      </v-card-text>
-      <v-divider />
+            </span>
+            <v-icon
+              v-else
+              :icon="e.type === 'dir' ? 'mdi-folder-outline' : 'mdi-file-outline'"
+              size="18"
+              class="flex-shrink-0"
+            />
+            <span class="hp-row-name text-truncate">{{ e.name }}</span>
+            <span v-if="size(e.size)" class="hp-row-size text-caption text-medium-emphasis">{{
+              size(e.size)
+            }}</span>
+          </div>
+        </div>
+      </div>
 
-      <div v-if="mode === 'save'" class="px-6 pt-4">
-        <v-text-field
+      <div v-if="mode === 'save'" class="pt-4">
+        <KitTextField
           v-model="filename"
-          density="comfortable"
-          variant="outlined"
-          hide-details
           :label="t('hostpick.filename', '文件名')"
           @keydown.enter="confirm"
         />
       </div>
+    </div>
 
-      <v-card-actions class="px-6 py-4 ga-2 flex-wrap">
-        <v-checkbox
-          v-if="filterable && mode === 'open'"
-          v-model="showAll"
-          density="compact"
-          hide-details
-          :label="t('hostpick.showAll', '显示所有文件')"
-        />
-        <v-checkbox
-          v-model="showHidden"
-          density="compact"
-          hide-details
-          :label="t('hostpick.showHidden', '显示隐藏文件')"
-        />
-        <v-spacer />
-        <v-btn
-          v-if="mode === 'save' && opts.clipboard"
-          variant="tonal"
-          prepend-icon="mdi-content-copy"
-          @click="finish({ clipboard: true })"
-        >
-          {{ t('hostpick.toClipboard', '复制到剪贴板') }}
-        </v-btn>
-        <v-btn variant="text" @click="finish(null)">{{ t('hostpick.cancel', '取消') }}</v-btn>
-        <span v-if="multi && picked.length" class="text-caption text-medium-emphasis">
-          {{ te('hostpick.picked', { n: String(picked.length) }, '已选 {n} 个') }}
-        </span>
-        <v-btn color="primary" variant="flat" :disabled="!canConfirm || loading" @click="confirm">
-          <template v-if="mode === 'save'">{{ t('hostpick.save', '保存') }}</template>
-          <template v-else-if="multi">
-            {{ te('hostpick.select_multi', { n: String(picked.length) }, '选择（{n}）') }}
-          </template>
-          <template v-else-if="wantsDir || (!selected && opts.any)">
-            {{ t('hostpick.selectFolder', '选择此文件夹') }}
-          </template>
-          <template v-else>{{ t('hostpick.select', '选择') }}</template>
-        </v-btn>
-      </v-card-actions>
-    </v-card>
-  </v-dialog>
+    <template #footer>
+      <KitCheckbox
+        v-if="filterable && mode === 'open'"
+        v-model="showAll"
+        :label="t('hostpick.showAll', '显示所有文件')"
+      />
+      <KitCheckbox v-model="showHidden" :label="t('hostpick.showHidden', '显示隐藏文件')" />
+      <div class="flex-grow-1" />
+      <KitButton
+        v-if="mode === 'save' && opts.clipboard"
+        variant="tonal"
+        icon="mdi-content-copy"
+        @click="finish({ clipboard: true })"
+      >
+        {{ t('hostpick.toClipboard', '复制到剪贴板') }}
+      </KitButton>
+      <KitButton variant="ghost" @click="finish(null)">{{
+        t('hostpick.cancel', '取消')
+      }}</KitButton>
+      <span v-if="multi && picked.length" class="text-caption text-medium-emphasis">
+        {{ te('hostpick.picked', { n: String(picked.length) }, '已选 {n} 个') }}
+      </span>
+      <KitButton variant="primary" :disabled="!canConfirm || loading" @click="confirm">
+        <template v-if="mode === 'save'">{{ t('hostpick.save', '保存') }}</template>
+        <template v-else-if="multi">
+          {{ te('hostpick.select_multi', { n: String(picked.length) }, '选择（{n}）') }}
+        </template>
+        <template v-else-if="wantsDir || (!selected && opts.any)">
+          {{ t('hostpick.selectFolder', '选择此文件夹') }}
+        </template>
+        <template v-else>{{ t('hostpick.select', '选择') }}</template>
+      </KitButton>
+    </template>
+  </KitModal>
 </template>
+
+<style scoped>
+.hp-list-box {
+  height: 360px;
+  overflow-y: auto;
+  border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+.hp-list {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 0;
+}
+.hp-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: var(--kit-radius-sm, 6px);
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+.hp-row:hover {
+  background: rgba(var(--v-theme-on-surface), 0.06);
+}
+.hp-row.is-active {
+  background: rgba(var(--v-theme-primary), 0.14);
+  color: rgb(var(--v-theme-primary));
+}
+.hp-row-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.9rem;
+}
+.hp-row-size {
+  flex: 0 0 auto;
+}
+</style>

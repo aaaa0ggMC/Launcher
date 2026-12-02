@@ -167,7 +167,7 @@ useKitSurface()
         </div>
       </div>
 
-      <KitAlert v-if="isGcj02Active" variant="warning" icon="mdi-alert-circle-outline" class="mb-4">
+      <KitAlert v-if="isGcj02Active" tone="warning" icon="mdi-alert-circle-outline" class="mb-4">
         {{
           t(
             'yarj.providers.gcj02Hint',
@@ -259,7 +259,7 @@ useKitSurface()
         </div>
       </div>
 
-      <KitAlert v-if="isGcj02Active" variant="warning" icon="mdi-alert-circle-outline" class="mb-4">
+      <KitAlert v-if="isGcj02Active" tone="warning" icon="mdi-alert-circle-outline" class="mb-4">
         {{
           t(
             'yarj.providers.gcj02Hint',

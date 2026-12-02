@@ -2,6 +2,7 @@
 import { inject, ref } from 'vue'
 import type { Ref } from 'vue'
 import type { ChildWindowInfo } from '@shared/types'
+import { KitAlert, KitButton, KitChip, KitDivider } from '@ui/kit'
 import { translate } from '@ui/i18n'
 
 const props = defineProps<{ window: ChildWindowInfo }>()
@@ -22,19 +23,12 @@ function control(action: string, patch?: Record<string, unknown>): void {
       <div class="win-meta">
         <div class="d-flex align-center ga-2">
           <span class="text-subtitle-2 font-weight-medium">{{ window.id }}</span>
-          <v-chip variant="tonal" color="info" size="small" class="win-chip">
+          <KitChip size="inline" tone="info">
             {{ t('bt.kind.window') }}
-          </v-chip>
-          <v-chip
-            v-if="window.locked"
-            variant="tonal"
-            color="warning"
-            size="small"
-            prepend-icon="mdi-lock-outline"
-            class="win-chip"
-          >
+          </KitChip>
+          <KitChip v-if="window.locked" size="inline" tone="warning" icon="mdi-lock-outline">
             {{ t('bt.win.locked') }}
-          </v-chip>
+          </KitChip>
         </div>
         <div class="text-caption on-surface-variant mt-1">
           {{ t('bt.win.view') }} · {{ window.view }}
@@ -47,71 +41,81 @@ function control(action: string, patch?: Record<string, unknown>): void {
         </div>
       </div>
 
-      <v-spacer />
+      <div class="flex-grow-1" />
 
       <div class="win-controls">
         <v-tooltip :text="t('bt.win.pin')" location="bottom">
           <template #activator="{ props: tp }">
-            <v-btn
-              v-bind="tp"
-              size="small"
-              variant="tonal"
-              :color="window.alwaysOnTop ? 'primary' : undefined"
-              :icon="window.alwaysOnTop ? 'mdi-pin' : 'mdi-pin-off-outline'"
-              @click="control('pin')"
-            />
+            <span v-bind="tp">
+              <KitButton
+                icon-only
+                size="sm"
+                variant="tonal"
+                :active="window.alwaysOnTop"
+                :icon="window.alwaysOnTop ? 'mdi-pin' : 'mdi-pin-off-outline'"
+                @click="control('pin')"
+              />
+            </span>
           </template>
         </v-tooltip>
         <v-tooltip :text="t('bt.win.frameless')" location="bottom">
           <template #activator="{ props: tp }">
-            <v-btn
-              v-bind="tp"
-              size="small"
-              variant="tonal"
-              :color="window.frameless ? 'primary' : undefined"
-              icon="mdi-border-outside"
-              @click="control('style', { frameless: !window.frameless })"
-            />
+            <span v-bind="tp">
+              <KitButton
+                icon-only
+                size="sm"
+                variant="tonal"
+                :active="window.frameless"
+                icon="mdi-border-outside"
+                @click="control('style', { frameless: !window.frameless })"
+              />
+            </span>
           </template>
         </v-tooltip>
         <v-tooltip :text="t('bt.win.rounded')" location="bottom">
           <template #activator="{ props: tp }">
-            <v-btn
-              v-bind="tp"
-              size="small"
-              variant="tonal"
-              :color="window.rounded ? 'primary' : undefined"
-              icon="mdi-radius-outline"
-              @click="control('style', { rounded: !window.rounded })"
-            />
+            <span v-bind="tp">
+              <KitButton
+                icon-only
+                size="sm"
+                variant="tonal"
+                :active="window.rounded"
+                icon="mdi-radius-outline"
+                @click="control('style', { rounded: !window.rounded })"
+              />
+            </span>
           </template>
         </v-tooltip>
         <v-tooltip :text="window.locked ? t('bt.win.unlock') : t('bt.win.lock')" location="bottom">
           <template #activator="{ props: tp }">
-            <v-btn
-              v-bind="tp"
-              size="small"
-              variant="tonal"
-              :color="window.locked ? 'warning' : undefined"
-              :icon="window.locked ? 'mdi-lock' : 'mdi-lock-open-variant-outline'"
-              @click="control('lock')"
-            />
+            <span v-bind="tp">
+              <KitButton
+                icon-only
+                size="sm"
+                variant="tonal"
+                :active="window.locked"
+                :icon="window.locked ? 'mdi-lock' : 'mdi-lock-open-variant-outline'"
+                @click="control('lock')"
+              />
+            </span>
           </template>
         </v-tooltip>
       </div>
 
-      <v-divider vertical class="win-divider" />
+      <KitDivider vertical class="win-divider" />
 
       <div class="win-controls">
         <v-tooltip :text="t('bt.win.minimize')" location="bottom">
           <template #activator="{ props: tp }">
-            <v-btn
-              v-bind="tp"
-              size="small"
-              variant="tonal"
-              icon="mdi-window-minimize"
-              @click="control('minimize')"
-            />
+            <span v-bind="tp">
+              <KitButton
+                icon-only
+                size="sm"
+                variant="tonal"
+                icon="mdi-window-minimize"
+                @click="control('minimize')"
+              />
+            </span>
           </template>
         </v-tooltip>
         <v-tooltip
@@ -119,41 +123,39 @@ function control(action: string, patch?: Record<string, unknown>): void {
           location="bottom"
         >
           <template #activator="{ props: tp }">
-            <v-btn
-              v-bind="tp"
-              size="small"
-              variant="tonal"
-              :icon="window.maximized ? 'mdi-window-restore' : 'mdi-window-maximize'"
-              @click="control('toggle-maximize')"
-            />
+            <span v-bind="tp">
+              <KitButton
+                icon-only
+                size="sm"
+                variant="tonal"
+                :icon="window.maximized ? 'mdi-window-restore' : 'mdi-window-maximize'"
+                @click="control('toggle-maximize')"
+              />
+            </span>
           </template>
         </v-tooltip>
         <v-tooltip :text="t('bt.win.close')" location="bottom">
           <template #activator="{ props: tp }">
-            <v-btn
-              v-bind="tp"
-              size="small"
-              variant="tonal"
-              color="error"
-              icon="mdi-close"
-              @click="control('close')"
-            />
+            <span v-bind="tp">
+              <KitButton
+                icon-only
+                size="sm"
+                variant="danger"
+                icon="mdi-close"
+                @click="control('close')"
+              />
+            </span>
           </template>
         </v-tooltip>
       </div>
     </div>
 
-    <v-divider />
+    <KitDivider />
 
     <div class="win-info">
-      <v-alert
-        :type="window.locked ? 'warning' : 'info'"
-        variant="tonal"
-        density="compact"
-        class="win-alert"
-      >
+      <KitAlert :tone="window.locked ? 'warning' : 'info'" class="win-alert">
         {{ window.locked ? t('bt.win.lockedHint') : t('bt.win.hint') }}
-      </v-alert>
+      </KitAlert>
     </div>
   </div>
 </template>

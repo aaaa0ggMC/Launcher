@@ -6,6 +6,7 @@
 import { computed, inject, ref } from 'vue'
 import type { Ref } from 'vue'
 import type { SettingsCategory } from '../ability-registry'
+import { KitModal } from '@ui/kit'
 import SettingsCategoryView from './SettingsCategoryView.vue'
 import { translate } from '../i18n'
 
@@ -27,25 +28,14 @@ const title = computed(() => {
 </script>
 
 <template>
-  <v-dialog v-model="open" max-width="960" scrollable>
-    <v-card rounded="lg">
-      <v-card-title class="d-flex align-center ga-2 px-6 pt-5 pb-3">
-        <v-icon>mdi-tune-variant</v-icon>
-        <span>{{ title }}</span>
-        <v-spacer />
-        <v-btn icon="mdi-close" size="small" variant="text" @click="open = false" />
-      </v-card-title>
-      <v-divider />
-      <v-card-text class="px-6 py-5">
-        <SettingsCategoryView
-          v-for="(cat, i) in categories"
-          :key="cat.id"
-          :category="cat"
-          :highlight="highlight"
-          :hide-header="categories.length === 1"
-          :class="{ 'pt-6': i > 0 }"
-        />
-      </v-card-text>
-    </v-card>
-  </v-dialog>
+  <KitModal v-model="open" :max-width="960" :title="title" icon="mdi-tune-variant">
+    <SettingsCategoryView
+      v-for="(cat, i) in categories"
+      :key="cat.id"
+      :category="cat"
+      :highlight="highlight"
+      :hide-header="categories.length === 1"
+      :class="{ 'pt-6': i > 0 }"
+    />
+  </KitModal>
 </template>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { inject, onBeforeUnmount, onMounted, ref, type Ref } from 'vue'
+import { KitCard } from '@ui/kit'
 import PrivacyConsentPanel, {
   type ConsentDecision,
   type RequestView
@@ -37,9 +38,9 @@ onBeforeUnmount(() => off?.())
 </script>
 
 <template>
-  <v-card class="consent-popup" rounded="xl" elevation="12">
+  <KitCard variant="surface" padding="lg" class="consent-popup">
     <PrivacyConsentPanel :requests="requests" :lang="lang" :decide="decide" :deny-all="denyAll" />
-  </v-card>
+  </KitCard>
 </template>
 
 <style scoped>
