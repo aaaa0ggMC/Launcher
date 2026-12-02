@@ -250,6 +250,10 @@ export class WebPlayerBackend implements PlayerBackend {
   })
   private recordFreq = false
   private lastTrackPath: string | null = null
+  /** Per-engine last reported Playing track path — prevents multiple engines
+   *  (e.g. desktop + browser/mobile) on different tracks from ping-ponging
+   *  `lastTrackPath` and triggering freq/timeline/volbal in a feedback loop. */
+  private engineLastTrack = new Map<string, string>()
   /** Persisted default volume — pushed to a freshly created engine (which
    *  starts at its own hardcoded 0.8) when loudness balance is off. */
   private defaultVol = 0.8
@@ -339,8 +343,24 @@ export class WebPlayerBackend implements PlayerBackend {
     const engineId = typeof state.engineId === 'string' ? state.engineId : null
     // Reports without an id (shouldn't happen) fall back to the old heuristic.
     const engineJustCameUp = engineId ? !this.knownEngines.has(engineId) : !this.engineOnline
-    this.lastEngineSeen = Date.now()
-    if (engineId) this.lastReporter = { id: engineId, at: Date.now(), status: state.status }
+    const now = Date.now()
+    this.lastEngineSeen = now
+
+    // If another engine is actively Playing, ignore non-Playing reports from
+    // background/idle engines so they don't overwrite live status or bounce
+    // track-change side effects (volbal → broadcast volume → report loop).
+    const otherPlaying =
+      !!engineId &&
+      !!this.lastReporter &&
+      this.lastReporter.id !== engineId &&
+      this.lastReporter.status === 'Playing' &&
+      now - this.lastReporter.at < 2000
+    if (otherPlaying && state.status !== 'Playing') {
+      if (engineJustCameUp) this.bringUp(engineId, state.path ?? null)
+      return
+    }
+
+    if (engineId) this.lastReporter = { id: engineId, at: now, status: state.status }
     this.lastStatus = {
       status: state.status,
       track: state.track ?? '',
@@ -378,8 +398,8 @@ export class WebPlayerBackend implements PlayerBackend {
       (typeof state.crossfadeSeconds === 'number' &&
         state.crossfadeSeconds !== this.crossfadeSeconds) ||
       (typeof state.playbackRate === 'number' && state.playbackRate !== this.playbackRate)
-    if (prefsDrift && !engineJustCameUp && Date.now() - this.lastPrefsFixAt > 1000) {
-      this.lastPrefsFixAt = Date.now()
+    if (prefsDrift && !engineJustCameUp && now - this.lastPrefsFixAt > 1000) {
+      this.lastPrefsFixAt = now
       this.emit({
         type: 'crossfade',
         enabled: this.crossfadeEnabled,
@@ -403,18 +423,29 @@ export class WebPlayerBackend implements PlayerBackend {
       else if (this.volbal.isEnabled) void this.volbal.apply(path ?? this.lastTrackPath ?? '')
       else void this.setVolume(this.intendedVol ?? this.defaultVol)
     }
-    if (path && path !== this.lastTrackPath) {
+    if (path && state.status === 'Playing') {
+      const key = engineId ?? '__default__'
+      const prevForEngine = this.engineLastTrack.get(key)
+      if (path !== prevForEngine) {
+        if (this.engineLastTrack.size > 64) {
+          const oldest = this.engineLastTrack.keys().next().value
+          if (oldest !== undefined) this.engineLastTrack.delete(oldest)
+        }
+        this.engineLastTrack.set(key, path)
+        this.lastTrackPath = path
+        if (state.track) {
+          void recordSongTimeline(state.track).catch(() => {})
+        }
+        if (this.recordFreq && state.track) {
+          void bumpFrequency([state.track]).catch(() => {})
+        }
+        if (this.volbal.isEnabled) {
+          void this.volbal.apply(path)
+          this.prefetchNextLoudness()
+        }
+      }
+    } else if (path && !this.lastTrackPath) {
       this.lastTrackPath = path
-      if (state.track) {
-        void recordSongTimeline(state.track).catch(() => {})
-      }
-      if (this.recordFreq && state.track) {
-        void bumpFrequency([state.track]).catch(() => {})
-      }
-      if (this.volbal.isEnabled) {
-        void this.volbal.apply(path)
-        this.prefetchNextLoudness()
-      }
     }
   }
 

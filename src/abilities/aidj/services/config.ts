@@ -324,16 +324,22 @@ export async function saveFrequency(freq: Map<string, number>): Promise<void> {
   await writeTextAtomic(getFreqPath(), lines.join('\n') + '\n')
 }
 
+let freqWriteChain: Promise<void> = Promise.resolve()
+
 export async function bumpFrequency(names: string[]): Promise<void> {
   if (!names.length) return
-  const freq = await loadFrequency()
-  let changed = false
-  for (const name of names) {
-    if (!name) continue
-    freq.set(name, (freq.get(name) ?? 0) + 1)
-    changed = true
-  }
-  if (changed) await saveFrequency(freq)
+  const task = freqWriteChain.then(async () => {
+    const freq = await loadFrequency()
+    let changed = false
+    for (const name of names) {
+      if (!name) continue
+      freq.set(name, (freq.get(name) ?? 0) + 1)
+      changed = true
+    }
+    if (changed) await saveFrequency(freq)
+  })
+  freqWriteChain = task.catch(() => {})
+  await task
 }
 
 export async function ensureAidjDir(): Promise<void> {

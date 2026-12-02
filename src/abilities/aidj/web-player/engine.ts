@@ -596,7 +596,11 @@ class WebPlayerEngine {
   }
 
   private setVolume(v: number): void {
-    this.volume = Math.max(0, Math.min(1, v))
+    const clamped = Math.max(0, Math.min(1, v))
+    if (Math.abs(clamped - this.volume) < 1e-6 && Math.abs(this.audio.volume - clamped) < 1e-6) {
+      return
+    }
+    this.volume = clamped
     this.audio.volume = this.volume
     this.report()
   }
