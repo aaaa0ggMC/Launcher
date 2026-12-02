@@ -1,11 +1,22 @@
 <script setup lang="ts">
 defineOptions({ name: 'cockpit-autostart' })
 
-import { ref, shallowRef, onMounted, inject } from 'vue'
+import { inject, onMounted, ref, shallowRef } from 'vue'
 import type { Ref } from 'vue'
 import type { AutostartEntry } from './types'
 import { translate } from '@ui/i18n'
 import LoadingBar from '@ui/components/LoadingBar.vue'
+import {
+  KitCaption,
+  KitCard,
+  KitChip,
+  KitEmpty,
+  KitGrid,
+  KitPage,
+  KitSwitch,
+  KitToolbar,
+  KitTruncated
+} from '@ui/kit'
 
 const uiLang = inject('cockpit:lang', ref('zh')) as Ref<string>
 
@@ -59,59 +70,111 @@ defineExpose({ toMarkdown })
 </script>
 
 <template>
-  <div>
-    <div class="text-h6 font-weight-medium mb-1">{{ translate(uiLang, 'autostart.heading') }}</div>
-    <div class="text-caption on-surface-variant mb-4">
-      {{ translate(uiLang, 'autostart.subtitle') }}
-    </div>
+  <KitPage mode="document" class="autostart-page">
+    <KitToolbar
+      :title="translate(uiLang, 'autostart.heading')"
+      :subtitle="translate(uiLang, 'autostart.subtitle')"
+      icon="mdi-rocket-launch-outline"
+    />
 
     <LoadingBar :loading="loading" :error="error" />
 
-    <v-row dense>
-      <v-col v-for="e in entries" :key="e.file" cols="12" sm="6" md="4">
-        <v-card rounded="lg" variant="tonal" :class="e.hidden ? 'opacity-60' : ''">
-          <v-card-text class="d-flex align-center ga-3">
-            <v-icon :color="e.hidden ? 'on-surface-variant' : 'success'" size="28">
+    <KitGrid v-if="entries.length" :min-col="280" :gap="12">
+      <KitCard
+        v-for="e in entries"
+        :key="e.file"
+        variant="surface"
+        padding="md"
+        :class="e.hidden ? 'opacity-60' : ''"
+      >
+        <div class="autostart-card">
+          <div class="autostart-card__lead" :class="{ 'autostart-card__lead--on': !e.hidden }">
+            <v-icon size="22">
               {{ e.hidden ? 'mdi-weather-night' : 'mdi-rocket-launch' }}
             </v-icon>
-            <div class="flex-grow-1 min-width-0">
-              <div class="d-flex align-center ga-2">
-                <span class="text-body-1 font-weight-medium text-truncate">{{ e.name }}</span>
-                <v-chip size="x-small" variant="tonal" :color="e.hidden ? '' : 'success'">
-                  {{
-                    e.hidden
-                      ? translate(uiLang, 'autostart.disabled')
-                      : translate(uiLang, 'autostart.enabled')
-                  }}
-                </v-chip>
-              </div>
-              <div class="text-caption on-surface-variant text-truncate mt-1">{{ e.exec }}</div>
-              <div class="text-caption on-surface-variant">{{ e.file }}</div>
+          </div>
+          <div class="autostart-card__main min-width-0">
+            <div class="autostart-card__head">
+              <KitTruncated class="autostart-card__name" :text="e.name">{{ e.name }}</KitTruncated>
+              <KitChip
+                :text="
+                  e.hidden
+                    ? translate(uiLang, 'autostart.disabled')
+                    : translate(uiLang, 'autostart.enabled')
+                "
+                :tone="e.hidden ? 'neutral' : 'success'"
+              />
             </div>
-            <v-switch
-              :model-value="!e.hidden"
-              color="success"
-              density="compact"
-              hide-details
-              :loading="toggling === e.file"
-              @update:model-value="toggle(e)"
-            />
-          </v-card-text>
-        </v-card>
-      </v-col>
-    </v-row>
+            <KitTruncated class="autostart-card__exec" :text="e.exec">{{ e.exec }}</KitTruncated>
+            <KitCaption>{{ e.file }}</KitCaption>
+          </div>
+          <KitSwitch
+            :model-value="!e.hidden"
+            :disabled="toggling === e.file"
+            :aria-label="e.name"
+            @update:model-value="toggle(e)"
+          />
+        </div>
+      </KitCard>
+    </KitGrid>
 
-    <v-empty-state
+    <KitEmpty
       v-if="!loading && entries.length === 0"
       icon="mdi-rocket-launch-outline"
       :title="translate(uiLang, 'autostart.empty')"
       :text="translate(uiLang, 'autostart.emptyText')"
-      class="mt-6"
     />
-  </div>
+  </KitPage>
 </template>
 
 <style scoped>
+.autostart-page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.autostart-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.autostart-card__lead {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--kit-radius-md);
+  background: var(--kit-control-bg);
+  color: rgba(var(--v-theme-on-surface-variant), 0.85);
+}
+.autostart-card__lead--on {
+  background: rgba(var(--v-theme-success), 0.14);
+  color: rgb(var(--v-theme-success));
+}
+.autostart-card__main {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1 1 auto;
+}
+.autostart-card__head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.autostart-card__name {
+  font-size: var(--kit-text-body);
+  font-weight: 600;
+  color: rgb(var(--v-theme-on-surface));
+}
+.autostart-card__exec {
+  font-size: var(--kit-text-caption);
+  color: rgba(var(--v-theme-on-surface-variant), 0.85);
+}
 .opacity-60 {
   opacity: 0.6;
 }

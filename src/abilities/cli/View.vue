@@ -5,6 +5,7 @@ import { ref, shallowRef, nextTick, onMounted, onActivated, inject } from 'vue'
 import type { Ref } from 'vue'
 import type { AppEntry } from '../apps/types'
 import { translate } from '@ui/i18n'
+import { KitCaption, KitCard, KitChip, KitTitle } from '@ui/kit'
 
 const uiLang = inject('cockpit:lang', ref('zh')) as Ref<string>
 
@@ -191,15 +192,12 @@ defineExpose({ toMarkdown })
 
 <template>
   <div class="cli-page d-flex flex-column">
-    <div class="text-h6 font-weight-medium mb-1">{{ translate(uiLang, 'cli.heading') }}</div>
-    <div
-      class="text-caption on-surface-variant mb-3"
-      v-html="translate(uiLang, 'cli.subtitle')"
-    ></div>
+    <KitTitle class="mb-1">{{ translate(uiLang, 'cli.heading') }}</KitTitle>
+    <KitCaption class="mb-3">
+      <span v-html="translate(uiLang, 'cli.subtitle')" />
+    </KitCaption>
 
-    <!-- tonal 卡片的底色是绝对定位的 underlay（inset:0）：若卡片自己滚动，底色会随内容滚走、
-         只盖住第一屏。所以卡片不滚动（overflow hidden），滚动放在内层 div 上 -->
-    <v-card rounded="lg" variant="tonal" flat class="cli-output">
+    <KitCard variant="surface" padding="none" class="cli-output">
       <div ref="outputEl" class="cli-scroll pa-4">
         <div
           v-for="(l, i) in history"
@@ -230,20 +228,19 @@ defineExpose({ toMarkdown })
             </template>
           </template>
         </div>
-        <div v-if="busy" class="text-caption on-surface-variant mb-1">
+        <KitCaption v-if="busy" class="mb-1">
           {{ translate(uiLang, 'cli.busy') }}
-        </div>
+        </KitCaption>
 
         <div v-if="suggestions.length" class="mb-1 d-flex flex-wrap gap-1">
-          <v-chip
+          <KitChip
             v-for="s in suggestions"
             :key="s"
-            size="x-small"
-            variant="tonal"
+            :text="s"
+            tone="primary"
+            interactive
             @click="pickSuggestion(s)"
-          >
-            {{ s }}
-          </v-chip>
+          />
         </div>
 
         <div class="cli-input-line">
@@ -257,7 +254,7 @@ defineExpose({ toMarkdown })
           />
         </div>
       </div>
-    </v-card>
+    </KitCard>
   </div>
 </template>
 

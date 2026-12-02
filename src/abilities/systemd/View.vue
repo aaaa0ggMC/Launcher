@@ -1,12 +1,23 @@
 <script setup lang="ts">
 defineOptions({ name: 'cockpit-systemd' })
 
-import { ref, shallowRef, computed, onMounted, inject } from 'vue'
+import { computed, inject, onMounted, ref, shallowRef } from 'vue'
 import type { Ref } from 'vue'
 import type { SystemdUnit } from './types'
 import { translate } from '@ui/i18n'
 import { filterByQuery, fields } from '@ui/composables/search'
 import LoadingBar from '@ui/components/LoadingBar.vue'
+import {
+  KitButton,
+  KitCard,
+  KitCheckbox,
+  KitChip,
+  KitEmpty,
+  KitListItem,
+  KitPage,
+  KitTextField,
+  KitToolbar
+} from '@ui/kit'
 
 const uiLang = inject('cockpit:lang', ref('zh')) as Ref<string>
 
@@ -32,7 +43,6 @@ const filtered = computed(() => {
   let list = units.value
   if (!showAll.value) list = list.filter((u) => u.active === 'active')
   if (!filter.value.trim()) return list
-  // shared weighted AND search: name > description
   return filterByQuery(list, filter.value, (u) => fields(u.name, '', u.description))
 })
 
@@ -45,10 +55,10 @@ async function act(u: SystemdUnit, action: 'start' | 'stop' | 'restart'): Promis
   }
 }
 
-function colorFor(u: SystemdUnit): string {
+function toneFor(u: SystemdUnit): 'success' | 'error' | 'neutral' {
   if (u.active === 'active') return 'success'
   if (u.active === 'failed') return 'error'
-  return ''
+  return 'neutral'
 }
 
 onMounted(load)
@@ -72,111 +82,120 @@ defineExpose({ toMarkdown })
 </script>
 
 <template>
-  <div>
-    <div class="d-flex align-center justify-space-between mb-3">
-      <div>
-        <div class="text-h6 font-weight-medium">{{ translate(uiLang, 'systemd.heading') }}</div>
-        <div class="text-caption on-surface-variant">
-          {{ translate(uiLang, 'systemd.subtitle') }}
-        </div>
-      </div>
-      <v-btn variant="tonal" prepend-icon="mdi-refresh" :loading="loading" @click="load">
-        {{ translate(uiLang, 'systemd.refresh') }}
-      </v-btn>
-    </div>
+  <KitPage mode="document" class="systemd-page">
+    <KitToolbar
+      :title="translate(uiLang, 'systemd.heading')"
+      :subtitle="translate(uiLang, 'systemd.subtitle')"
+      icon="mdi-cog-sync-outline"
+    >
+      <template #actions>
+        <KitButton variant="tonal" icon="mdi-refresh" :loading="loading" @click="load">
+          {{ translate(uiLang, 'systemd.refresh') }}
+        </KitButton>
+      </template>
+    </KitToolbar>
 
-    <v-row class="mb-2" dense>
-      <v-col cols="12" sm="5">
-        <v-text-field
+    <div class="systemd-filters">
+      <div class="systemd-search">
+        <KitTextField
           v-model="filter"
-          prepend-inner-icon="mdi-magnify"
+          prefix-icon="mdi-magnify"
           :placeholder="translate(uiLang, 'systemd.search')"
-          density="compact"
-          variant="solo-filled"
-          hide-details
           clearable
-          @click:clear="filter = ''"
+          @clear="filter = ''"
         />
-      </v-col>
-      <v-col cols="12" sm="7" class="d-flex align-center">
-        <v-checkbox
-          v-model="showAll"
-          :label="translate(uiLang, 'systemd.showAll')"
-          density="compact"
-          hide-details
-        />
-      </v-col>
-    </v-row>
+      </div>
+      <KitCheckbox v-model="showAll" :label="translate(uiLang, 'systemd.showAll')" />
+    </div>
 
     <LoadingBar :loading="loading" :error="error" />
 
-    <v-card rounded="lg" variant="tonal" flat>
-      <v-list-item v-for="u in filtered" :key="u.name" density="compact" class="border-b">
-        <template #prepend>
-          <v-icon :color="colorFor(u)">
-            {{
-              u.active === 'active'
-                ? 'mdi-play-circle'
-                : u.active === 'failed'
-                  ? 'mdi-alert-circle'
-                  : 'mdi-stop-circle'
-            }}
-          </v-icon>
-        </template>
-        <v-list-item-title class="d-flex align-center ga-2">
-          <span class="font-family-mono">{{ u.name }}</span>
-          <v-chip size="x-small" variant="tonal" :color="colorFor(u)">
-            {{ u.active }} / {{ u.sub }}
-          </v-chip>
-        </v-list-item-title>
-        <v-list-item-subtitle class="text-truncate">{{ u.description }}</v-list-item-subtitle>
-        <template #append>
-          <div class="d-flex ga-2">
-            <v-btn
-              size="small"
-              icon
-              variant="tonal"
+    <KitCard v-if="filtered.length" variant="surface" padding="sm">
+      <div class="systemd-list" role="list">
+        <KitListItem
+          v-for="u in filtered"
+          :key="u.name"
+          :title="u.name"
+          :subtitle="u.description"
+          :icon="
+            u.active === 'active'
+              ? 'mdi-play-circle'
+              : u.active === 'failed'
+                ? 'mdi-alert-circle'
+                : 'mdi-stop-circle'
+          "
+          :icon-tone="toneFor(u)"
+        >
+          <template #badges>
+            <KitChip :text="`${u.active} / ${u.sub}`" :tone="toneFor(u)" />
+          </template>
+          <template #actions>
+            <KitButton
+              size="sm"
+              icon="mdi-restart"
+              icon-only
+              variant="secondary"
               :loading="busy === `${u.name}:restart`"
               :disabled="u.active !== 'active'"
               :title="translate(uiLang, 'systemd.restart')"
+              :aria-label="translate(uiLang, 'systemd.restart')"
               @click="act(u, 'restart')"
-            >
-              <v-icon>mdi-restart</v-icon>
-            </v-btn>
-            <v-btn
+            />
+            <KitButton
               v-if="u.active === 'active'"
-              size="small"
-              icon
-              color="error"
-              variant="tonal"
+              size="sm"
+              icon="mdi-stop"
+              icon-only
+              variant="danger"
               :loading="busy === `${u.name}:stop`"
               :title="translate(uiLang, 'systemd.stop')"
+              :aria-label="translate(uiLang, 'systemd.stop')"
               @click="act(u, 'stop')"
-            >
-              <v-icon>mdi-stop</v-icon>
-            </v-btn>
-            <v-btn
+            />
+            <KitButton
               v-else
-              size="small"
-              icon
-              color="success"
+              size="sm"
+              icon="mdi-play"
+              icon-only
               variant="tonal"
               :loading="busy === `${u.name}:start`"
               :title="translate(uiLang, 'systemd.start')"
+              :aria-label="translate(uiLang, 'systemd.start')"
               @click="act(u, 'start')"
-            >
-              <v-icon>mdi-play</v-icon>
-            </v-btn>
-          </div>
-        </template>
-      </v-list-item>
-    </v-card>
+            />
+          </template>
+        </KitListItem>
+      </div>
+    </KitCard>
 
-    <v-empty-state
+    <KitEmpty
       v-if="!loading && filtered.length === 0"
       icon="mdi-server-off"
       :title="translate(uiLang, 'systemd.empty')"
-      class="mt-6"
     />
-  </div>
+  </KitPage>
 </template>
+
+<style scoped>
+.systemd-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.systemd-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+}
+.systemd-search {
+  flex: 1 1 240px;
+  max-width: 380px;
+  min-width: 0;
+}
+.systemd-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+</style>

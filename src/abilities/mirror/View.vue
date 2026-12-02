@@ -5,7 +5,20 @@ import { ref, shallowRef, computed, onMounted, inject } from 'vue'
 import type { Ref } from 'vue'
 import type { MirrorInfo, MirrorEntry } from './types'
 import { translate, translateTemplate } from '@ui/i18n'
-import { KitCaption, KitEmpty, KitGrid, KitPage, KitProse, KitSection, KitSwitch } from '@ui/kit'
+import {
+  KitAlert,
+  KitButton,
+  KitCaption,
+  KitCard,
+  KitChip,
+  KitEmpty,
+  KitGrid,
+  KitPage,
+  KitProse,
+  KitSection,
+  KitSwitch,
+  KitTruncated
+} from '@ui/kit'
 
 const uiLang = inject('cockpit:lang', ref('zh')) as Ref<string>
 
@@ -66,8 +79,8 @@ function fmtSpeed(bytesPerSec: number | undefined): string {
   return `${Math.round(bytesPerSec)} B/s`
 }
 
-function latencyColor(ms: number | undefined): string {
-  if (ms === undefined) return ''
+function latencyTone(ms: number | undefined): 'neutral' | 'success' | 'warning' | 'error' {
+  if (ms === undefined) return 'neutral'
   if (ms < 300) return 'success'
   if (ms < 800) return 'warning'
   return 'error'
@@ -134,18 +147,16 @@ defineExpose({ toMarkdown })
   <KitPage mode="document">
     <KitSection :title="translate(uiLang, 'mirror.heading')" icon="mdi-earth">
       <template #actions>
-        <v-btn variant="tonal" prepend-icon="mdi-speedometer" :loading="testing" @click="runTest">
+        <KitButton variant="tonal" icon="mdi-speedometer" :loading="testing" @click="runTest">
           {{ translate(uiLang, 'mirror.test') }}
-        </v-btn>
+        </KitButton>
       </template>
 
       <KitProse>
         {{ translateTemplate(uiLang, 'mirror.subtitle', { n: String(enabledCount) }) }}
       </KitProse>
 
-      <v-alert v-if="error" type="error" variant="tonal" density="compact">
-        {{ error }}
-      </v-alert>
+      <KitAlert v-if="error" tone="error">{{ error }}</KitAlert>
 
       <!-- 空状态走 kit 的 KitEmpty（语义 icon 表：list = 列表类空态） -->
       <KitEmpty
@@ -157,73 +168,101 @@ defineExpose({ toMarkdown })
 
       <!-- 镜像卡片网格：等宽栏 + 等高 + 统一栏距（网格令牌） -->
       <KitGrid v-if="sortedMirrors.length" :min-col="260" :gap="12">
-        <v-card
+        <KitCard
           v-for="m in sortedMirrors"
           :key="m.name"
-          rounded="lg"
-          variant="tonal"
-          class="card-fill mirror-card"
+          variant="surface"
+          padding="md"
+          class="mirror-card"
           :class="{ 'mirror-card--enabled': m.enabled }"
         >
-          <v-card-text>
-            <div class="d-flex align-center ga-2">
-              <v-icon :color="m.enabled ? 'success' : 'on-surface-variant'">
-                {{ m.enabled ? 'mdi-check-circle' : 'mdi-earth-off' }}
-              </v-icon>
-              <span class="text-body-1 font-weight-medium">{{ m.name }}</span>
-              <v-spacer v-if="testResults[m.name]" />
-              <template v-if="testResults[m.name]">
-                <v-chip
-                  v-if="testResults[m.name].ok"
-                  size="x-small"
-                  :color="latencyColor(testResults[m.name].latency)"
-                  variant="tonal"
-                >
-                  {{ testResults[m.name].latency }}ms
-                </v-chip>
-                <v-chip v-else size="x-small" color="error" variant="tonal">{{
-                  translate(uiLang, 'mirror.timeout')
-                }}</v-chip>
-              </template>
+          <div class="mirror-card__head">
+            <v-icon size="19" :color="m.enabled ? 'success' : 'on-surface-variant'">
+              {{ m.enabled ? 'mdi-check-circle' : 'mdi-earth-off' }}
+            </v-icon>
+            <KitTruncated class="mirror-card__name" :text="m.name">{{ m.name }}</KitTruncated>
+            <template v-if="testResults[m.name]">
+              <KitChip
+                v-if="testResults[m.name].ok"
+                :text="`${testResults[m.name].latency}ms`"
+                :tone="latencyTone(testResults[m.name].latency)"
+                class="mirror-card__badge"
+              />
+              <KitChip
+                v-else
+                :text="translate(uiLang, 'mirror.timeout')"
+                tone="error"
+                class="mirror-card__badge"
+              />
+            </template>
+          </div>
+          <KitTruncated class="mirror-card__url" :text="m.url">
+            <KitCaption>{{ m.url }}</KitCaption>
+          </KitTruncated>
+          <KitCaption v-if="testResults[m.name]?.ok" class="mirror-card__speed">
+            <v-icon size="13">mdi-download</v-icon>
+            {{ fmtSpeed(testResults[m.name].speed) }}
+          </KitCaption>
+          <KitCaption v-else-if="testResults[m.name]?.error" class="mirror-card__err">
+            {{ testResults[m.name].error }}
+          </KitCaption>
+          <template #footer>
+            <div class="mirror-card__foot">
+              <KitSwitch
+                :model-value="m.enabled"
+                :disabled="toggling === m.name"
+                :aria-label="m.name"
+                @update:model-value="(v: boolean) => toggle(m, v)"
+              />
+              <KitProse>
+                {{
+                  m.enabled
+                    ? translate(uiLang, 'mirror.enabled')
+                    : translate(uiLang, 'mirror.disabled')
+                }}
+              </KitProse>
             </div>
-            <div class="mt-2 text-truncate" :title="m.url">
-              <KitCaption>{{ m.url }}</KitCaption>
-            </div>
-            <KitCaption v-if="testResults[m.name]?.ok" class="mt-1">
-              <v-icon size="12" class="mr-1">mdi-download</v-icon>
-              {{ fmtSpeed(testResults[m.name].speed) }}
-            </KitCaption>
-            <div
-              v-else-if="testResults[m.name]?.error"
-              class="mt-1 text-error text-truncate"
-              :title="testResults[m.name].error"
-            >
-              <KitCaption>{{ testResults[m.name].error }}</KitCaption>
-            </div>
-          </v-card-text>
-          <v-card-actions class="px-4 pb-4 pt-0">
-            <KitSwitch
-              :model-value="m.enabled"
-              :loading="toggling === m.name"
-              :aria-label="m.name"
-              @update:model-value="(v: boolean) => toggle(m, v)"
-            />
-            <span class="text-body-2 ml-2">
-              {{
-                m.enabled
-                  ? translate(uiLang, 'mirror.enabled')
-                  : translate(uiLang, 'mirror.disabled')
-              }}
-            </span>
-          </v-card-actions>
-        </v-card>
+          </template>
+        </KitCard>
       </KitGrid>
     </KitSection>
   </KitPage>
 </template>
 
 <style scoped>
+.mirror-card__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.mirror-card__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--kit-text-body);
+  font-weight: 600;
+}
+.mirror-card__badge {
+  flex: none;
+}
+.mirror-card__url {
+  min-width: 0;
+}
+.mirror-card__speed {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.mirror-card__err {
+  color: rgb(var(--v-theme-error));
+}
+.mirror-card__foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
 .mirror-card--enabled {
-  border: 1px solid rgba(var(--v-theme-success), 0.4);
+  border-color: rgba(var(--v-theme-success), 0.45);
 }
 </style>

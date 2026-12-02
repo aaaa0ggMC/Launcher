@@ -6,6 +6,7 @@ import type { Ref } from 'vue'
 import type { LogEntry, LogLevel, LogQueryResult } from './types'
 import { translate, translateTemplate } from '@ui/i18n'
 import { copyExportText, pickExportTarget } from '@ui/composables/export'
+import { KitButton, KitCaption, KitEmpty, KitSelect, KitSwitch, KitTitle } from '@ui/kit'
 
 const uiLang = inject('cockpit:lang', ref('zh')) as Ref<string>
 const t = (key: string, fallback?: string): string => translate(uiLang.value, key, fallback)
@@ -257,63 +258,56 @@ defineExpose({ toMarkdown })
          开关与级别下一行。控件统一 40px 高，级别下拉不用浮动标签（原来的 solo-filled 又高又宽）。 -->
     <div class="logs-toolbar mb-3" :class="{ 'logs-toolbar--compact': compact }">
       <div class="logs-title">
-        <div class="text-h6 font-weight-medium">{{ t('logs.heading') }}</div>
-        <div class="text-caption on-surface-variant mt-1">
-          {{ translateTemplate(uiLang, 'logs.caption', {}) }}
-        </div>
+        <KitTitle>{{ t('logs.heading') }}</KitTitle>
+        <KitCaption>{{ translateTemplate(uiLang, 'logs.caption', {}) }}</KitCaption>
       </div>
       <span class="logs-total text-caption on-surface-variant font-family-mono">
         {{ translateTemplate(uiLang, 'logs.total', { n: String(total) }) }}
       </span>
-      <v-btn
+      <KitButton
         v-if="compact"
         class="logs-export-icon"
         icon="mdi-export"
+        icon-only
         variant="tonal"
-        size="small"
+        size="sm"
         :loading="exporting"
         :aria-label="t('logs.export')"
         :title="t('logs.export')"
         @click="doExport"
       />
       <div class="logs-filters">
-        <v-switch
+        <KitSwitch
           v-model="ignoreSelf"
-          density="compact"
-          hide-details
-          inset
-          color="primary"
-          class="logs-self flex-grow-0"
+          size="inline"
+          class="logs-self"
           :label="t('logs.ignoreSelf')"
         />
-        <v-select
+        <KitSelect
           v-model="level"
+          size="inline"
           :items="levelOptions"
-          density="compact"
-          variant="outlined"
-          hide-details
-          attach
-          prepend-inner-icon="mdi-filter-variant"
           :aria-label="t('logs.levelFilter')"
           :title="t('logs.levelFilter')"
           class="logs-level"
         />
-        <v-btn
+        <KitButton
           v-if="!compact"
           variant="tonal"
-          prepend-icon="mdi-export"
+          size="sm"
+          icon="mdi-export"
           :loading="exporting"
           @click="doExport"
         >
           {{ t('logs.export') }}
-        </v-btn>
+        </KitButton>
       </div>
     </div>
 
     <div v-if="hasOlder" class="d-flex justify-center mb-1">
-      <v-btn variant="tonal" :loading="busy" @click="loadOlder">
+      <KitButton variant="tonal" size="sm" :loading="busy" @click="loadOlder">
         {{ t('logs.loadOlder') }}
-      </v-btn>
+      </KitButton>
     </div>
 
     <div ref="scrollWrapRef" class="logs-scroll-wrap">
@@ -340,7 +334,7 @@ defineExpose({ toMarkdown })
       </v-virtual-scroll>
     </div>
 
-    <v-empty-state
+    <KitEmpty
       v-if="entries.length === 0"
       icon="mdi-text-box-outline"
       :title="t('logs.empty')"
@@ -418,9 +412,11 @@ defineExpose({ toMarkdown })
   top: 0;
   left: 0;
   right: 0;
-  border: 1px solid rgba(var(--v-theme-surface-bright), 0.16);
-  border-radius: 12px;
-  background: rgba(var(--v-theme-surface), 0.35);
+  border: 1px solid var(--kit-border);
+  border-radius: var(--kit-radius-lg);
+  background: rgba(var(--kit-surface), var(--kit-glass-alpha));
+  backdrop-filter: blur(var(--kit-glass-blur));
+  -webkit-backdrop-filter: blur(var(--kit-glass-blur));
 }
 
 .logs-scroll::-webkit-scrollbar {
