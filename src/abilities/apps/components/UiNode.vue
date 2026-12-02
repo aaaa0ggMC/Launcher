@@ -1,9 +1,21 @@
 <script setup lang="ts">
-import { statusColors, type UiNode } from './transformer'
+import type { UiColor, UiNode } from './transformer'
+import { KitAlert, KitChip, KitProgress } from '@ui/kit'
 
 defineOptions({ name: 'UiNode' })
 
 defineProps<{ node: UiNode }>()
+
+const TONE_MAP: Record<UiColor, 'success' | 'warning' | 'error' | 'info'> = {
+  ok: 'success',
+  warn: 'warning',
+  err: 'error',
+  info: 'info'
+}
+
+function toTone(color?: UiColor): 'success' | 'warning' | 'error' | 'info' {
+  return TONE_MAP[color ?? 'info'] ?? 'info'
+}
 </script>
 
 <template>
@@ -31,22 +43,12 @@ defineProps<{ node: UiNode }>()
 
   <div v-else-if="node.t === 'bar'" class="ui-bar">
     <span v-if="node.label" class="ui-bar-label">{{ node.label }}</span>
-    <v-progress-linear
-      :model-value="node.pct"
-      :color="statusColors[node.color ?? 'info']"
-      rounded
-      height="8"
-    />
+    <KitProgress :value="node.pct" :tone="toTone(node.color)" :height="8" class="flex-grow-1" />
   </div>
 
-  <v-chip
-    v-else-if="node.t === 'status'"
-    size="small"
-    variant="tonal"
-    :color="statusColors[node.color ?? 'info']"
-  >
+  <KitChip v-else-if="node.t === 'status'" size="inline" :tone="toTone(node.color)">
     {{ node.v }}
-  </v-chip>
+  </KitChip>
 
   <table v-else-if="node.t === 'table'" class="ui-table">
     <thead>
@@ -63,9 +65,9 @@ defineProps<{ node: UiNode }>()
     </tbody>
   </table>
 
-  <v-alert v-else-if="node.t === 'error'" type="error" variant="tonal" density="compact">
+  <KitAlert v-else-if="node.t === 'error'" tone="error">
     {{ node.v }}
-  </v-alert>
+  </KitAlert>
 </template>
 
 <style scoped>

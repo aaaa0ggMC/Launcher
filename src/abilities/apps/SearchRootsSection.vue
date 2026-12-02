@@ -4,6 +4,7 @@ defineOptions({ name: 'cockpit-apps-search-roots' })
 import { ref, onMounted, inject } from 'vue'
 import type { Ref } from 'vue'
 import { translate, translateTemplate } from '@ui/i18n'
+import { KitButton, KitCaption, KitSection, KitTextField } from '@ui/kit'
 
 const uiLang = inject('cockpit:lang', ref('zh')) as Ref<string>
 
@@ -60,87 +61,80 @@ defineExpose({
 </script>
 
 <template>
-  <v-card rounded="lg" variant="tonal" class="card-fill">
-    <v-card-title class="text-subtitle-2">{{ translate(uiLang, 'apps.searchRoots') }}</v-card-title>
-    <v-card-text>
-      <div class="text-caption on-surface-variant mb-3">
-        {{ translate(uiLang, 'apps.searchRootsDesc') }}
-      </div>
+  <KitSection
+    variant="card"
+    :title="translate(uiLang, 'apps.searchRoots')"
+    icon="mdi-folder-search-outline"
+    class="card-fill"
+  >
+    <div class="d-flex flex-column ga-3">
+      <KitCaption>{{ translate(uiLang, 'apps.searchRootsDesc') }}</KitCaption>
       <div v-if="roots.length > 0" class="d-flex flex-column ga-2 rules-list">
-        <div v-for="(r, i) in roots" :key="r.path" class="d-flex align-center ga-2 flex-wrap">
-          <v-text-field
+        <div v-for="(r, i) in roots" :key="r.path" class="d-flex align-end ga-2 flex-wrap">
+          <KitTextField
             :model-value="r.path"
             :label="translateTemplate(uiLang, 'apps.rootRow', { n: String(i + 1) })"
+            size="sm"
             readonly
-            density="compact"
-            variant="outlined"
-            hide-details
             class="flex-grow-1 rule-input"
           />
           <div class="d-flex ga-1">
-            <v-btn
-              icon
-              size="small"
-              variant="flat"
+            <KitButton
+              icon-only
+              size="sm"
+              variant="secondary"
+              icon="mdi-arrow-up"
               :disabled="i === 0"
               :title="translate(uiLang, 'apps.moveUp')"
               @click="moveRoot(r.path, -1)"
-            >
-              <v-icon size="small">mdi-arrow-up</v-icon>
-            </v-btn>
-            <v-btn
-              icon
-              size="small"
-              variant="flat"
+            />
+            <KitButton
+              icon-only
+              size="sm"
+              variant="secondary"
+              icon="mdi-arrow-down"
               :disabled="i === roots.length - 1"
               :title="translate(uiLang, 'apps.moveDown')"
               @click="moveRoot(r.path, 1)"
-            >
-              <v-icon size="small">mdi-arrow-down</v-icon>
-            </v-btn>
-            <v-btn
-              icon
-              size="small"
-              variant="flat"
-              color="error"
+            />
+            <KitButton
+              icon-only
+              size="sm"
+              variant="danger"
+              icon="mdi-close"
               :title="translate(uiLang, 'apps.removeRoot')"
               @click="removeRoot(r.path)"
-            >
-              <v-icon size="small">mdi-close</v-icon>
-            </v-btn>
+            />
           </div>
         </div>
       </div>
-      <div v-else class="text-caption on-surface-variant d-flex align-center ga-2 rules-empty">
-        <span>{{ translate(uiLang, 'apps.unconfigured') }}</span>
+      <div v-else class="d-flex align-center ga-2 rules-empty">
+        <KitCaption>{{ translate(uiLang, 'apps.unconfigured') }}</KitCaption>
       </div>
-      <div class="d-flex align-center ga-2 mt-2 flex-wrap">
-        <v-text-field
+      <div class="d-flex align-center ga-2 flex-wrap">
+        <KitTextField
           v-model="searching"
+          size="sm"
           placeholder="/home/aaaa0ggmc/Apps"
-          variant="outlined"
-          density="compact"
-          hide-details
           class="flex-grow-1 rule-input"
         >
-          <template #append-inner>
-            <v-btn
-              icon
-              variant="text"
-              size="small"
+          <template #append>
+            <KitButton
+              icon-only
+              size="sm"
+              variant="ghost"
+              icon="mdi-folder-open"
               :title="translate(uiLang, 'apps.selectDir')"
               @click="pickDirectory"
-            >
-              <v-icon>mdi-folder-open</v-icon>
-            </v-btn>
+            />
           </template>
-        </v-text-field>
-        <v-btn color="primary" variant="tonal" height="40" class="px-5" @click="addRoot">
+        </KitTextField>
+        <KitButton variant="primary" size="sm" @click="addRoot">
           {{ translate(uiLang, 'apps.add') }}
-        </v-btn>
+        </KitButton>
       </div>
-    </v-card-text>
-  </v-card>
+    </div>
+  </KitSection>
 </template>
 
 <style scoped>

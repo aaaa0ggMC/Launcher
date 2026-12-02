@@ -4,6 +4,7 @@ defineOptions({ name: 'cockpit-dashboard-reset' })
 import { ref, inject } from 'vue'
 import type { Ref } from 'vue'
 import { translate } from '@ui/i18n'
+import { KitButton, KitProse, KitSection } from '@ui/kit'
 
 const uiLang = inject('cockpit:lang', ref('zh')) as Ref<string>
 
@@ -13,15 +14,17 @@ async function resetDashboardLayout(): Promise<void> {
 </script>
 
 <template>
-  <v-card rounded="lg" variant="tonal" class="card-fill">
-    <v-card-title class="text-subtitle-2">{{
-      translate(uiLang, 'dashboardReset.title')
-    }}</v-card-title>
-    <v-card-text>
-      <div class="text-body-2 mb-2">{{ translate(uiLang, 'dashboardReset.desc') }}</div>
-      <v-btn color="error" variant="tonal" prepend-icon="mdi-restore" @click="resetDashboardLayout">
+  <KitSection
+    variant="card"
+    :title="translate(uiLang, 'dashboardReset.title')"
+    icon="mdi-view-dashboard-outline"
+    class="card-fill"
+  >
+    <div class="d-flex flex-column align-start ga-3">
+      <KitProse>{{ translate(uiLang, 'dashboardReset.desc') }}</KitProse>
+      <KitButton variant="danger" icon="mdi-restore" @click="resetDashboardLayout">
         {{ translate(uiLang, 'dashboardReset.btn') }}
-      </v-btn>
-    </v-card-text>
-  </v-card>
+      </KitButton>
+    </div>
+  </KitSection>
 </template>

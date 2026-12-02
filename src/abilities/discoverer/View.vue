@@ -8,6 +8,19 @@ import type { FlavorCode, PlatformCode } from './packet'
 import { translate, translateTemplate } from '@ui/i18n'
 import LoadingBar from '@ui/components/LoadingBar.vue'
 import { useSettings } from '@ui/composables/settings'
+import {
+  KitAlert,
+  KitButton,
+  KitCaption,
+  KitCard,
+  KitChip,
+  KitEmpty,
+  KitGrid,
+  KitPage,
+  KitProse,
+  KitTitle,
+  KitToolbar
+} from '@ui/kit'
 
 const uiLang = inject('cockpit:lang', ref('zh')) as Ref<string>
 const t = (key: string, fallback?: string): string => translate(uiLang.value, key, fallback)
@@ -190,169 +203,152 @@ defineExpose({ toMarkdown })
 </script>
 
 <template>
-  <div>
-    <div class="d-flex align-center justify-space-between flex-wrap ga-3 mb-1">
-      <div>
-        <div class="text-h6 font-weight-medium">{{ t('discoverer.heading', '设备发现') }}</div>
-        <div class="text-caption on-surface-variant mt-1">
-          {{ t('discoverer.subtitle', '局域网内的 Launcher 通过 UDP 广播互相发现') }}
-        </div>
-      </div>
-      <div class="d-flex align-center ga-2 flex-wrap">
-        <v-btn variant="tonal" prepend-icon="mdi-broadcast" :loading="busy" @click="announce">
+  <KitPage mode="document" max-width="none" :gutter="false">
+    <KitToolbar
+      :title="t('discoverer.heading', '设备发现')"
+      :subtitle="t('discoverer.subtitle', '局域网内的 Launcher 通过 UDP 广播互相发现')"
+    >
+      <template #actions>
+        <KitButton variant="secondary" icon="mdi-broadcast" :loading="busy" @click="announce">
           {{ t('discoverer.announce', '发送一次') }}
-        </v-btn>
-        <v-btn
+        </KitButton>
+        <KitButton
           v-if="!self?.running"
-          variant="tonal"
-          color="primary"
-          prepend-icon="mdi-play"
+          variant="primary"
+          icon="mdi-play"
           :loading="busy"
           @click="startScan"
         >
           {{ t('discoverer.start', '开始发现') }}
-        </v-btn>
-        <v-btn
-          v-else
-          variant="tonal"
-          color="error"
-          prepend-icon="mdi-stop"
-          :loading="busy"
-          @click="stopScan"
-        >
+        </KitButton>
+        <KitButton v-else variant="danger" icon="mdi-stop" :loading="busy" @click="stopScan">
           {{ t('discoverer.stop', '停止发现') }}
-        </v-btn>
-        <v-btn
-          variant="text"
+        </KitButton>
+        <KitButton
+          icon-only
+          variant="ghost"
           icon="mdi-cog-outline"
-          size="small"
           :aria-label="t('discoverer.openSettings', '打开设备发现设置')"
           @click="settings.open('discoverer')"
         />
-      </div>
-    </div>
+      </template>
+    </KitToolbar>
 
     <LoadingBar :loading="loading" :error="error" skeleton />
 
-    <v-alert v-if="actionError" type="warning" variant="tonal" density="compact" class="mb-3">
+    <KitAlert v-if="actionError" tone="warning" class="mb-3">
       {{ actionError }}
-    </v-alert>
+    </KitAlert>
 
     <!-- 我的设备 -->
-    <v-card v-if="self" rounded="lg" variant="tonal" class="mb-4">
-      <v-card-text class="d-flex align-center flex-wrap ga-4">
+    <KitCard v-if="self" variant="surface" padding="md" class="mb-4">
+      <div class="d-flex align-center flex-wrap ga-4">
         <v-icon :color="self.running ? 'success' : 'on-surface-variant'" size="36">
           {{ platformIcon(self.platform) }}
         </v-icon>
         <div class="min-width-0">
           <div class="d-flex align-center ga-2 flex-wrap">
-            <span class="text-body-1 font-weight-medium">{{ self.name }}</span>
-            <v-chip size="small" variant="tonal" class="dchip">
+            <KitTitle level="h">{{ self.name }}</KitTitle>
+            <KitChip size="inline" tone="neutral">
               {{ t('discoverer.me', '我的设备') }}
-            </v-chip>
-            <v-chip
-              size="small"
-              variant="tonal"
-              :color="self.running ? 'success' : ''"
-              class="dchip"
-            >
+            </KitChip>
+            <KitChip size="inline" :tone="self.running ? 'success' : 'neutral'">
               {{
                 self.running
                   ? t('discoverer.running', '广播中')
                   : t('discoverer.notRunning', '未运行')
               }}
-            </v-chip>
+            </KitChip>
           </div>
-          <div class="text-caption on-surface-variant mt-1">
+          <KitCaption class="mt-1">
             {{ flavorLabel(self.flavor) }} · UDP {{ self.port }}
-          </div>
+          </KitCaption>
         </div>
-        <v-spacer />
+        <div class="flex-grow-1" />
         <div class="d-flex flex-column align-end ga-1">
           <div class="d-flex align-center ga-2">
-            <span class="text-caption on-surface-variant">IPv4</span>
-            <code class="text-body-2">{{ self.ipv4 || t('discoverer.unknownIp', '未知') }}</code>
+            <KitCaption>IPv4</KitCaption>
+            <code>{{ self.ipv4 || t('discoverer.unknownIp', '未知') }}</code>
           </div>
           <div class="d-flex align-center ga-2">
-            <span class="text-caption on-surface-variant">IPv6</span>
-            <code class="text-body-2">{{ self.ipv6 || t('discoverer.none', '无') }}</code>
+            <KitCaption>IPv6</KitCaption>
+            <code>{{ self.ipv6 || t('discoverer.none', '无') }}</code>
           </div>
         </div>
-      </v-card-text>
-    </v-card>
+      </div>
+    </KitCard>
 
     <!-- 已发现设备 -->
     <div class="d-flex align-center ga-2 mb-3">
-      <span class="text-subtitle-2">{{ t('discoverer.peers', '已发现设备') }}</span>
-      <v-chip size="small" variant="tonal" class="dchip">{{ peers.length }}</v-chip>
-      <v-chip v-if="verifiedCount" size="small" variant="tonal" color="primary" class="dchip">
-        <v-icon start size="16">mdi-check-decagram</v-icon>
+      <KitTitle level="h">{{ t('discoverer.peers', '已发现设备') }}</KitTitle>
+      <KitChip size="inline" tone="neutral">{{ peers.length }}</KitChip>
+      <KitChip v-if="verifiedCount" size="inline" tone="primary" icon="mdi-check-decagram">
         {{ verifiedCount }}
-      </v-chip>
+      </KitChip>
     </div>
 
-    <v-row v-if="peers.length" dense>
-      <v-col v-for="p in peers" :key="p.name" cols="12" sm="6" lg="4">
-        <v-card
-          rounded="lg"
-          variant="tonal"
-          :class="Date.now() - p.lastSeen > 10000 ? 'opacity-70' : ''"
-        >
-          <v-card-text class="d-flex flex-column ga-3">
-            <div class="d-flex align-center ga-3">
-              <v-icon size="28">{{ platformIcon(p.platform) }}</v-icon>
-              <div class="flex-grow-1 min-width-0">
-                <div class="d-flex align-center ga-2">
-                  <span class="text-body-1 font-weight-medium text-truncate">{{ p.name }}</span>
-                  <v-icon
-                    v-if="p.verified"
-                    color="primary"
-                    size="20"
-                    :title="t('discoverer.verified', '已验证')"
-                  >
-                    mdi-check-decagram
-                  </v-icon>
-                </div>
-                <div class="text-caption on-surface-variant text-truncate mt-1">
-                  {{ flavorLabel(p.flavor) }} · {{ t('discoverer.lastSeen', '最后见到') }}
-                  {{ ago(p.lastSeen) }}
-                </div>
-              </div>
-            </div>
-            <div class="d-flex flex-column ga-1">
+    <KitGrid v-if="peers.length" :min-col="280" :gap="12">
+      <KitCard
+        v-for="p in peers"
+        :key="p.name"
+        variant="surface"
+        padding="md"
+        :class="Date.now() - p.lastSeen > 10000 ? 'opacity-70' : ''"
+      >
+        <div class="d-flex flex-column ga-3">
+          <div class="d-flex align-center ga-3">
+            <v-icon size="28">{{ platformIcon(p.platform) }}</v-icon>
+            <div class="flex-grow-1 min-width-0">
               <div class="d-flex align-center ga-2">
-                <span class="text-caption on-surface-variant ip-label">IPv4</span>
-                <code class="text-body-2">{{ ipv4Text(p) }}</code>
+                <KitProse class="font-weight-medium text-truncate">{{ p.name }}</KitProse>
+                <v-icon
+                  v-if="p.verified"
+                  color="primary"
+                  size="20"
+                  :title="t('discoverer.verified', '已验证')"
+                >
+                  mdi-check-decagram
+                </v-icon>
               </div>
-              <div class="d-flex align-center ga-2">
-                <span class="text-caption on-surface-variant ip-label">IPv6</span>
-                <code class="text-body-2">{{ p.ipv6 || t('discoverer.none', '无') }}</code>
-              </div>
+              <KitCaption class="text-truncate mt-1">
+                {{ flavorLabel(p.flavor) }} · {{ t('discoverer.lastSeen', '最后见到') }}
+                {{ ago(p.lastSeen) }}
+              </KitCaption>
             </div>
-            <div class="d-flex align-center ga-2 flex-wrap">
-              <v-btn
-                v-if="!p.verified && self?.verifySet"
-                variant="tonal"
-                prepend-icon="mdi-shield-check"
-                @click="verify(p.name)"
-              >
-                {{ t('discoverer.verify', '验证') }}
-              </v-btn>
-              <v-btn
-                v-if="p.verified"
-                variant="text"
-                prepend-icon="mdi-shield-off"
-                @click="unverify(p.name)"
-              >
-                {{ t('discoverer.unverify', '取消验证') }}
-              </v-btn>
+          </div>
+          <div class="d-flex flex-column ga-1">
+            <div class="d-flex align-center ga-2">
+              <KitCaption class="ip-label">IPv4</KitCaption>
+              <code>{{ ipv4Text(p) }}</code>
             </div>
-          </v-card-text>
-        </v-card>
-      </v-col>
-    </v-row>
+            <div class="d-flex align-center ga-2">
+              <KitCaption class="ip-label">IPv6</KitCaption>
+              <code>{{ p.ipv6 || t('discoverer.none', '无') }}</code>
+            </div>
+          </div>
+          <div class="d-flex align-center ga-2 flex-wrap">
+            <KitButton
+              v-if="!p.verified && self?.verifySet"
+              variant="secondary"
+              icon="mdi-shield-check"
+              @click="verify(p.name)"
+            >
+              {{ t('discoverer.verify', '验证') }}
+            </KitButton>
+            <KitButton
+              v-if="p.verified"
+              variant="ghost"
+              icon="mdi-shield-off"
+              @click="unverify(p.name)"
+            >
+              {{ t('discoverer.unverify', '取消验证') }}
+            </KitButton>
+          </div>
+        </div>
+      </KitCard>
+    </KitGrid>
 
-    <v-empty-state
+    <KitEmpty
       v-if="!loading && !peers.length"
       icon="mdi-lan-connect"
       :title="t('discoverer.empty', '还没有发现设备')"
@@ -364,7 +360,7 @@ defineExpose({ toMarkdown })
       "
       class="mt-6"
     />
-  </div>
+  </KitPage>
 </template>
 
 <style scoped>
@@ -373,11 +369,6 @@ defineExpose({ toMarkdown })
 }
 .min-width-0 {
   min-width: 0;
-}
-/* chip 默认密度 + 显式内边距，避免 label 贴边（DESIGN.md §4.3） */
-.dchip {
-  padding-block: 4px;
-  min-height: 24px;
 }
 .ip-label {
   min-width: 34px;

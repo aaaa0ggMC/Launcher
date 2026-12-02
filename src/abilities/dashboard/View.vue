@@ -20,6 +20,19 @@ import { DASHBOARD_LAYOUT_VERSION } from './types'
 import { fmtBytes, fmtUptime } from '@ui/composables/format'
 import LoadingBar from '@ui/components/LoadingBar.vue'
 import { translate, translateTemplate } from '@ui/i18n'
+import {
+  KitButton,
+  KitCaption,
+  KitCard,
+  KitChip,
+  KitCircleStat,
+  KitDivider,
+  KitModal,
+  KitPage,
+  KitProgress,
+  KitProse,
+  KitToolbar
+} from '@ui/kit'
 
 const stats = shallowRef<SystemStats | null>(null)
 const uiLang = inject('cockpit:lang', ref('zh')) as Ref<string>
@@ -351,406 +364,379 @@ defineExpose({ toMarkdown })
 </script>
 
 <template>
-  <div ref="rootEl">
-    <div class="d-flex align-center justify-space-between flex-wrap ga-3 mb-3">
-      <div>
-        <div class="text-h6 font-weight-medium">{{ translate(uiLang, 'dashboard.heading') }}</div>
-        <div v-if="stats" class="text-caption on-surface-variant mt-1">
-          {{ stats.hostname }} · {{ stats.platform }} ·
-          {{
-            translateTemplate(uiLang, 'dashboard.uptimeLabel', {
-              time: fmtUptime(stats.uptime, uiLang)
-            })
-          }}
-        </div>
-      </div>
-      <div class="d-flex align-center ga-2">
-        <v-btn
-          icon
-          variant="tonal"
-          :color="locked ? 'warning' : ''"
-          :title="
-            locked ? translate(uiLang, 'dashboard.unlock') : translate(uiLang, 'dashboard.lock')
-          "
-          @click="toggleLock"
-        >
-          <v-icon>{{ locked ? 'mdi-lock' : 'mdi-lock-open-variant-outline' }}</v-icon>
-        </v-btn>
-        <v-btn
-          variant="tonal"
-          prepend-icon="mdi-refresh"
-          :loading="loading && firstLoaded"
-          @click="refresh"
-        >
-          {{ translate(uiLang, 'dashboard.refresh') }}
-        </v-btn>
-      </div>
-    </div>
-
-    <LoadingBar
-      :loading="loading"
-      :skeleton="!firstLoaded"
-      :error="error"
-      skeleton-type="list-item-two-line,article"
-    />
-
-    <div
-      v-if="firstLoaded"
-      ref="gridEl"
-      :key="narrow ? 'stack' : 'grid'"
-      :class="narrow ? 'dash-stack' : 'grid-stack'"
-    >
-      <div
-        v-for="c in cards"
-        :id="c.id"
-        :key="c.id"
-        :gs-id="c.id"
-        class="grid-stack-item"
-        :gs-x="String(c.x)"
-        :gs-y="String(c.y)"
-        :gs-w="String(c.w)"
-        :gs-h="String(c.h)"
+  <KitPage mode="document" max-width="none" :gutter="false">
+    <div ref="rootEl">
+      <KitToolbar
+        :title="translate(uiLang, 'dashboard.heading')"
+        :subtitle="
+          stats
+            ? `${stats.hostname} · ${stats.platform} · ${translateTemplate(uiLang, 'dashboard.uptimeLabel', { time: fmtUptime(stats.uptime, uiLang) })}`
+            : ''
+        "
       >
-        <div class="grid-stack-item-content">
-          <v-card class="card-fill" flat variant="tonal" rounded="lg">
-            <v-card-title class="d-flex align-center ga-2 text-subtitle-2 pb-1">
-              <v-icon size="18" color="primary">{{ c.icon }}</v-icon>
-              <span>{{ translate(uiLang, 'dashboard.card.' + c.id, c.title) }}</span>
-            </v-card-title>
-            <v-card-text class="stat-card-text">
-              <!-- Host -->
-              <template v-if="c.id === 'host'">
-                <div class="text-body-1 font-weight-medium">{{ stats?.hostname }}</div>
-                <div class="info-grid mt-2">
-                  <div class="info-cell">
-                    <span class="info-label">{{ translate(uiLang, 'dashboard.sys') }}</span>
-                    <span class="info-value">{{ stats?.platform }}</span>
-                  </div>
-                  <div class="info-cell">
-                    <span class="info-label">{{ translate(uiLang, 'dashboard.arch') }}</span>
-                    <span class="info-value">{{ stats?.arch }}</span>
-                  </div>
-                  <div class="info-cell">
-                    <span class="info-label">{{ translate(uiLang, 'dashboard.user') }}</span>
-                    <span class="info-value">{{ stats?.username ?? '—' }}</span>
-                  </div>
-                  <div class="info-cell">
-                    <span class="info-label">{{ translate(uiLang, 'dashboard.desktop') }}</span>
-                    <span class="info-value">{{ stats?.de ?? '—' }}</span>
-                  </div>
-                  <div class="info-cell">
-                    <span class="info-label">Shell</span>
-                    <span class="info-value text-truncate">{{ stats?.shell ?? '—' }}</span>
-                  </div>
-                  <div class="info-cell">
-                    <span class="info-label">{{ translate(uiLang, 'dashboard.uptime') }}</span>
-                    <span class="info-value">{{ fmtUptime(stats?.uptime ?? 0, uiLang) }}</span>
-                  </div>
-                </div>
-                <v-divider class="my-2" />
-                <div class="d-flex ga-3 flex-wrap">
-                  <v-chip size="x-small" variant="tonal" color="primary">
-                    <v-icon start size="14">mdi-package-variant</v-icon>
-                    pacman {{ stats?.packages?.pacman ?? '—' }}
-                  </v-chip>
-                  <v-chip size="x-small" variant="tonal" color="secondary">
-                    <v-icon start size="14">mdi-package-variant-closed</v-icon>
-                    flatpak {{ stats?.packages?.flatpak ?? '—' }}
-                  </v-chip>
-                </div>
-              </template>
+        <template #actions>
+          <KitButton
+            icon-only
+            :variant="locked ? 'tonal' : 'secondary'"
+            :icon="locked ? 'mdi-lock' : 'mdi-lock-open-variant-outline'"
+            :title="
+              locked ? translate(uiLang, 'dashboard.unlock') : translate(uiLang, 'dashboard.lock')
+            "
+            @click="toggleLock"
+          />
+          <KitButton
+            variant="secondary"
+            icon="mdi-refresh"
+            :loading="loading && firstLoaded"
+            @click="refresh"
+          >
+            {{ translate(uiLang, 'dashboard.refresh') }}
+          </KitButton>
+        </template>
+      </KitToolbar>
 
-              <!-- CPU -->
-              <template v-else-if="c.id === 'cpu'">
-                <div class="d-flex align-center ga-3 mb-2">
-                  <v-progress-circular
-                    class="flex-shrink-0"
-                    :model-value="stats?.cpu.usage ?? 0"
-                    color="primary"
-                    size="56"
-                    width="5"
-                  >
-                    {{ stats?.cpu.usage }}%
-                  </v-progress-circular>
-                  <div class="flex-grow-1 min-w-0">
-                    <div class="text-body-2 font-weight-medium text-truncate">
-                      {{ stats?.cpu.model }}
-                    </div>
-                    <div class="text-caption on-surface-variant mt-1">
-                      {{
-                        translateTemplate(uiLang, 'dashboard.cores', {
-                          n: String(stats?.cpu.cores ?? '')
-                        })
-                      }}
-                      <span v-if="stats?.cpu.freq"> · {{ stats.cpu.freq }} MHz</span>
-                    </div>
-                  </div>
-                </div>
-                <v-divider class="my-2" />
-                <div class="info-grid">
-                  <div class="info-cell">
-                    <span class="info-label">{{ translate(uiLang, 'dashboard.temp') }}</span>
-                    <span class="info-value">
-                      <v-icon
-                        v-if="stats?.cpu.temp"
-                        size="13"
-                        :color="
-                          (stats.cpu.temp ?? 0) > 80
-                            ? 'error'
-                            : (stats.cpu.temp ?? 0) > 60
-                              ? 'warning'
-                              : 'success'
-                        "
-                      >
-                        mdi-thermometer
-                      </v-icon>
-                      {{ stats?.cpu.temp ? stats.cpu.temp + '°C' : '—' }}
-                    </span>
-                  </div>
-                  <div class="info-cell">
-                    <span class="info-label">{{ translate(uiLang, 'dashboard.load') }}</span>
-                    <span class="info-value font-family-mono">
-                      {{
-                        stats?.loadAvg ? stats.loadAvg.map((l) => l.toFixed(2)).join(' / ') : '—'
-                      }}
-                    </span>
-                  </div>
-                </div>
-              </template>
+      <LoadingBar
+        :loading="loading"
+        :skeleton="!firstLoaded"
+        :error="error"
+        skeleton-type="list-item-two-line,article"
+      />
 
-              <!-- Memory -->
-              <template v-else-if="c.id === 'mem'">
-                <div class="d-flex align-center justify-space-between mb-1">
-                  <span class="text-body-2 font-weight-medium">{{
-                    translate(uiLang, 'dashboard.mem')
+      <div
+        v-if="firstLoaded"
+        ref="gridEl"
+        :key="narrow ? 'stack' : 'grid'"
+        :class="narrow ? 'dash-stack' : 'grid-stack'"
+      >
+        <div
+          v-for="c in cards"
+          :id="c.id"
+          :key="c.id"
+          :gs-id="c.id"
+          class="grid-stack-item"
+          :gs-x="String(c.x)"
+          :gs-y="String(c.y)"
+          :gs-w="String(c.w)"
+          :gs-h="String(c.h)"
+        >
+          <div class="grid-stack-item-content">
+            <KitCard class="card-fill" variant="surface" padding="md">
+              <template #header>
+                <div class="d-flex align-center ga-2">
+                  <v-icon size="18" color="primary">{{ c.icon }}</v-icon>
+                  <span class="dash-card-title">{{
+                    translate(uiLang, 'dashboard.card.' + c.id, c.title)
                   }}</span>
-                  <span class="text-caption font-family-mono on-surface-variant">
-                    {{ stats?.mem.percent }}%
-                  </span>
-                </div>
-                <v-progress-linear
-                  :model-value="stats?.mem.percent ?? 0"
-                  :color="
-                    (stats?.mem.percent ?? 0) > 85
-                      ? 'error'
-                      : (stats?.mem.percent ?? 0) > 70
-                        ? 'warning'
-                        : 'primary'
-                  "
-                  height="10"
-                  rounded
-                />
-                <div class="d-flex justify-space-between mt-1">
-                  <span class="text-caption on-surface-variant">
-                    {{ translate(uiLang, 'dashboard.used') }} {{ fmtBytes(stats?.mem.used ?? 0) }}
-                  </span>
-                  <span class="text-caption on-surface-variant">
-                    {{ translate(uiLang, 'dashboard.total') }} {{ fmtBytes(stats?.mem.total ?? 0) }}
-                  </span>
-                </div>
-                <v-divider class="my-2" />
-                <div class="d-flex align-center justify-space-between mb-1">
-                  <span class="text-body-2 font-weight-medium">{{
-                    translate(uiLang, 'dashboard.swap')
-                  }}</span>
-                  <span v-if="stats?.swap" class="text-caption font-family-mono on-surface-variant">
-                    {{ stats.swap.percent }}%
-                  </span>
-                </div>
-                <v-progress-linear
-                  v-if="stats?.swap"
-                  :model-value="stats.swap.percent"
-                  :color="stats.swap.percent > 80 ? 'error' : 'secondary'"
-                  height="8"
-                  rounded
-                />
-                <div v-if="stats?.swap" class="d-flex justify-space-between mt-1">
-                  <span class="text-caption on-surface-variant">
-                    {{ translate(uiLang, 'dashboard.used') }} {{ fmtBytes(stats.swap.used) }}
-                  </span>
-                  <span class="text-caption on-surface-variant">
-                    {{ translate(uiLang, 'dashboard.total') }} {{ fmtBytes(stats.swap.total) }}
-                  </span>
-                </div>
-                <div v-else class="text-caption on-surface-variant">
-                  {{ translate(uiLang, 'dashboard.noSwap') }}
                 </div>
               </template>
-
-              <!-- GPU -->
-              <template v-else-if="c.id === 'gpu'">
-                <div v-if="gpus.length === 0" class="text-caption on-surface-variant">
-                  {{ translate(uiLang, 'dashboard.noGpu') }}
-                </div>
-                <div v-for="g in gpus" :key="g.name" class="mb-3">
-                  <div class="d-flex justify-space-between align-center">
-                    <span class="text-body-2 font-weight-medium text-truncate">{{ g.name }}</span>
-                    <v-chip
-                      size="x-small"
-                      :color="Number(g.temp.replace('°C', '')) > 80 ? 'error' : 'success'"
-                      variant="tonal"
-                    >
-                      {{ g.temp }}
-                    </v-chip>
-                  </div>
-                  <div class="text-caption on-surface-variant mt-1">
-                    {{ translate(uiLang, 'dashboard.driver') }} {{ g.driver }}
-                  </div>
-                  <div class="text-caption on-surface-variant mt-1 d-flex ga-3 flex-wrap">
-                    <span>{{ translate(uiLang, 'dashboard.vram') }} {{ g.vram }}</span>
-                    <span v-if="g.fanSpeed"
-                      >{{ translate(uiLang, 'dashboard.fan') }} {{ g.fanSpeed }}</span
-                    >
-                    <span v-if="g.power">
-                      {{ translate(uiLang, 'dashboard.power') }} {{ g.power
-                      }}<span v-if="g.powerLimit"> / {{ g.powerLimit }}</span>
-                    </span>
-                  </div>
-                  <div class="mt-1">
-                    <div class="d-flex justify-space-between text-caption">
-                      <span class="on-surface-variant">{{
-                        translate(uiLang, 'dashboard.gpuUtil')
-                      }}</span>
-                      <span class="font-family-mono">{{ g.usage }}</span>
+              <div class="stat-card-text">
+                <!-- Host -->
+                <template v-if="c.id === 'host'">
+                  <div class="kit-title-text">{{ stats?.hostname }}</div>
+                  <div class="info-grid mt-2">
+                    <div class="info-cell">
+                      <span class="info-label">{{ translate(uiLang, 'dashboard.sys') }}</span>
+                      <span class="info-value">{{ stats?.platform }}</span>
                     </div>
-                    <v-progress-linear
-                      :model-value="Number(g.usage.replace('%', '')) || 0"
+                    <div class="info-cell">
+                      <span class="info-label">{{ translate(uiLang, 'dashboard.arch') }}</span>
+                      <span class="info-value">{{ stats?.arch }}</span>
+                    </div>
+                    <div class="info-cell">
+                      <span class="info-label">{{ translate(uiLang, 'dashboard.user') }}</span>
+                      <span class="info-value">{{ stats?.username ?? '—' }}</span>
+                    </div>
+                    <div class="info-cell">
+                      <span class="info-label">{{ translate(uiLang, 'dashboard.desktop') }}</span>
+                      <span class="info-value">{{ stats?.de ?? '—' }}</span>
+                    </div>
+                    <div class="info-cell">
+                      <span class="info-label">Shell</span>
+                      <span class="info-value text-truncate">{{ stats?.shell ?? '—' }}</span>
+                    </div>
+                    <div class="info-cell">
+                      <span class="info-label">{{ translate(uiLang, 'dashboard.uptime') }}</span>
+                      <span class="info-value">{{ fmtUptime(stats?.uptime ?? 0, uiLang) }}</span>
+                    </div>
+                  </div>
+                  <KitDivider class="my-2" />
+                  <div class="d-flex ga-2 flex-wrap">
+                    <KitChip size="inline" tone="primary" icon="mdi-package-variant">
+                      pacman {{ stats?.packages?.pacman ?? '—' }}
+                    </KitChip>
+                    <KitChip size="inline" tone="info" icon="mdi-package-variant-closed">
+                      flatpak {{ stats?.packages?.flatpak ?? '—' }}
+                    </KitChip>
+                  </div>
+                </template>
+
+                <!-- CPU -->
+                <template v-else-if="c.id === 'cpu'">
+                  <div class="d-flex align-center ga-3 mb-2">
+                    <KitCircleStat
+                      class="flex-shrink-0"
+                      :size="64"
+                      :value="`${stats?.cpu.usage ?? 0}%`"
+                      :progress="(stats?.cpu.usage ?? 0) / 100"
+                      :value-size="0.95"
                       color="primary"
-                      height="6"
-                      rounded
-                      class="mt-1"
                     />
-                  </div>
-                  <div v-if="g.vramPercent !== undefined" class="mt-1">
-                    <div class="d-flex justify-space-between text-caption">
-                      <span class="on-surface-variant">{{
-                        translate(uiLang, 'dashboard.vramUsage')
-                      }}</span>
-                      <span class="font-family-mono">{{ g.vramPercent }}%</span>
+                    <div class="flex-grow-1 min-w-0">
+                      <KitProse class="font-weight-medium text-truncate">
+                        {{ stats?.cpu.model }}
+                      </KitProse>
+                      <KitCaption class="mt-1">
+                        {{
+                          translateTemplate(uiLang, 'dashboard.cores', {
+                            n: String(stats?.cpu.cores ?? '')
+                          })
+                        }}
+                        <span v-if="stats?.cpu.freq"> · {{ stats.cpu.freq }} MHz</span>
+                      </KitCaption>
                     </div>
-                    <v-progress-linear
-                      :model-value="g.vramPercent"
-                      color="secondary"
-                      height="6"
-                      rounded
-                      class="mt-1"
-                    />
                   </div>
-                </div>
-              </template>
+                  <KitDivider class="my-2" />
+                  <div class="info-grid">
+                    <div class="info-cell">
+                      <span class="info-label">{{ translate(uiLang, 'dashboard.temp') }}</span>
+                      <span class="info-value">
+                        <v-icon
+                          v-if="stats?.cpu.temp"
+                          size="13"
+                          :color="
+                            (stats.cpu.temp ?? 0) > 80
+                              ? 'error'
+                              : (stats.cpu.temp ?? 0) > 60
+                                ? 'warning'
+                                : 'success'
+                          "
+                        >
+                          mdi-thermometer
+                        </v-icon>
+                        {{ stats?.cpu.temp ? stats.cpu.temp + '°C' : '—' }}
+                      </span>
+                    </div>
+                    <div class="info-cell">
+                      <span class="info-label">{{ translate(uiLang, 'dashboard.load') }}</span>
+                      <span class="info-value font-family-mono">
+                        {{
+                          stats?.loadAvg ? stats.loadAvg.map((l) => l.toFixed(2)).join(' / ') : '—'
+                        }}
+                      </span>
+                    </div>
+                  </div>
+                </template>
 
-              <!-- NVIDIA PM -->
-              <template v-else-if="c.id === 'pm'">
-                <div class="d-flex align-center justify-space-between">
-                  <div class="flex-grow-1 min-w-0 pr-2">
-                    <div class="text-body-2 text-truncate">
-                      NVreg_PreserveVideoMemoryAllocations
-                    </div>
-                    <div class="text-caption on-surface-variant mt-1">
-                      {{ translate(uiLang, 'dashboard.pmLabel') }} <code>{{ pm ?? '—' }}</code>
-                      {{ translate(uiLang, 'dashboard.pmNoteSuffix') }}
-                    </div>
+                <!-- Memory -->
+                <template v-else-if="c.id === 'mem'">
+                  <div class="d-flex align-center justify-space-between mb-1">
+                    <KitProse class="font-weight-medium">{{
+                      translate(uiLang, 'dashboard.mem')
+                    }}</KitProse>
+                    <KitCaption class="font-family-mono">{{ stats?.mem.percent }}%</KitCaption>
                   </div>
-                  <v-btn
-                    :color="pm === 1 ? 'success' : ''"
-                    variant="tonal"
-                    :loading="pmBusy"
-                    @click="pmConfirm = true"
-                  >
-                    {{
-                      pm === 1
-                        ? translate(uiLang, 'dashboard.pmEnabled')
-                        : translate(uiLang, 'dashboard.pmDisabled')
-                    }}
-                  </v-btn>
-                </div>
-              </template>
-
-              <!-- Disk -->
-              <template v-else-if="c.id === 'disk'">
-                <div v-if="disks.length === 0" class="text-caption on-surface-variant">
-                  {{ translate(uiLang, 'dashboard.noDisk') }}
-                </div>
-                <div v-for="d in disks" :key="d.path" class="mb-2">
-                  <div class="d-flex justify-space-between text-caption">
-                    <span class="font-family-mono">{{ d.path }}</span>
-                    <span class="on-surface-variant">{{ d.percent }}%</span>
-                  </div>
-                  <v-progress-linear
-                    :model-value="d.percent"
-                    :color="d.percent > 85 ? 'error' : d.percent > 70 ? 'warning' : 'primary'"
-                    height="8"
-                    rounded
-                    class="mt-1"
+                  <KitProgress
+                    :value="stats?.mem.percent ?? 0"
+                    :tone="
+                      (stats?.mem.percent ?? 0) > 85
+                        ? 'error'
+                        : (stats?.mem.percent ?? 0) > 70
+                          ? 'warning'
+                          : 'primary'
+                    "
+                    :height="10"
                   />
                   <div class="d-flex justify-space-between mt-1">
-                    <span class="text-caption on-surface-variant">
-                      {{ fmtBytes(d.used) }} / {{ fmtBytes(d.total) }}
-                    </span>
-                    <span class="text-caption on-surface-variant">
-                      {{
-                        translateTemplate(uiLang, 'dashboard.availLabel', {
-                          size: fmtBytes(d.free)
-                        })
-                      }}
-                    </span>
+                    <KitCaption>
+                      {{ translate(uiLang, 'dashboard.used') }} {{ fmtBytes(stats?.mem.used ?? 0) }}
+                    </KitCaption>
+                    <KitCaption>
+                      {{ translate(uiLang, 'dashboard.total') }}
+                      {{ fmtBytes(stats?.mem.total ?? 0) }}
+                    </KitCaption>
                   </div>
-                </div>
-              </template>
+                  <KitDivider class="my-2" />
+                  <div class="d-flex align-center justify-space-between mb-1">
+                    <KitProse class="font-weight-medium">{{
+                      translate(uiLang, 'dashboard.swap')
+                    }}</KitProse>
+                    <KitCaption v-if="stats?.swap" class="font-family-mono">
+                      {{ stats.swap.percent }}%
+                    </KitCaption>
+                  </div>
+                  <KitProgress
+                    v-if="stats?.swap"
+                    :value="stats.swap.percent"
+                    :tone="stats.swap.percent > 80 ? 'error' : 'info'"
+                    :height="8"
+                  />
+                  <div v-if="stats?.swap" class="d-flex justify-space-between mt-1">
+                    <KitCaption>
+                      {{ translate(uiLang, 'dashboard.used') }} {{ fmtBytes(stats.swap.used) }}
+                    </KitCaption>
+                    <KitCaption>
+                      {{ translate(uiLang, 'dashboard.total') }} {{ fmtBytes(stats.swap.total) }}
+                    </KitCaption>
+                  </div>
+                  <KitCaption v-else>
+                    {{ translate(uiLang, 'dashboard.noSwap') }}
+                  </KitCaption>
+                </template>
 
-              <!-- Docker -->
-              <template v-else-if="c.id === 'docker'">
-                <div v-if="containers.length > 0" class="d-flex ga-2 mb-2">
-                  <v-chip size="x-small" variant="tonal" color="success">
-                    {{ translate(uiLang, 'dashboard.running') }}
-                    {{ containers.filter((ct) => ct.state === 'running').length }}
-                  </v-chip>
-                  <v-chip size="x-small" variant="tonal" color="on-surface-variant">
-                    {{ translate(uiLang, 'dashboard.stopped') }}
-                    {{ containers.filter((ct) => ct.state !== 'running').length }}
-                  </v-chip>
-                  <v-chip size="x-small" variant="tonal">
-                    {{ translate(uiLang, 'dashboard.total') }} {{ containers.length }}
-                  </v-chip>
-                </div>
-                <div v-if="containers.length === 0" class="text-caption on-surface-variant">
-                  {{ translate(uiLang, 'dashboard.dockerEmpty') }}
-                </div>
-                <div
-                  v-for="ct in containers"
-                  :key="ct.id"
-                  class="d-flex justify-space-between align-center mb-1"
-                >
-                  <div class="d-flex align-center ga-2 min-w-0">
-                    <v-icon
-                      size="16"
-                      :color="ct.state === 'running' ? 'success' : 'on-surface-variant'"
-                    >
-                      {{ ct.state === 'running' ? 'mdi-play-circle' : 'mdi-stop-circle' }}
-                    </v-icon>
-                    <span class="text-body-2 text-truncate">{{ ct.name }}</span>
+                <!-- GPU -->
+                <template v-else-if="c.id === 'gpu'">
+                  <KitCaption v-if="gpus.length === 0">
+                    {{ translate(uiLang, 'dashboard.noGpu') }}
+                  </KitCaption>
+                  <div v-for="g in gpus" :key="g.name" class="mb-3">
+                    <div class="d-flex justify-space-between align-center ga-2">
+                      <KitProse class="font-weight-medium text-truncate">{{ g.name }}</KitProse>
+                      <KitChip
+                        size="inline"
+                        :tone="Number(g.temp.replace('°C', '')) > 80 ? 'error' : 'success'"
+                      >
+                        {{ g.temp }}
+                      </KitChip>
+                    </div>
+                    <KitCaption class="mt-1">
+                      {{ translate(uiLang, 'dashboard.driver') }} {{ g.driver }}
+                    </KitCaption>
+                    <KitCaption class="mt-1 d-flex ga-3 flex-wrap">
+                      <span>{{ translate(uiLang, 'dashboard.vram') }} {{ g.vram }}</span>
+                      <span v-if="g.fanSpeed"
+                        >{{ translate(uiLang, 'dashboard.fan') }} {{ g.fanSpeed }}</span
+                      >
+                      <span v-if="g.power">
+                        {{ translate(uiLang, 'dashboard.power') }} {{ g.power
+                        }}<span v-if="g.powerLimit"> / {{ g.powerLimit }}</span>
+                      </span>
+                    </KitCaption>
+                    <div class="mt-2">
+                      <div class="d-flex justify-space-between">
+                        <KitCaption>{{ translate(uiLang, 'dashboard.gpuUtil') }}</KitCaption>
+                        <KitCaption class="font-family-mono">{{ g.usage }}</KitCaption>
+                      </div>
+                      <KitProgress
+                        :value="Number(g.usage.replace('%', '')) || 0"
+                        tone="primary"
+                        :height="6"
+                        class="mt-1"
+                      />
+                    </div>
+                    <div v-if="g.vramPercent !== undefined" class="mt-2">
+                      <div class="d-flex justify-space-between">
+                        <KitCaption>{{ translate(uiLang, 'dashboard.vramUsage') }}</KitCaption>
+                        <KitCaption class="font-family-mono">{{ g.vramPercent }}%</KitCaption>
+                      </div>
+                      <KitProgress :value="g.vramPercent" tone="info" :height="6" class="mt-1" />
+                    </div>
                   </div>
-                  <v-chip
-                    size="x-small"
-                    :color="ct.state === 'running' ? 'success' : ''"
-                    variant="tonal"
+                </template>
+
+                <!-- NVIDIA PM -->
+                <template v-else-if="c.id === 'pm'">
+                  <div class="d-flex align-center justify-space-between ga-3">
+                    <div class="flex-grow-1 min-w-0">
+                      <KitProse class="text-truncate">
+                        NVreg_PreserveVideoMemoryAllocations
+                      </KitProse>
+                      <KitCaption class="mt-1">
+                        {{ translate(uiLang, 'dashboard.pmLabel') }} <code>{{ pm ?? '—' }}</code>
+                        {{ translate(uiLang, 'dashboard.pmNoteSuffix') }}
+                      </KitCaption>
+                    </div>
+                    <KitButton
+                      :variant="pm === 1 ? 'tonal' : 'secondary'"
+                      :loading="pmBusy"
+                      @click="pmConfirm = true"
+                    >
+                      {{
+                        pm === 1
+                          ? translate(uiLang, 'dashboard.pmEnabled')
+                          : translate(uiLang, 'dashboard.pmDisabled')
+                      }}
+                    </KitButton>
+                  </div>
+                </template>
+
+                <!-- Disk -->
+                <template v-else-if="c.id === 'disk'">
+                  <KitCaption v-if="disks.length === 0">
+                    {{ translate(uiLang, 'dashboard.noDisk') }}
+                  </KitCaption>
+                  <div v-for="d in disks" :key="d.path" class="mb-2">
+                    <div class="d-flex justify-space-between">
+                      <KitCaption class="font-family-mono">{{ d.path }}</KitCaption>
+                      <KitCaption>{{ d.percent }}%</KitCaption>
+                    </div>
+                    <KitProgress
+                      :value="d.percent"
+                      :tone="d.percent > 85 ? 'error' : d.percent > 70 ? 'warning' : 'primary'"
+                      :height="8"
+                      class="mt-1"
+                    />
+                    <div class="d-flex justify-space-between mt-1">
+                      <KitCaption>{{ fmtBytes(d.used) }} / {{ fmtBytes(d.total) }}</KitCaption>
+                      <KitCaption>
+                        {{
+                          translateTemplate(uiLang, 'dashboard.availLabel', {
+                            size: fmtBytes(d.free)
+                          })
+                        }}
+                      </KitCaption>
+                    </div>
+                  </div>
+                </template>
+
+                <!-- Docker -->
+                <template v-else-if="c.id === 'docker'">
+                  <div v-if="containers.length > 0" class="d-flex ga-2 mb-2 flex-wrap">
+                    <KitChip size="inline" tone="success">
+                      {{ translate(uiLang, 'dashboard.running') }}
+                      {{ containers.filter((ct) => ct.state === 'running').length }}
+                    </KitChip>
+                    <KitChip size="inline" tone="neutral">
+                      {{ translate(uiLang, 'dashboard.stopped') }}
+                      {{ containers.filter((ct) => ct.state !== 'running').length }}
+                    </KitChip>
+                    <KitChip size="inline" tone="neutral">
+                      {{ translate(uiLang, 'dashboard.total') }} {{ containers.length }}
+                    </KitChip>
+                  </div>
+                  <KitCaption v-if="containers.length === 0">
+                    {{ translate(uiLang, 'dashboard.dockerEmpty') }}
+                  </KitCaption>
+                  <div
+                    v-for="ct in containers"
+                    :key="ct.id"
+                    class="d-flex justify-space-between align-center ga-2 mb-1"
                   >
-                    {{ ct.state }}
-                  </v-chip>
-                </div>
-              </template>
-            </v-card-text>
-          </v-card>
+                    <div class="d-flex align-center ga-2 min-w-0">
+                      <v-icon
+                        size="16"
+                        :color="ct.state === 'running' ? 'success' : 'on-surface-variant'"
+                      >
+                        {{ ct.state === 'running' ? 'mdi-play-circle' : 'mdi-stop-circle' }}
+                      </v-icon>
+                      <KitProse class="text-truncate">{{ ct.name }}</KitProse>
+                    </div>
+                    <KitChip size="inline" :tone="ct.state === 'running' ? 'success' : 'neutral'">
+                      {{ ct.state }}
+                    </KitChip>
+                  </div>
+                </template>
+              </div>
+            </KitCard>
+          </div>
         </div>
       </div>
-    </div>
 
-    <v-dialog v-model="pmConfirm" width="440">
-      <v-card rounded="lg">
-        <v-card-title class="text-subtitle-1">{{
-          translate(uiLang, 'dashboard.pmDialogTitle')
-        }}</v-card-title>
-        <v-card-text class="text-body-2">
+      <KitModal
+        v-model="pmConfirm"
+        :max-width="440"
+        :title="translate(uiLang, 'dashboard.pmDialogTitle')"
+      >
+        <KitProse>
           <span
             v-html="
               translateTemplate(uiLang, 'dashboard.pmDialogText', {
@@ -758,19 +744,18 @@ defineExpose({ toMarkdown })
               })
             "
           ></span>
-        </v-card-text>
-        <v-card-actions class="px-4 pb-4 pt-2">
-          <v-spacer />
-          <v-btn variant="text" @click="pmConfirm = false">{{
-            translate(uiLang, 'dashboard.cancel')
-          }}</v-btn>
-          <v-btn color="primary" @click="doTogglePm">{{
-            translate(uiLang, 'dashboard.confirm')
-          }}</v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
-  </div>
+        </KitProse>
+        <template #footer>
+          <KitButton variant="ghost" @click="pmConfirm = false">
+            {{ translate(uiLang, 'dashboard.cancel') }}
+          </KitButton>
+          <KitButton variant="primary" @click="doTogglePm">
+            {{ translate(uiLang, 'dashboard.confirm') }}
+          </KitButton>
+        </template>
+      </KitModal>
+    </div>
+  </KitPage>
 </template>
 
 <style scoped>
@@ -789,8 +774,21 @@ defineExpose({ toMarkdown })
   height: auto !important;
 }
 
+.dash-card-title {
+  font-size: var(--kit-text-body);
+  font-weight: 600;
+  color: rgb(var(--v-theme-on-surface));
+}
+
+.kit-title-text {
+  font-size: var(--kit-text-title);
+  font-weight: 600;
+  color: rgb(var(--v-theme-on-surface));
+}
+
 .stat-card-text {
-  padding: 0 16px 16px;
+  min-width: 0;
+  flex: 1;
 }
 
 .info-grid {

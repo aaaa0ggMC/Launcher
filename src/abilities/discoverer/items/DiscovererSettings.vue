@@ -1,10 +1,20 @@
 <script setup lang="ts">
 defineOptions({ name: 'cockpit-discoverer-settings' })
 
-import { inject, onMounted, ref } from 'vue'
+import { computed, inject, onMounted, ref } from 'vue'
 import type { Ref } from 'vue'
 import { translate } from '@ui/i18n'
 import { useSettings } from '@ui/composables/settings'
+import {
+  KitAlert,
+  KitButton,
+  KitChip,
+  KitDivider,
+  KitProse,
+  KitSection,
+  KitTextField,
+  KitTitle
+} from '@ui/kit'
 
 interface DiscovererConfigView {
   deviceName: string
@@ -29,8 +39,9 @@ const busy = ref(false)
 const error = ref('')
 const saved = ref(false)
 
-const portValid =
-  /^\d{4,5}$/.test(port.value) && Number(port.value) >= 1024 && Number(port.value) <= 65535
+const portValid = computed(
+  () => /^\d{4,5}$/.test(port.value) && Number(port.value) >= 1024 && Number(port.value) <= 65535
+)
 
 async function load(): Promise<void> {
   loading.value = true
@@ -123,68 +134,63 @@ defineExpose({
 </script>
 
 <template>
-  <v-card rounded="lg" variant="tonal" class="card-fill">
-    <v-card-title class="text-subtitle-2">{{
-      t('discoverer.settings.title', '设备发现')
-    }}</v-card-title>
-    <v-card-text class="d-flex flex-column ga-3">
-      <p class="text-body-2 text-medium-emphasis">
+  <KitSection
+    variant="card"
+    :title="t('discoverer.settings.title', '设备发现')"
+    icon="mdi-lan-connect"
+    class="card-fill"
+  >
+    <div class="d-flex flex-column ga-3">
+      <KitProse>
         {{
           t(
             'discoverer.settings.hint',
             '设备名会随广播报文发给局域网里的其他 Launcher（最多 32 个字符）。改端口 / 周期后，正在运行的发现任务要在停止后重新开始才生效。'
           )
         }}
-      </p>
+      </KitProse>
 
-      <v-alert v-if="error" type="error" variant="tonal" density="compact">{{ error }}</v-alert>
+      <KitAlert v-if="error" tone="error">{{ error }}</KitAlert>
 
-      <v-text-field
+      <KitTextField
         v-model="deviceName"
         :label="t('discoverer.settings.name', '设备显示名')"
         :placeholder="t('discoverer.settings.namePlaceholder', '例如：书房台式机')"
-        variant="outlined"
-        density="comfortable"
-        hide-details="auto"
         :maxlength="32"
       />
 
-      <div class="d-flex align-center flex-wrap ga-3">
-        <v-text-field
+      <div class="d-flex align-start flex-wrap ga-3">
+        <KitTextField
           v-model="port"
           :label="t('discoverer.settings.port', 'UDP 端口')"
           type="number"
-          variant="outlined"
-          density="comfortable"
-          hide-details="auto"
-          :error-messages="portValid ? [] : [t('discoverer.settings.portInvalid', '1024–65535')]"
+          numeric
+          :error="portValid ? false : t('discoverer.settings.portInvalid', '1024–65535')"
           class="num-field"
         />
-        <v-text-field
+        <KitTextField
           v-model="intervalSec"
           :label="t('discoverer.settings.interval', '广播周期（秒）')"
           type="number"
-          variant="outlined"
-          density="comfortable"
-          hide-details="auto"
+          numeric
           class="num-field"
         />
       </div>
 
-      <v-divider />
+      <KitDivider />
 
       <div v-agent-forbidden class="d-flex flex-column ga-3">
-        <div class="text-subtitle-2">{{ t('discoverer.settings.verify', '验证（蓝 V）') }}</div>
-        <p class="text-body-2 text-medium-emphasis">
+        <KitTitle level="sub">{{ t('discoverer.settings.verify', '验证（蓝 V）') }}</KitTitle>
+        <KitProse>
           {{
             t(
               'discoverer.settings.verifyHint',
               '在想要互相信任的设备上填写相同的共享密码：发现对方后会自动二次推送验证报文，成功后设备名旁出现蓝 V 标记。留空 = 关闭验证。'
             )
           }}
-        </p>
-        <div class="d-flex align-center flex-wrap ga-3">
-          <v-text-field
+        </KitProse>
+        <div class="d-flex align-end flex-wrap ga-3">
+          <KitTextField
             v-model="password"
             :label="t('discoverer.settings.password', '共享密码')"
             :placeholder="
@@ -193,58 +199,47 @@ defineExpose({
                 : t('discoverer.settings.passwordEmpty', '未设置')
             "
             type="password"
-            variant="outlined"
-            density="comfortable"
-            hide-details="auto"
             autocomplete="new-password"
             class="password-field"
           />
-          <v-btn
-            v-if="passwordSet"
-            variant="text"
-            color="error"
-            :loading="busy"
-            @click="clearPassword"
-          >
+          <KitButton v-if="passwordSet" variant="danger" :loading="busy" @click="clearPassword">
             {{ t('discoverer.settings.passwordClear', '清除') }}
-          </v-btn>
+          </KitButton>
         </div>
       </div>
 
       <div v-if="verifiedPeers.length" class="d-flex flex-column ga-2">
-        <div class="text-subtitle-2">{{ t('discoverer.settings.verified', '已验证设备') }}</div>
+        <KitTitle level="sub">{{ t('discoverer.settings.verified', '已验证设备') }}</KitTitle>
         <div class="d-flex flex-wrap ga-2">
-          <v-chip
+          <KitChip
             v-for="name in verifiedPeers"
             :key="name"
-            variant="tonal"
-            color="primary"
-            class="dchip"
+            tone="primary"
+            icon="mdi-check-decagram"
             closable
-            @click:close="unverify(name)"
+            @close="unverify(name)"
           >
-            <v-icon start size="16">mdi-check-decagram</v-icon>
             {{ name }}
-          </v-chip>
+          </KitChip>
         </div>
       </div>
 
       <div class="d-flex align-center ga-3 flex-wrap">
-        <v-btn variant="tonal" color="primary" :loading="busy" :disabled="!portValid" @click="save">
+        <KitButton variant="primary" :loading="busy" :disabled="!portValid" @click="save">
           {{
             saved ? t('discoverer.settings.saved', '已保存') : t('discoverer.settings.save', '保存')
           }}
-        </v-btn>
-        <v-btn
-          variant="text"
-          prepend-icon="mdi-power-cycle"
+        </KitButton>
+        <KitButton
+          variant="ghost"
+          icon="mdi-power-cycle"
           @click="settings.open({ ability: 'settings', category: 'boot' })"
         >
           {{ t('discoverer.settings.gotoBoot', '去设置开机自启') }}
-        </v-btn>
+        </KitButton>
       </div>
-    </v-card-text>
-  </v-card>
+    </div>
+  </KitSection>
 </template>
 
 <style scoped>
@@ -255,10 +250,5 @@ defineExpose({
 .password-field {
   max-width: 280px;
   min-width: 200px;
-}
-/* chip 默认密度 + 显式内边距，避免 label 贴边（DESIGN.md §4.3） */
-.dchip {
-  padding-block: 4px;
-  min-height: 24px;
 }
 </style>

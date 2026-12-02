@@ -6,6 +6,7 @@ import UiNode from './UiNode.vue'
 import { createUi, type UiNode as UiNodeDesc, type UiApi } from './transformer'
 import { translate, translateTemplate } from '@ui/i18n'
 import { ansiToHtml } from '@ui/ansi'
+import { KitAlert, KitButton, KitCaption, KitChip, KitModal } from '@ui/kit'
 
 const props = defineProps<{
   modelValue: boolean
@@ -152,18 +153,15 @@ onBeforeUnmount(() => unsub?.())
 </script>
 
 <template>
-  <v-dialog v-model="visible" width="80%" :max-width="1400" scrollable>
-    <v-card class="transform-dialog" rounded="lg">
-      <v-card-title class="d-flex align-center ga-3 text-subtitle-1 px-4 py-2">
+  <KitModal v-model="visible" :max-width="1200">
+    <template #header>
+      <div class="d-flex align-center ga-2 flex-wrap flex-grow-1 min-width-0">
         <v-icon color="primary">mdi-radar</v-icon>
-        <span class="text-truncate">{{ entry?.name ?? t('apps.transformer.output', '输出') }}</span>
-        <v-chip size="x-small" variant="tonal">pid {{ pid ?? '—' }}</v-chip>
-        <v-chip
-          v-if="exited"
-          size="x-small"
-          variant="tonal"
-          :color="exitCode === 0 ? 'success' : 'error'"
-        >
+        <span class="kit-modal-title text-truncate">{{
+          entry?.name ?? t('apps.transformer.output', '输出')
+        }}</span>
+        <KitChip size="inline" tone="neutral">pid {{ pid ?? '—' }}</KitChip>
+        <KitChip v-if="exited" size="inline" :tone="exitCode === 0 ? 'success' : 'error'">
           {{
             te(
               'apps.transformer.exited',
@@ -171,120 +169,97 @@ onBeforeUnmount(() => unsub?.())
               `已退出 (${exitCode ?? '?'})`
             )
           }}
-        </v-chip>
-        <v-chip v-else size="x-small" variant="tonal" color="primary">{{
-          t('apps.transformer.running', '运行中')
-        }}</v-chip>
-        <v-spacer />
-
+        </KitChip>
+        <KitChip v-else size="inline" tone="primary">
+          {{ t('apps.transformer.running', '运行中') }}
+        </KitChip>
+        <div class="flex-grow-1" />
         <div class="d-flex align-center ga-1">
-          <v-tooltip :text="t('apps.transformer.viewComponents', '组件视图')" location="bottom">
-            <template #activator="{ props: tp }">
-              <v-btn
-                v-bind="tp"
-                size="small"
-                variant="flat"
-                :color="!showRaw ? 'primary' : ''"
-                icon
-                @click="showRaw = false"
-              >
-                <v-icon size="small">mdi-view-dashboard</v-icon>
-              </v-btn>
-            </template>
-          </v-tooltip>
-          <v-tooltip :text="t('apps.transformer.rawOutput', '原始输出')" location="bottom">
-            <template #activator="{ props: tp }">
-              <v-btn
-                v-bind="tp"
-                size="small"
-                variant="flat"
-                :color="showRaw ? 'primary' : ''"
-                icon
-                @click="showRaw = true"
-              >
-                <v-icon size="small">mdi-code-tags</v-icon>
-              </v-btn>
-            </template>
-          </v-tooltip>
-          <v-tooltip :text="t('apps.transformer.autoScroll', '自动滚动')" location="bottom">
-            <template #activator="{ props: tp }">
-              <v-btn
-                v-bind="tp"
-                size="small"
-                variant="flat"
-                :color="autoScroll ? 'primary' : ''"
-                icon
-                @click="autoScroll = !autoScroll"
-              >
-                <v-icon size="small">mdi-arrow-down-bold-box-outline</v-icon>
-              </v-btn>
-            </template>
-          </v-tooltip>
-          <v-tooltip :text="t('apps.transformer.clear', '清空')" location="bottom">
-            <template #activator="{ props: tp }">
-              <v-btn v-bind="tp" size="small" variant="flat" icon @click="clearOutput">
-                <v-icon size="small">mdi-broom</v-icon>
-              </v-btn>
-            </template>
-          </v-tooltip>
-          <v-tooltip :text="t('apps.transformer.close', '关闭')" location="bottom">
-            <template #activator="{ props: tp }">
-              <v-btn v-bind="tp" size="small" variant="text" icon @click="visible = false">
-                <v-icon size="small">mdi-close</v-icon>
-              </v-btn>
-            </template>
-          </v-tooltip>
+          <KitButton
+            icon-only
+            size="sm"
+            :variant="!showRaw ? 'tonal' : 'ghost'"
+            icon="mdi-view-dashboard"
+            :title="t('apps.transformer.viewComponents', '组件视图')"
+            @click="showRaw = false"
+          />
+          <KitButton
+            icon-only
+            size="sm"
+            :variant="showRaw ? 'tonal' : 'ghost'"
+            icon="mdi-code-tags"
+            :title="t('apps.transformer.rawOutput', '原始输出')"
+            @click="showRaw = true"
+          />
+          <KitButton
+            icon-only
+            size="sm"
+            :variant="autoScroll ? 'tonal' : 'ghost'"
+            icon="mdi-arrow-down-bold-box-outline"
+            :title="t('apps.transformer.autoScroll', '自动滚动')"
+            @click="autoScroll = !autoScroll"
+          />
+          <KitButton
+            icon-only
+            size="sm"
+            variant="ghost"
+            icon="mdi-broom"
+            :title="t('apps.transformer.clear', '清空')"
+            @click="clearOutput"
+          />
         </div>
-      </v-card-title>
+      </div>
+    </template>
 
-      <v-divider />
-
-      <v-card-text ref="bodyEl" class="transform-body">
-        <v-alert
-          v-if="error"
-          type="error"
-          variant="tonal"
-          class="mb-3"
-          :title="t('apps.transformer.loadFailed', 'transformer 加载失败')"
-          :text="error"
-        />
+    <div ref="bodyEl" class="transform-body">
+      <KitAlert
+        v-if="error"
+        tone="error"
+        :title="t('apps.transformer.loadFailed', 'transformer 加载失败')"
+        class="mb-3"
+      >
+        {{ error }}
+      </KitAlert>
+      <div
+        v-if="!showRaw && buffer.length === 0 && !error"
+        class="d-flex align-center ga-2 on-surface-variant"
+      >
+        <v-progress-circular indeterminate size="18" />
+        <KitCaption>{{ t('apps.transformer.waiting', '等待程序输出…') }}</KitCaption>
+      </div>
+      <!-- eslint-disable vue/no-v-html -- content escaped by ansiToHtml -->
+      <template v-if="showRaw">
         <div
-          v-if="!showRaw && buffer.length === 0 && !error"
-          class="d-flex align-center ga-2 on-surface-variant"
-        >
-          <v-progress-circular indeterminate size="18" />
-          <span class="text-caption">{{ t('apps.transformer.waiting', '等待程序输出…') }}</span>
-        </div>
-        <!-- eslint-disable vue/no-v-html -- content escaped by ansiToHtml -->
-        <template v-if="showRaw">
-          <div
-            v-for="(l, i) in rawLines"
-            :key="i"
-            class="raw-line"
-            :class="l.stream === 'stderr' ? 'raw-err' : ''"
-            v-html="ansiToHtml(l.text)"
-          ></div>
-          <div v-if="rawLines.length === 0 && !error" class="on-surface-variant text-caption">
-            {{ t('apps.transformer.noRaw', '暂无原始输出') }}
-          </div>
-        </template>
-        <!-- eslint-enable vue/no-v-html -->
-        <div v-else class="d-flex flex-column ga-2">
-          <UiNode v-for="(n, i) in buffer" :key="i" :node="n" />
-        </div>
-      </v-card-text>
-    </v-card>
-  </v-dialog>
+          v-for="(l, i) in rawLines"
+          :key="i"
+          class="raw-line"
+          :class="l.stream === 'stderr' ? 'raw-err' : ''"
+          v-html="ansiToHtml(l.text)"
+        ></div>
+        <KitCaption v-if="rawLines.length === 0 && !error">
+          {{ t('apps.transformer.noRaw', '暂无原始输出') }}
+        </KitCaption>
+      </template>
+      <!-- eslint-enable vue/no-v-html -->
+      <div v-else class="d-flex flex-column ga-2">
+        <UiNode v-for="(n, i) in buffer" :key="i" :node="n" />
+      </div>
+    </div>
+  </KitModal>
 </template>
 
 <style scoped>
-.transform-dialog {
-  height: 80vh;
-  display: flex;
-  flex-direction: column;
+.kit-modal-title {
+  font-size: var(--kit-text-title);
+  font-weight: 600;
+  color: rgb(var(--v-theme-on-surface));
+}
+.min-width-0 {
+  min-width: 0;
 }
 .transform-body {
-  flex: 1;
+  min-height: 55vh;
+  max-height: 70vh;
   overflow-y: auto;
 }
 .raw-line {

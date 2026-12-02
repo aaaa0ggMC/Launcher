@@ -10,6 +10,26 @@ import TransformerModal from './components/TransformerModal.vue'
 import { translate, translateTemplate, availableLanguages } from '@ui/i18n'
 import { localize } from './localize'
 import { filterByQuery, fields } from '@ui/composables/search'
+import {
+  KitAlert,
+  KitButton,
+  KitCaption,
+  KitCard,
+  KitCheckbox,
+  KitChip,
+  KitDivider,
+  KitEmpty,
+  KitGrid,
+  KitModal,
+  KitPage,
+  KitProse,
+  KitSelect,
+  KitSwitch,
+  KitTextarea,
+  KitTextField,
+  KitTitle,
+  KitToolbar
+} from '@ui/kit'
 
 interface SearchRoot {
   path: string
@@ -38,14 +58,10 @@ function slugify(s: string): string {
 }
 
 /** Button styling encodes danger — darker background = more dangerous. */
-function riskBtn(
-  entry: AppEntry,
-  action?: AppAction
-): { color: string; variant: 'tonal' | 'flat' } {
+function riskBtn(entry: AppEntry, action?: AppAction): { variant: 'tonal' | 'danger' } {
   const risk = action?.risk ?? entry.security?.risk ?? 'low'
-  if (risk === 'high') return { color: 'error', variant: 'flat' }
-  if (risk === 'medium') return { color: 'warning', variant: 'tonal' }
-  return { color: 'success', variant: 'tonal' }
+  if (risk === 'high') return { variant: 'danger' }
+  return { variant: 'tonal' }
 }
 
 function actionList(entry: AppEntry): [string, AppAction][] {
@@ -676,177 +692,155 @@ defineExpose({ toMarkdown, onActivate })
 </script>
 
 <template>
-  <div>
-    <div class="d-flex align-center justify-space-between mb-3 apps-head">
-      <div>
-        <div class="text-h6 font-weight-medium">{{ translate(uiLang, 'apps.heading') }}</div>
-        <div class="text-caption on-surface-variant mt-1">
-          {{ translate(uiLang, 'apps.subtitle') }}
-        </div>
-      </div>
-      <div class="d-flex align-center ga-2">
-        <v-btn variant="tonal" prepend-icon="mdi-folder-search" @click="newRootOpen = true">
+  <KitPage mode="document" max-width="none" :gutter="false">
+    <KitToolbar
+      :title="translate(uiLang, 'apps.heading')"
+      :subtitle="translate(uiLang, 'apps.subtitle')"
+    >
+      <template #actions>
+        <KitButton variant="secondary" icon="mdi-folder-search" @click="newRootOpen = true">
           {{ translate(uiLang, 'apps.addDir') }}
-        </v-btn>
-        <v-btn color="primary" prepend-icon="mdi-plus" @click="openNew">{{
-          translate(uiLang, 'apps.addApp')
-        }}</v-btn>
+        </KitButton>
+        <KitButton variant="primary" icon="mdi-plus" @click="openNew">
+          {{ translate(uiLang, 'apps.addApp') }}
+        </KitButton>
+      </template>
+    </KitToolbar>
+
+    <div class="d-flex flex-wrap align-center ga-3 mb-3">
+      <KitTextField
+        v-model="searchText"
+        size="sm"
+        prefix-icon="mdi-magnify"
+        :placeholder="translate(uiLang, 'apps.search')"
+        clearable
+        class="apps-search"
+        @clear="searchText = ''"
+      />
+      <div class="d-flex flex-wrap align-center ga-2 flex-grow-1">
+        <KitChip
+          interactive
+          :active="activeTag === ''"
+          :tone="activeTag === '' ? 'primary' : 'neutral'"
+          @click="activeTag = ''"
+        >
+          {{ translate(uiLang, 'apps.all') }}
+        </KitChip>
+        <KitChip
+          v-for="t in allTags"
+          :key="t"
+          interactive
+          :active="activeTag === t"
+          :tone="activeTag === t ? 'primary' : 'neutral'"
+          @click="activeTag = activeTag === t ? '' : t"
+        >
+          {{ t }}
+        </KitChip>
       </div>
+      <KitCheckbox v-model="showMissing" :label="translate(uiLang, 'apps.showMissing')" />
     </div>
 
-    <v-row class="mb-2 align-center" dense>
-      <v-col cols="12" sm="4">
-        <v-text-field
-          v-model="searchText"
-          prepend-inner-icon="mdi-magnify"
-          :placeholder="translate(uiLang, 'apps.search')"
-          density="compact"
-          variant="solo-filled"
-          hide-details
-          clearable
-          @click:clear="searchText = ''"
-        />
-      </v-col>
-      <v-col cols="12" sm="8">
-        <div class="d-flex flex-wrap align-center ga-2">
-          <v-chip
-            variant="tonal"
-            :color="activeTag === '' ? 'primary' : ''"
-            @click="activeTag = ''"
-          >
-            {{ translate(uiLang, 'apps.all') }}
-          </v-chip>
-          <v-chip
-            v-for="t in allTags"
-            :key="t"
-            variant="tonal"
-            :color="activeTag === t ? 'primary' : ''"
-            @click="activeTag = activeTag === t ? '' : t"
-          >
-            {{ t }}
-          </v-chip>
-          <v-spacer />
-          <v-checkbox
-            v-model="showMissing"
-            :label="translate(uiLang, 'apps.showMissing')"
-            density="compact"
-            hide-details
-            class="flex-grow-0"
-          />
-        </div>
-      </v-col>
-    </v-row>
-
-    <div class="mb-3">
-      <template v-for="r in roots" :key="r.path">
-        <v-chip
-          size="small"
-          variant="outlined"
-          closable
-          class="mr-2 mb-1"
-          @click:close="removeRoot(r.path)"
-        >
-          {{ r.path }}
-        </v-chip>
-      </template>
-      <v-chip
+    <div class="d-flex flex-wrap ga-2 mb-3">
+      <KitChip
+        v-for="r in roots"
+        :key="r.path"
+        size="inline"
+        variant="outline"
+        closable
+        @close="removeRoot(r.path)"
+      >
+        {{ r.path }}
+      </KitChip>
+      <KitChip
         v-if="roots.length === 0"
-        size="small"
-        variant="tonal"
-        prepend-icon="mdi-folder-alert-outline"
+        size="inline"
+        tone="warning"
+        interactive
+        icon="mdi-folder-alert-outline"
         @click="newRootOpen = true"
       >
         {{ translate(uiLang, 'apps.noRoots') }}
-      </v-chip>
+      </KitChip>
     </div>
 
     <LoadingBar :loading="loading" />
 
-    <v-row dense align="stretch">
-      <v-col v-for="{ id, entry } in filtered" :key="id" cols="12" sm="6" md="4" lg="3">
-        <v-card
-          rounded="lg"
-          variant="tonal"
-          :class="entry.missing ? 'opacity-60' : ''"
-          class="app-card card-fill"
-        >
-          <v-card-text class="d-flex flex-column">
-            <div class="d-flex align-start ga-3">
-              <v-avatar size="40" color="surface-variant" rounded="lg">
-                <AbilityIcon
-                  :icon="entry.icon && entry.icon !== 'auto' ? entry.icon : null"
-                  :size="22"
-                />
-              </v-avatar>
-              <div class="flex-grow-1 min-width-0">
-                <div class="d-flex align-center ga-2 flex-wrap">
-                  <span class="text-body-1 font-weight-medium text-truncate">{{
-                    localize(entry, 'name', uiLang) || entry.name
-                  }}</span>
-                  <v-icon
-                    v-if="entry.security?.risk === 'high'"
-                    color="error"
-                    size="small"
-                    :title="translate(uiLang, 'apps.highRisk')"
-                  >
-                    mdi-shield-alert-outline
-                  </v-icon>
-                  <v-chip v-if="entry.missing" size="x-small" variant="tonal">{{
-                    translate(uiLang, 'apps.missing')
-                  }}</v-chip>
-                </div>
-                <div class="text-caption on-surface-variant text-truncate mt-1">
-                  {{ localize(entry, 'description', uiLang) || entry.description || entry.path }}
-                </div>
-                <div class="d-flex flex-wrap gap-1 mt-2">
-                  <v-chip
-                    v-for="t in entryTags(entry)"
-                    :key="t"
-                    size="x-small"
-                    variant="flat"
-                    color="secondary-container"
-                  >
-                    {{ t }}
-                  </v-chip>
-                </div>
-              </div>
+    <KitGrid v-if="filtered.length > 0" :min-col="280" :gap="12">
+      <KitCard
+        v-for="{ id, entry } in filtered"
+        :key="id"
+        variant="surface"
+        padding="md"
+        :class="entry.missing ? 'opacity-60' : ''"
+        class="app-card card-fill"
+      >
+        <div class="d-flex align-start ga-3 flex-grow-1">
+          <div class="app-avatar">
+            <AbilityIcon
+              :icon="entry.icon && entry.icon !== 'auto' ? entry.icon : null"
+              :size="22"
+            />
+          </div>
+          <div class="flex-grow-1 min-width-0">
+            <div class="d-flex align-center ga-2 flex-wrap">
+              <KitProse class="font-weight-medium text-truncate">
+                {{ localize(entry, 'name', uiLang) || entry.name }}
+              </KitProse>
+              <v-icon
+                v-if="entry.security?.risk === 'high'"
+                color="error"
+                size="small"
+                :title="translate(uiLang, 'apps.highRisk')"
+              >
+                mdi-shield-alert-outline
+              </v-icon>
+              <KitChip v-if="entry.missing" size="inline" tone="neutral">
+                {{ translate(uiLang, 'apps.missing') }}
+              </KitChip>
             </div>
-          </v-card-text>
-          <v-card-actions class="px-4 pb-4 pt-0 ga-2">
-            <v-btn variant="text" prepend-icon="mdi-pencil" @click="openEdit(id)">{{
-              translate(uiLang, 'apps.edit')
-            }}</v-btn>
-            <v-spacer />
+            <KitCaption class="text-truncate mt-1">
+              {{ localize(entry, 'description', uiLang) || entry.description || entry.path }}
+            </KitCaption>
+            <div v-if="entryTags(entry).length" class="d-flex flex-wrap gap-1 mt-2">
+              <KitChip v-for="t in entryTags(entry)" :key="t" size="inline" tone="neutral">
+                {{ t }}
+              </KitChip>
+            </div>
+          </div>
+        </div>
+        <template #footer>
+          <div class="d-flex align-center justify-space-between ga-2 flex-wrap w-100">
+            <KitButton variant="ghost" size="sm" icon="mdi-pencil" @click="openEdit(id)">
+              {{ translate(uiLang, 'apps.edit') }}
+            </KitButton>
             <div class="d-flex ga-2 justify-end flex-wrap">
-              <v-btn
-                :color="riskBtn(entry).color"
+              <KitButton
                 :variant="riskBtn(entry).variant"
-                prepend-icon="mdi-play"
+                size="sm"
+                icon="mdi-play"
                 :disabled="entry.missing"
                 @click="launchEntry(entry.root ?? '', id, entry)"
               >
                 {{ translate(uiLang, 'apps.launch') }}
-              </v-btn>
-              <v-btn
+              </KitButton>
+              <KitButton
                 v-for="[aid, act] in actionList(entry)"
                 :key="aid"
-                :color="riskBtn(entry, act).color"
                 :variant="riskBtn(entry, act).variant"
+                size="sm"
                 :disabled="entry.missing"
                 @click="launchEntryAction(entry.root ?? '', id, entry, aid, act)"
               >
-                <template v-if="act.icon" #prepend>
-                  <AbilityIcon :icon="act.icon" :size="16" />
-                </template>
+                <AbilityIcon v-if="act.icon" :icon="act.icon" :size="16" />
                 {{ act.name || aid }}
-              </v-btn>
+              </KitButton>
             </div>
-          </v-card-actions>
-        </v-card>
-      </v-col>
-    </v-row>
+          </div>
+        </template>
+      </KitCard>
+    </KitGrid>
 
-    <v-empty-state
+    <KitEmpty
       v-if="filtered.length === 0"
       icon="mdi-apps"
       :title="translate(uiLang, 'apps.empty')"
@@ -855,614 +849,403 @@ defineExpose({ toMarkdown, onActivate })
     />
 
     <!-- Add search root -->
-    <v-dialog v-model="newRootOpen" width="440">
-      <v-card>
-        <v-card-title>{{ translate(uiLang, 'apps.addRootTitle') }}</v-card-title>
-        <v-card-text>
-          <v-text-field
-            v-model="newRootPath"
-            :label="translate(uiLang, 'apps.absolutePath')"
-            placeholder="/home/aaaa0ggmc/Apps"
-            variant="outlined"
-            density="compact"
-            hide-details
-          >
-            <template #append-inner>
-              <v-btn
-                icon
-                variant="text"
-                size="small"
-                :title="translate(uiLang, 'apps.selectDir')"
-                @click="pickNewRoot"
-              >
-                <v-icon>mdi-folder-open</v-icon>
-              </v-btn>
-            </template>
-          </v-text-field>
-        </v-card-text>
-        <v-card-actions class="px-4 pb-4 pt-2">
-          <v-spacer />
-          <v-btn variant="text" @click="newRootOpen = false">{{
-            translate(uiLang, 'apps.cancel')
-          }}</v-btn>
-          <v-btn color="primary" @click="addRoot">{{ translate(uiLang, 'apps.add') }}</v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+    <KitModal
+      v-model="newRootOpen"
+      :max-width="440"
+      :title="translate(uiLang, 'apps.addRootTitle')"
+    >
+      <KitTextField
+        v-model="newRootPath"
+        size="sm"
+        :label="translate(uiLang, 'apps.absolutePath')"
+        placeholder="/home/aaaa0ggmc/Apps"
+      >
+        <template #append>
+          <KitButton
+            icon-only
+            size="sm"
+            variant="ghost"
+            icon="mdi-folder-open"
+            :title="translate(uiLang, 'apps.selectDir')"
+            @click="pickNewRoot"
+          />
+        </template>
+      </KitTextField>
+      <template #footer>
+        <KitButton variant="ghost" @click="newRootOpen = false">
+          {{ translate(uiLang, 'apps.cancel') }}
+        </KitButton>
+        <KitButton variant="primary" @click="addRoot">
+          {{ translate(uiLang, 'apps.add') }}
+        </KitButton>
+      </template>
+    </KitModal>
 
     <!-- New entry -->
-    <v-dialog v-model="newOpen" width="560">
-      <v-card v-if="newForm">
-        <v-card-title>{{ translate(uiLang, 'apps.addEntryTitle') }}</v-card-title>
-        <v-card-text class="d-flex flex-column ga-3">
-          <v-select
-            v-model="newForm.root"
-            :items="roots.map((r) => r.path)"
-            :label="translate(uiLang, 'apps.storeDir')"
-            variant="outlined"
-            density="compact"
-            hide-details
+    <KitModal v-model="newOpen" :max-width="580" :title="translate(uiLang, 'apps.addEntryTitle')">
+      <div v-if="newForm" class="d-flex flex-column ga-3">
+        <KitSelect
+          v-model="newForm.root"
+          size="sm"
+          :items="roots.map((r) => r.path)"
+          :label="translate(uiLang, 'apps.storeDir')"
+        />
+        <KitTextField v-model="newForm.name" size="sm" :label="translate(uiLang, 'apps.name')" />
+        <KitTextField v-model="newForm.id" size="sm" :label="translate(uiLang, 'apps.idAuto')" />
+        <KitTextField v-model="newForm.path" size="sm" :label="translate(uiLang, 'apps.path')">
+          <template #append>
+            <KitButton
+              icon-only
+              size="sm"
+              variant="ghost"
+              icon="mdi-folder-open"
+              :title="translate(uiLang, 'apps.selectPath')"
+              @click="browseNewPath"
+            />
+          </template>
+        </KitTextField>
+        <KitTextField
+          v-model="newForm.description"
+          size="sm"
+          :label="translate(uiLang, 'apps.description')"
+        />
+        <KitTextField v-model="newForm.icon" size="sm" :label="translate(uiLang, 'apps.icon')">
+          <template #append>
+            <KitButton
+              icon-only
+              size="sm"
+              variant="ghost"
+              icon="mdi-folder-image"
+              :title="translate(uiLang, 'apps.selectIcon')"
+              @click="browseNewIcon"
+            />
+          </template>
+        </KitTextField>
+        <KitGrid :min-col="200" :gap="10">
+          <KitSelect
+            v-model="newForm.execType"
+            size="sm"
+            :items="EXEC_TYPES"
+            :label="translate(uiLang, 'apps.execType')"
           />
-          <v-text-field
-            v-model="newForm.name"
-            :label="translate(uiLang, 'apps.name')"
-            variant="outlined"
-            density="compact"
-            hide-details
+          <KitSelect
+            v-model="newForm.risk"
+            size="sm"
+            :items="['low', 'medium', 'high']"
+            :label="translate(uiLang, 'apps.risk')"
           />
-          <v-text-field
-            v-model="newForm.id"
-            :label="translate(uiLang, 'apps.idAuto')"
-            variant="outlined"
-            density="compact"
-            hide-details
-          />
-          <v-text-field
-            v-model="newForm.path"
-            :label="translate(uiLang, 'apps.path')"
-            variant="outlined"
-            density="compact"
-            hide-details
-          >
-            <template #append-inner>
-              <v-btn
-                icon
-                variant="text"
-                size="small"
-                :title="translate(uiLang, 'apps.selectPath')"
-                @click="browseNewPath"
-              >
-                <v-icon>mdi-folder-open</v-icon>
-              </v-btn>
-            </template>
-          </v-text-field>
-          <v-text-field
-            v-model="newForm.description"
-            :label="translate(uiLang, 'apps.description')"
-            variant="outlined"
-            density="compact"
-            hide-details
-          />
-          <v-text-field
-            v-model="newForm.icon"
-            :label="translate(uiLang, 'apps.icon')"
-            variant="outlined"
-            density="compact"
-            hide-details
-          >
-            <template #append-inner>
-              <v-btn
-                icon
-                variant="text"
-                size="small"
-                :title="translate(uiLang, 'apps.selectIcon')"
-                @click="browseNewIcon"
-              >
-                <v-icon>mdi-folder-image</v-icon>
-              </v-btn>
-            </template>
-          </v-text-field>
-          <v-row dense>
-            <v-col cols="6">
-              <v-select
-                v-model="newForm.execType"
-                :items="EXEC_TYPES"
-                :label="translate(uiLang, 'apps.execType')"
-                variant="outlined"
-                density="compact"
-                hide-details
+        </KitGrid>
+        <KitTextField
+          v-model="newForm.execCommand"
+          size="sm"
+          :label="translate(uiLang, 'apps.command')"
+        />
+        <div class="d-flex flex-wrap align-center ga-4">
+          <KitSwitch v-model="newForm.terminal" :label="translate(uiLang, 'apps.terminal')" />
+          <KitSwitch v-model="newForm.background" :label="translate(uiLang, 'apps.background')" />
+          <KitCheckbox v-model="newForm.createDir" :label="translate(uiLang, 'apps.createDir')" />
+        </div>
+        <details class="multilang-details">
+          <summary class="multilang-summary">{{ translate(uiLang, 'apps.multilang') }}</summary>
+          <div class="d-flex flex-column ga-3 mt-2">
+            <div
+              v-for="lang in availableLanguages"
+              :key="lang.code"
+              class="d-flex flex-column ga-2"
+            >
+              <KitCaption class="font-weight-medium">{{ lang.label }}</KitCaption>
+              <KitTextField
+                size="sm"
+                :model-value="newForm.localized[lang.code]?.name ?? ''"
+                :label="translate(uiLang, 'apps.name')"
+                @update:model-value="setLocalized(newForm, lang.code, 'name', $event)"
               />
-            </v-col>
-            <v-col cols="6">
-              <v-select
-                v-model="newForm.risk"
-                :items="['low', 'medium', 'high']"
-                :label="translate(uiLang, 'apps.risk')"
-                variant="outlined"
-                density="compact"
-                hide-details
+              <KitTextField
+                size="sm"
+                :model-value="newForm.localized[lang.code]?.description ?? ''"
+                :label="translate(uiLang, 'apps.description')"
+                @update:model-value="setLocalized(newForm, lang.code, 'description', $event)"
               />
-            </v-col>
-          </v-row>
-          <v-text-field
-            v-model="newForm.execCommand"
-            :label="translate(uiLang, 'apps.command')"
-            variant="outlined"
-            density="compact"
-            hide-details
-          />
-          <v-row dense>
-            <v-col cols="6">
-              <v-switch
-                v-model="newForm.terminal"
-                :label="translate(uiLang, 'apps.terminal')"
-                density="compact"
-                hide-details
-              />
-            </v-col>
-            <v-col cols="6">
-              <v-checkbox
-                v-model="newForm.createDir"
-                :label="translate(uiLang, 'apps.createDir')"
-                density="compact"
-                hide-details
-              />
-            </v-col>
-          </v-row>
-          <v-row dense>
-            <v-col cols="6">
-              <v-switch
-                v-model="newForm.background"
-                :label="translate(uiLang, 'apps.background')"
-                density="compact"
-                hide-details
-              />
-            </v-col>
-          </v-row>
-          <v-expansion-panels variant="accordion" class="mt-2">
-            <v-expansion-panel>
-              <v-expansion-panel-title class="text-subtitle-2">
-                {{ translate(uiLang, 'apps.multilang') }}
-              </v-expansion-panel-title>
-              <v-expansion-panel-text>
-                <div v-for="lang in availableLanguages" :key="lang.code" class="mb-2">
-                  <div class="text-caption font-weight-medium mb-1">{{ lang.label }}</div>
-                  <v-text-field
-                    :model-value="newForm.localized[lang.code]?.name ?? ''"
-                    :label="translate(uiLang, 'apps.name')"
-                    variant="outlined"
-                    density="compact"
-                    hide-details
-                    class="mb-2"
-                    @update:model-value="setLocalized(newForm, lang.code, 'name', $event)"
-                  />
-                  <v-text-field
-                    :model-value="newForm.localized[lang.code]?.description ?? ''"
-                    :label="translate(uiLang, 'apps.description')"
-                    variant="outlined"
-                    density="compact"
-                    hide-details
-                    @update:model-value="setLocalized(newForm, lang.code, 'description', $event)"
-                  />
-                </div>
-              </v-expansion-panel-text>
-            </v-expansion-panel>
-          </v-expansion-panels>
-        </v-card-text>
-        <v-card-actions class="px-4 pb-4 pt-2">
-          <v-spacer />
-          <v-btn variant="text" @click="newOpen = false">{{
-            translate(uiLang, 'apps.cancel')
-          }}</v-btn>
-          <v-btn color="primary" :loading="newBusy" @click="saveNew">{{
-            translate(uiLang, 'apps.create')
-          }}</v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+            </div>
+          </div>
+        </details>
+      </div>
+      <template #footer>
+        <KitButton variant="ghost" @click="newOpen = false">
+          {{ translate(uiLang, 'apps.cancel') }}
+        </KitButton>
+        <KitButton variant="primary" :loading="newBusy" @click="saveNew">
+          {{ translate(uiLang, 'apps.create') }}
+        </KitButton>
+      </template>
+    </KitModal>
 
     <!-- Edit entry -->
-    <v-dialog v-model="editOpen" width="640">
-      <v-card v-if="form">
-        <v-card-title>{{
-          translateTemplate(uiLang, 'apps.editTitle', { name: form.name || '' })
-        }}</v-card-title>
-        <v-card-text class="d-flex flex-column ga-3">
-          <v-text-field
-            v-model="form.name"
-            :label="translate(uiLang, 'apps.name')"
-            variant="outlined"
-            density="compact"
-            hide-details
-          />
-          <v-text-field
-            v-model="form.alias"
-            :label="translate(uiLang, 'apps.alias')"
-            variant="outlined"
-            density="compact"
-            hide-details
-          />
-          <v-text-field
-            v-model="form.description"
-            :label="translate(uiLang, 'apps.description')"
-            variant="outlined"
-            density="compact"
-            hide-details
-          />
-          <div class="d-flex align-center ga-3">
-            <v-text-field
-              v-model="form.icon"
-              :label="translate(uiLang, 'apps.icon')"
-              :hint="translate(uiLang, 'apps.iconHint')"
-              persistent-hint
-              variant="outlined"
-              density="compact"
-              hide-details
-              class="flex-grow-1"
-            >
-              <template #append-inner>
-                <v-btn
-                  icon
-                  variant="text"
-                  size="small"
+    <KitModal
+      v-model="editOpen"
+      :max-width="660"
+      :title="translateTemplate(uiLang, 'apps.editTitle', { name: form?.name || '' })"
+    >
+      <div v-if="form" class="d-flex flex-column ga-3">
+        <KitTextField v-model="form.name" size="sm" :label="translate(uiLang, 'apps.name')" />
+        <KitTextField v-model="form.alias" size="sm" :label="translate(uiLang, 'apps.alias')" />
+        <KitTextField
+          v-model="form.description"
+          size="sm"
+          :label="translate(uiLang, 'apps.description')"
+        />
+        <div class="d-flex align-end ga-3">
+          <div class="flex-grow-1 min-width-0">
+            <KitTextField v-model="form.icon" size="sm" :label="translate(uiLang, 'apps.icon')">
+              <template #append>
+                <KitButton
+                  icon-only
+                  size="sm"
+                  variant="ghost"
+                  icon="mdi-folder-image"
                   :title="translate(uiLang, 'apps.selectIcon')"
                   @click="browseIcon()"
-                >
-                  <v-icon>mdi-folder-image</v-icon>
-                </v-btn>
+                />
               </template>
-            </v-text-field>
-            <v-avatar size="40" color="surface-variant" rounded="lg">
-              <AbilityIcon :icon="form.icon || null" :size="22" />
-            </v-avatar>
+            </KitTextField>
+            <KitCaption class="mt-1">{{ translate(uiLang, 'apps.iconHint') }}</KitCaption>
           </div>
-          <v-text-field
-            v-model="form.tags"
-            :label="translate(uiLang, 'apps.tags')"
-            variant="outlined"
-            density="compact"
-            hide-details
-          />
-
-          <v-divider />
-
-          <div class="text-subtitle-2">{{ translate(uiLang, 'apps.mainAction') }}</div>
-          <v-row dense>
-            <v-col cols="6">
-              <v-select
-                v-model="form.execType"
-                :items="EXEC_TYPES"
-                :label="translate(uiLang, 'apps.execType')"
-                variant="outlined"
-                density="compact"
-                hide-details
-              />
-            </v-col>
-            <v-col cols="6">
-              <v-text-field
-                v-model="form.execCwd"
-                :label="translate(uiLang, 'apps.cwd')"
-                variant="outlined"
-                density="compact"
-                hide-details
-              />
-            </v-col>
-          </v-row>
-          <v-text-field
-            v-model="form.execCommand"
-            :label="translate(uiLang, 'apps.command')"
-            variant="outlined"
-            density="compact"
-            hide-details
-          />
-          <v-row dense>
-            <v-col cols="6">
-              <v-select
-                v-model="form.risk"
-                :items="['low', 'medium', 'high']"
-                :label="translate(uiLang, 'apps.risk')"
-                variant="outlined"
-                density="compact"
-                hide-details
-              />
-            </v-col>
-            <v-col cols="6">
-              <v-text-field
-                v-model="form.note"
-                :label="translate(uiLang, 'apps.riskNote')"
-                variant="outlined"
-                density="compact"
-                hide-details
-              />
-            </v-col>
-          </v-row>
-          <v-row dense>
-            <v-col cols="6">
-              <v-switch
-                v-model="form.terminal"
-                :label="translate(uiLang, 'apps.terminal')"
-                density="compact"
-                hide-details
-              />
-            </v-col>
-            <v-col cols="6">
-              <v-switch
-                v-model="form.background"
-                :label="translate(uiLang, 'apps.background')"
-                density="compact"
-                hide-details
-              />
-            </v-col>
-          </v-row>
-          <v-row dense>
-            <v-col cols="6">
-              <v-switch
-                v-model="form.rootFlag"
-                :label="translate(uiLang, 'apps.rootRun')"
-                density="compact"
-                hide-details
-              />
-            </v-col>
-          </v-row>
-
-          <v-divider />
-
-          <div class="d-flex align-center justify-space-between">
-            <div class="text-subtitle-2">{{ translate(uiLang, 'apps.transformerSection') }}</div>
-            <v-switch
-              v-model="form.transformerDisplay"
-              :label="translate(uiLang, 'apps.transformerToggle')"
-              density="compact"
-              hide-details
-              color="primary"
-            />
+          <div class="app-avatar">
+            <AbilityIcon :icon="form.icon || null" :size="22" />
           </div>
-          <v-textarea
-            v-model="form.transformer"
-            :label="translate(uiLang, 'apps.transformerInput')"
-            :hint="translate(uiLang, 'apps.transformerHint')"
-            persistent-hint
-            variant="outlined"
-            rows="3"
-            auto-grow
-            class="font-mono"
+        </div>
+        <KitTextField v-model="form.tags" size="sm" :label="translate(uiLang, 'apps.tags')" />
+
+        <KitDivider />
+
+        <KitTitle level="sub">{{ translate(uiLang, 'apps.mainAction') }}</KitTitle>
+        <KitGrid :min-col="200" :gap="10">
+          <KitSelect
+            v-model="form.execType"
+            size="sm"
+            :items="EXEC_TYPES"
+            :label="translate(uiLang, 'apps.execType')"
           />
+          <KitTextField v-model="form.execCwd" size="sm" :label="translate(uiLang, 'apps.cwd')" />
+        </KitGrid>
+        <KitTextField
+          v-model="form.execCommand"
+          size="sm"
+          :label="translate(uiLang, 'apps.command')"
+        />
+        <KitGrid :min-col="200" :gap="10">
+          <KitSelect
+            v-model="form.risk"
+            size="sm"
+            :items="['low', 'medium', 'high']"
+            :label="translate(uiLang, 'apps.risk')"
+          />
+          <KitTextField v-model="form.note" size="sm" :label="translate(uiLang, 'apps.riskNote')" />
+        </KitGrid>
+        <div class="d-flex flex-wrap ga-4">
+          <KitSwitch v-model="form.terminal" :label="translate(uiLang, 'apps.terminal')" />
+          <KitSwitch v-model="form.background" :label="translate(uiLang, 'apps.background')" />
+          <KitSwitch v-model="form.rootFlag" :label="translate(uiLang, 'apps.rootRun')" />
+        </div>
 
-          <v-divider />
+        <KitDivider />
 
-          <div class="d-flex align-center justify-space-between">
-            <div class="text-subtitle-2">{{ translate(uiLang, 'apps.actionsSection') }}</div>
-            <v-btn variant="tonal" prepend-icon="mdi-plus" @click="addActionRow">
-              {{ translate(uiLang, 'apps.addAction') }}
-            </v-btn>
-          </div>
-          <v-card
-            v-for="(a, i) in form.actions"
-            :key="a.id || i"
-            variant="outlined"
-            class="pa-2 action-editor"
-          >
-            <div class="d-flex align-center ga-2">
-              <v-text-field
+        <div class="d-flex align-center justify-space-between ga-2 flex-wrap">
+          <KitTitle level="sub">{{ translate(uiLang, 'apps.transformerSection') }}</KitTitle>
+          <KitSwitch
+            v-model="form.transformerDisplay"
+            :label="translate(uiLang, 'apps.transformerToggle')"
+          />
+        </div>
+        <KitTextarea
+          v-model="form.transformer"
+          mono
+          :rows="3"
+          :label="translate(uiLang, 'apps.transformerInput')"
+        />
+        <KitCaption>{{ translate(uiLang, 'apps.transformerHint') }}</KitCaption>
+
+        <KitDivider />
+
+        <div class="d-flex align-center justify-space-between ga-2 flex-wrap">
+          <KitTitle level="sub">{{ translate(uiLang, 'apps.actionsSection') }}</KitTitle>
+          <KitButton variant="secondary" size="sm" icon="mdi-plus" @click="addActionRow">
+            {{ translate(uiLang, 'apps.addAction') }}
+          </KitButton>
+        </div>
+        <KitCard
+          v-for="(a, i) in form.actions"
+          :key="a.id || i"
+          variant="subtle"
+          padding="sm"
+          class="action-editor"
+        >
+          <div class="d-flex flex-column ga-2">
+            <div class="d-flex align-end ga-2 flex-wrap">
+              <KitTextField
                 v-model="a.id"
+                size="sm"
                 :label="translate(uiLang, 'apps.actionId')"
-                variant="outlined"
-                density="compact"
-                hide-details
-                class="flex-grow-1"
+                class="flex-grow-1 action-field"
               />
-              <v-text-field
+              <KitTextField
                 v-model="a.name"
+                size="sm"
                 :label="translate(uiLang, 'apps.actionName')"
-                variant="outlined"
-                density="compact"
-                hide-details
-                class="flex-grow-1"
+                class="flex-grow-1 action-field"
               />
-              <v-text-field
+              <KitTextField
                 v-model="a.icon"
+                size="sm"
                 :label="translate(uiLang, 'apps.actionIcon')"
-                variant="outlined"
-                density="compact"
-                hide-details
-                class="flex-grow-1"
+                class="flex-grow-1 action-field"
               >
-                <template #append-inner>
-                  <v-btn
-                    icon
-                    variant="text"
-                    size="small"
+                <template #append>
+                  <KitButton
+                    icon-only
+                    size="sm"
+                    variant="ghost"
+                    icon="mdi-folder-image"
                     :title="translate(uiLang, 'apps.selectIcon')"
                     @click="browseIcon(i)"
-                  >
-                    <v-icon>mdi-folder-image</v-icon>
-                  </v-btn>
+                  />
                 </template>
-              </v-text-field>
-              <v-btn icon variant="text" color="error" @click="removeActionRow(i)">
-                <v-icon>mdi-delete</v-icon>
-              </v-btn>
+              </KitTextField>
+              <KitButton
+                icon-only
+                size="sm"
+                variant="danger"
+                icon="mdi-delete"
+                @click="removeActionRow(i)"
+              />
             </div>
-            <v-row dense class="mt-2">
-              <v-col cols="4">
-                <v-select
-                  v-model="a.execType"
-                  :items="EXEC_TYPES"
-                  :label="translate(uiLang, 'apps.actionExecType')"
-                  variant="outlined"
-                  density="compact"
-                  hide-details
-                />
-              </v-col>
-              <v-col cols="8">
-                <v-text-field
-                  v-model="a.execCommand"
-                  :label="translate(uiLang, 'apps.actionCommand')"
-                  variant="outlined"
-                  density="compact"
-                  hide-details
-                />
-              </v-col>
-            </v-row>
-            <v-row dense class="mt-2" align="center">
-              <v-col cols="3">
-                <v-text-field
-                  v-model="a.execCwd"
-                  :label="translate(uiLang, 'apps.actionCwd')"
-                  variant="outlined"
-                  density="compact"
-                  hide-details
-                />
-              </v-col>
-              <v-col cols="3">
-                <v-select
-                  v-model="a.risk"
-                  :items="['low', 'medium', 'high']"
-                  :label="translate(uiLang, 'apps.actionRisk')"
-                  variant="outlined"
-                  density="compact"
-                  hide-details
-                />
-              </v-col>
-              <v-col cols="2">
-                <v-switch
-                  v-model="a.terminal"
-                  :label="translate(uiLang, 'apps.actionTerminal')"
-                  density="compact"
-                  hide-details
-                />
-              </v-col>
-              <v-col cols="2">
-                <v-switch
-                  v-model="a.background"
-                  :label="translate(uiLang, 'apps.actionBackground')"
-                  density="compact"
-                  hide-details
-                />
-              </v-col>
-              <v-col cols="2">
-                <v-switch
-                  v-model="a.rootFlag"
-                  :label="translate(uiLang, 'apps.actionRoot')"
-                  density="compact"
-                  hide-details
-                />
-              </v-col>
-            </v-row>
-            <v-textarea
+            <KitGrid :min-col="180" :gap="8">
+              <KitSelect
+                v-model="a.execType"
+                size="sm"
+                :items="EXEC_TYPES"
+                :label="translate(uiLang, 'apps.actionExecType')"
+              />
+              <KitTextField
+                v-model="a.execCommand"
+                size="sm"
+                :label="translate(uiLang, 'apps.actionCommand')"
+              />
+              <KitTextField
+                v-model="a.execCwd"
+                size="sm"
+                :label="translate(uiLang, 'apps.actionCwd')"
+              />
+              <KitSelect
+                v-model="a.risk"
+                size="sm"
+                :items="['low', 'medium', 'high']"
+                :label="translate(uiLang, 'apps.actionRisk')"
+              />
+            </KitGrid>
+            <div class="d-flex flex-wrap ga-4">
+              <KitSwitch v-model="a.terminal" :label="translate(uiLang, 'apps.actionTerminal')" />
+              <KitSwitch
+                v-model="a.background"
+                :label="translate(uiLang, 'apps.actionBackground')"
+              />
+              <KitSwitch v-model="a.rootFlag" :label="translate(uiLang, 'apps.actionRoot')" />
+            </div>
+            <KitTextarea
               v-model="a.stepsText"
+              :rows="2"
               :label="translate(uiLang, 'apps.actionSteps')"
-              variant="outlined"
-              rows="2"
-              auto-grow
-              hide-details
-              class="mt-2"
             />
-          </v-card>
-          <div v-if="form.actions.length === 0" class="text-caption on-surface-variant">
-            {{ translate(uiLang, 'apps.noActions') }}
           </div>
-          <v-expansion-panels variant="accordion" class="mt-2">
-            <v-expansion-panel>
-              <v-expansion-panel-title class="text-subtitle-2">
-                {{ translate(uiLang, 'apps.multilang') }}
-              </v-expansion-panel-title>
-              <v-expansion-panel-text>
-                <div v-for="lang in availableLanguages" :key="lang.code" class="mb-2">
-                  <div class="text-caption font-weight-medium mb-1">{{ lang.label }}</div>
-                  <v-text-field
-                    :model-value="form.localized[lang.code]?.name ?? ''"
-                    :label="translate(uiLang, 'apps.name')"
-                    variant="outlined"
-                    density="compact"
-                    hide-details
-                    class="mb-2"
-                    @update:model-value="setLocalized(form, lang.code, 'name', $event)"
-                  />
-                  <v-text-field
-                    :model-value="form.localized[lang.code]?.description ?? ''"
-                    :label="translate(uiLang, 'apps.description')"
-                    variant="outlined"
-                    density="compact"
-                    hide-details
-                    @update:model-value="setLocalized(form, lang.code, 'description', $event)"
-                  />
-                </div>
-              </v-expansion-panel-text>
-            </v-expansion-panel>
-          </v-expansion-panels>
-        </v-card-text>
-        <v-card-actions class="px-4 pb-4 pt-2">
-          <v-btn color="error" variant="text" prepend-icon="mdi-delete" @click="deleteEntry">
+        </KitCard>
+        <KitCaption v-if="form.actions.length === 0">
+          {{ translate(uiLang, 'apps.noActions') }}
+        </KitCaption>
+        <details class="multilang-details">
+          <summary class="multilang-summary">{{ translate(uiLang, 'apps.multilang') }}</summary>
+          <div class="d-flex flex-column ga-3 mt-2">
+            <div
+              v-for="lang in availableLanguages"
+              :key="lang.code"
+              class="d-flex flex-column ga-2"
+            >
+              <KitCaption class="font-weight-medium">{{ lang.label }}</KitCaption>
+              <KitTextField
+                size="sm"
+                :model-value="form.localized[lang.code]?.name ?? ''"
+                :label="translate(uiLang, 'apps.name')"
+                @update:model-value="setLocalized(form, lang.code, 'name', $event)"
+              />
+              <KitTextField
+                size="sm"
+                :model-value="form.localized[lang.code]?.description ?? ''"
+                :label="translate(uiLang, 'apps.description')"
+                @update:model-value="setLocalized(form, lang.code, 'description', $event)"
+              />
+            </div>
+          </div>
+        </details>
+      </div>
+      <template #footer>
+        <div class="d-flex align-center justify-space-between w-100 ga-2 flex-wrap">
+          <KitButton variant="danger" icon="mdi-delete" @click="deleteEntry">
             {{ translate(uiLang, 'apps.delete') }}
-          </v-btn>
-          <v-spacer />
-          <v-btn variant="text" @click="editOpen = false">{{
-            translate(uiLang, 'apps.cancel')
-          }}</v-btn>
-          <v-btn color="primary" :loading="editBusy" @click="saveEdit">{{
-            translate(uiLang, 'apps.save')
-          }}</v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+          </KitButton>
+          <div class="d-flex align-center ga-2">
+            <KitButton variant="ghost" @click="editOpen = false">
+              {{ translate(uiLang, 'apps.cancel') }}
+            </KitButton>
+            <KitButton variant="primary" :loading="editBusy" @click="saveEdit">
+              {{ translate(uiLang, 'apps.save') }}
+            </KitButton>
+          </div>
+        </div>
+      </template>
+    </KitModal>
 
     <!-- Confirm-before-launch dialog -->
-    <v-dialog v-model="confirmOpen" width="480">
-      <v-card rounded="lg">
-        <v-card-title class="d-flex align-center ga-2 text-subtitle-1">
-          <v-icon color="warning">mdi-shield-alert-outline</v-icon>
-          {{ translateTemplate(uiLang, 'confirm.title', { name: pendingTitle }) }}
-        </v-card-title>
-        <v-card-text>
-          <v-alert
-            v-if="pendingLaunch?.entry.security?.auto_note || pendingLaunch?.entry.security?.note"
-            :type="pendingRisk === 'high' ? 'error' : 'warning'"
-            variant="tonal"
-            class="mb-3"
-            density="compact"
-          >
-            <template v-if="pendingLaunch?.entry.security?.auto_note">
-              {{ translate(uiLang, 'confirm.detected') }}
-              {{ pendingLaunch.entry.security.auto_note }}
-            </template>
-            <template v-if="pendingLaunch?.entry.security?.note">
-              <div>
-                {{ translate(uiLang, 'confirm.note') }} {{ pendingLaunch.entry.security.note }}
-              </div>
-            </template>
-          </v-alert>
-          <div class="text-body-2 mb-2">
-            {{ translateTemplate(uiLang, 'confirm.aboutToLaunch', { name: pendingTitle }) }}
-            <v-chip
-              size="x-small"
-              :color="pendingRisk === 'high' ? 'error' : 'warning'"
-              variant="tonal"
-              class="ml-1"
-            >
-              {{ pendingRisk }}
-            </v-chip>
+    <KitModal
+      v-model="confirmOpen"
+      :max-width="480"
+      icon="mdi-shield-alert-outline"
+      :title="translateTemplate(uiLang, 'confirm.title', { name: pendingTitle })"
+    >
+      <div class="d-flex flex-column ga-3">
+        <KitAlert
+          v-if="pendingLaunch?.entry.security?.auto_note || pendingLaunch?.entry.security?.note"
+          :tone="pendingRisk === 'high' ? 'error' : 'warning'"
+        >
+          <template v-if="pendingLaunch?.entry.security?.auto_note">
+            {{ translate(uiLang, 'confirm.detected') }}
+            {{ pendingLaunch.entry.security.auto_note }}
+          </template>
+          <div v-if="pendingLaunch?.entry.security?.note">
+            {{ translate(uiLang, 'confirm.note') }} {{ pendingLaunch.entry.security.note }}
           </div>
-          <v-checkbox
-            v-model="ackNow"
-            :label="translate(uiLang, 'confirm.ack')"
-            density="compact"
-            hide-details
-          />
-        </v-card-text>
-        <v-card-actions class="px-4 pb-4 pt-2">
-          <v-spacer />
-          <v-btn variant="text" @click="confirmOpen = false">{{
-            translate(uiLang, 'confirm.cancel')
-          }}</v-btn>
-          <v-btn color="primary" @click="doLaunch">{{ translate(uiLang, 'confirm.launch') }}</v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+        </KitAlert>
+        <KitProse class="d-flex align-center ga-2 flex-wrap">
+          <span>{{
+            translateTemplate(uiLang, 'confirm.aboutToLaunch', { name: pendingTitle })
+          }}</span>
+          <KitChip size="inline" :tone="pendingRisk === 'high' ? 'error' : 'warning'">
+            {{ pendingRisk }}
+          </KitChip>
+        </KitProse>
+        <KitCheckbox v-model="ackNow" :label="translate(uiLang, 'confirm.ack')" />
+      </div>
+      <template #footer>
+        <KitButton variant="ghost" @click="confirmOpen = false">
+          {{ translate(uiLang, 'confirm.cancel') }}
+        </KitButton>
+        <KitButton variant="primary" @click="doLaunch">
+          {{ translate(uiLang, 'confirm.launch') }}
+        </KitButton>
+      </template>
+    </KitModal>
 
     <!-- Live output transformer modal -->
     <TransformerModal v-model="transformerOpen" :entry="transformerEntry" :pid="transformerPid" />
-  </div>
+  </KitPage>
 </template>
 
 <style scoped>
@@ -1475,25 +1258,38 @@ defineExpose({ toMarkdown, onActivate })
 .min-width-0 {
   min-width: 0;
 }
+.apps-search {
+  width: 240px;
+  max-width: 100%;
+}
 .app-card {
   min-height: 168px;
-  display: flex;
-  flex-direction: column;
 }
-.app-card .v-card-actions {
-  margin-top: auto;
+.app-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--kit-radius-md);
+  background: rgba(var(--v-theme-surface-variant), 0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 .action-editor {
   border-style: dashed;
 }
-
-/* Narrow screens (≤720px): the heading and its two text buttons share one
-   unbounded row — wrap so the buttons drop below the title instead of
-   squashing it to a couple of characters. */
-@media (max-width: 720px) {
-  .apps-head {
-    flex-wrap: wrap;
-    row-gap: 8px;
-  }
+.action-field {
+  min-width: 120px;
+}
+.multilang-details {
+  border: 1px solid var(--kit-control-border);
+  border-radius: var(--kit-radius-md);
+  padding: 10px 12px;
+}
+.multilang-summary {
+  cursor: pointer;
+  font-size: var(--kit-text-body);
+  font-weight: 500;
+  color: rgb(var(--v-theme-on-surface));
 }
 </style>
