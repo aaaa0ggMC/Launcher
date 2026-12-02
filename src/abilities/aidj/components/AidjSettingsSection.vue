@@ -5,6 +5,23 @@ import { DEFAULT_PERSONA, DEFAULT_LYRICS_CFG, LEGACY_DEFAULT_PERSONAS } from '..
 import { DEFAULT_LOOP_POLICY, type LoopPolicy } from '../loop/policy'
 import AgentModelsPanel from './AgentModelsPanel.vue'
 import { translate, translateTemplate } from '../../../main/ui/i18n'
+import {
+  KitAlert,
+  KitButton,
+  KitCard,
+  KitChip,
+  KitDivider,
+  KitGrid,
+  KitHint,
+  KitModal,
+  KitSection,
+  KitSelect,
+  KitSlider,
+  KitSwitch,
+  KitTabs,
+  KitTextarea,
+  KitTextField
+} from '@ui/kit'
 
 defineOptions({ name: 'cockpit-aidj-settings' })
 
@@ -715,6 +732,18 @@ function resetDj(): void {
   extraRules.value = ['']
 }
 
+const openToolGroup = ref<string | null>(null)
+function toggleToolGroup(id: string): void {
+  openToolGroup.value = openToolGroup.value === id ? null : id
+}
+function onSetImportTab(val: string): void {
+  importTab.value = val === 'text' ? 'text' : 'file'
+}
+function toNum(v: string, fallback: number): number {
+  const n = Number(v)
+  return Number.isFinite(n) ? n : fallback
+}
+
 /** Deep export: core AI DJ configuration (API key masked). */
 defineExpose({
   toMarkdown: (): string => {
@@ -750,264 +779,223 @@ defineExpose({
 </script>
 
 <template>
-  <v-card rounded="lg" variant="tonal" class="card-fill">
-    <v-card-title>
-      <v-icon start>mdi-radio-tower</v-icon>
-      AI DJ
-    </v-card-title>
-
-    <v-divider />
-
-    <v-card-text class="d-flex flex-column ga-4 py-4">
+  <KitSection icon="mdi-radio-tower" title="AI DJ" variant="card" class="card-fill">
+    <div class="d-flex flex-column ga-4">
       <div>
         <div class="text-subtitle-2 mb-2">{{ t('aidj.settings.api_config', 'API 配置') }}</div>
-        <v-row dense>
-          <v-col cols="12" md="6">
-            <v-text-field
-              v-model="baseUrl"
-              :label="t('aidj.settings.api_url', 'API 地址')"
-              placeholder="http://localhost:1145/v1"
-              hide-details
-              density="compact"
-              variant="outlined"
-            />
-          </v-col>
-          <v-col cols="12" md="6">
-            <v-text-field
-              v-model="apiKey"
-              v-agent-forbidden
-              :label="t('aidj.settings.api_key', 'API 密钥')"
-              :placeholder="
-                apiKeySet
-                  ? t('aidj.settings.key_set_ph', '已设置（加密保存，不回显）— 输入新值即替换')
-                  : ''
-              "
-              persistent-placeholder
-              type="password"
-              autocomplete="off"
-              hide-details
-              density="compact"
-              variant="outlined"
-            >
-              <template v-if="apiKeySet" #append-inner>
-                <v-btn
-                  icon
-                  size="small"
-                  variant="text"
-                  :title="t('aidj.settings.key_clear', '清除已保存的密钥')"
-                  :aria-label="t('aidj.settings.key_clear', '清除已保存的密钥')"
-                  @click="clearApiKey"
-                >
-                  <v-icon size="16">mdi-key-remove</v-icon>
-                </v-btn>
-              </template>
-            </v-text-field>
-          </v-col>
-        </v-row>
+        <KitGrid :min-col="240">
+          <KitTextField
+            v-model="baseUrl"
+            size="sm"
+            :label="t('aidj.settings.api_url', 'API 地址')"
+            placeholder="http://localhost:1145/v1"
+          />
+          <KitTextField
+            v-model="apiKey"
+            v-agent-forbidden
+            size="sm"
+            :label="t('aidj.settings.api_key', 'API 密钥')"
+            :placeholder="
+              apiKeySet
+                ? t('aidj.settings.key_set_ph', '已设置（加密保存，不回显）— 输入新值即替换')
+                : ''
+            "
+            type="password"
+            autocomplete="off"
+          >
+            <template v-if="apiKeySet" #append>
+              <KitButton
+                icon-only
+                size="sm"
+                variant="ghost"
+                icon="mdi-key-remove"
+                :title="t('aidj.settings.key_clear', '清除已保存的密钥')"
+                :aria-label="t('aidj.settings.key_clear', '清除已保存的密钥')"
+                @click="clearApiKey"
+              />
+            </template>
+          </KitTextField>
+        </KitGrid>
       </div>
 
-      <v-divider />
+      <KitDivider />
 
       <div>
         <div class="text-subtitle-2 mb-1">{{ t('aidj.settings.ai_models', 'AI 模型') }}</div>
-        <div class="text-caption text-medium-emphasis mb-3">
+        <KitHint class="mb-3">
           {{
             t(
               'aidj.models.caption',
               '模型细则：可为每种 Agent 单独指定模型，留空则跟随默认模型。修改即时保存，下一批生效。'
             )
           }}
-        </div>
+        </KitHint>
         <AgentModelsPanel />
       </div>
 
-      <v-divider />
+      <KitDivider />
 
       <div>
         <div class="text-subtitle-2 mb-2">
           {{ t('aidj.settings.library_player', '音乐库与播放器') }}
         </div>
-        <v-row dense>
-          <v-col cols="12" md="6">
-            <v-text-field
-              v-model="ncmBaseUrl"
-              :label="t('aidj.settings.ncm_url', 'NCM API 地址')"
-              placeholder="http://localhost:3000"
-              :disabled="ncmMode === 'builtin'"
-              hide-details
-              density="compact"
-              variant="outlined"
-            />
-          </v-col>
-          <v-col cols="12" md="6">
-            <v-select
-              v-model="ncmMode"
+        <KitGrid :min-col="240">
+          <KitTextField
+            v-model="ncmBaseUrl"
+            size="sm"
+            :label="t('aidj.settings.ncm_url', 'NCM API 地址')"
+            placeholder="http://localhost:3000"
+            :disabled="ncmMode === 'builtin'"
+          />
+          <div>
+            <KitSelect
+              :model-value="ncmMode"
               :items="ncmModeItems"
+              size="sm"
               :label="t('aidj.settings.ncm_mode', '歌词来源')"
-              :hint="
+              @update:model-value="ncmMode = ($event as typeof ncmMode) || 'auto'"
+            />
+            <KitHint class="mt-1">
+              {{
                 t(
                   'aidj.settings.ncm_mode_hint',
                   'auto：外部服务优先，不可达时用内置；内置为进程内直连网易'
                 )
-              "
-              persistent-hint
-              hide-details
-              density="compact"
-              variant="outlined"
-            />
-          </v-col>
-        </v-row>
-        <v-row dense class="mt-2">
-          <v-col cols="12">
-            <div
-              class="d-flex align-center justify-space-between flex-wrap ga-2 pa-2 rounded border"
-            >
-              <div>
-                <div class="text-body-2 font-weight-medium">
-                  {{ t('aidj.settings.ncm_builtin_auth', '网易云内置直连授权') }}
-                  <v-chip
-                    size="small"
-                    :color="ncmApproved ? 'success' : 'warning'"
-                    variant="tonal"
-                    class="ml-2"
-                  >
-                    {{
-                      ncmApproved
-                        ? t('aidj.settings.approved', '已授权')
-                        : t('aidj.settings.unapproved_external_only', '未授权（仅外部服务）')
-                    }}
-                  </v-chip>
-                </div>
-                <div class="text-caption text-medium-emphasis mt-1">
+              }}
+            </KitHint>
+          </div>
+        </KitGrid>
+
+        <KitCard variant="subtle" padding="sm" class="mt-3">
+          <div class="d-flex align-center justify-space-between flex-wrap ga-2">
+            <div>
+              <div class="d-flex align-center ga-2 flex-wrap text-body-2 font-weight-medium">
+                <span>{{ t('aidj.settings.ncm_builtin_auth', '网易云内置直连授权') }}</span>
+                <KitChip size="inline" :tone="ncmApproved ? 'success' : 'warning'">
                   {{
                     ncmApproved
-                      ? t(
-                          'aidj.settings.ncm_approved_hint',
-                          '已签署免责声明，已解锁内置直连网易云 API 选项'
-                        )
-                      : t(
-                          'aidj.settings.ncm_unapproved_hint',
-                          '未签署免责声明：禁止内置抓取，歌词来源仅限外部服务地址'
-                        )
+                      ? t('aidj.settings.approved', '已授权')
+                      : t('aidj.settings.unapproved_external_only', '未授权（仅外部服务）')
                   }}
-                </div>
+                </KitChip>
               </div>
-              <div>
-                <v-btn
-                  v-if="!ncmApproved"
-                  color="primary"
-                  variant="tonal"
-                  prepend-icon="mdi-shield-check-outline"
-                  @click="ncmDialog = true"
-                >
-                  {{ t('aidj.settings.agree_and_enable', '签署免责并启用') }}
-                </v-btn>
-                <v-btn
-                  v-else
-                  color="error"
-                  variant="text"
-                  prepend-icon="mdi-shield-off-outline"
-                  @click="revokeNcmApproval"
-                >
-                  {{ t('aidj.settings.revoke_approval', '撤销授权') }}
-                </v-btn>
+              <div class="text-caption text-medium-emphasis mt-1">
+                {{
+                  ncmApproved
+                    ? t(
+                        'aidj.settings.ncm_approved_hint',
+                        '已签署免责声明，已解锁内置直连网易云 API 选项'
+                      )
+                    : t(
+                        'aidj.settings.ncm_unapproved_hint',
+                        '未签署免责声明：禁止内置抓取，歌词来源仅限外部服务地址'
+                      )
+                }}
               </div>
             </div>
-          </v-col>
-        </v-row>
-        <v-row dense class="mt-2">
-          <v-col cols="12" md="6">
-            <v-text-field
-              v-model="dbusTarget"
-              :label="t('aidj.settings.dbus_target', 'DBus 播放器目标')"
-              placeholder="vlc"
-              hide-details
-              density="compact"
-              variant="outlined"
-            />
-          </v-col>
-          <v-col cols="12" md="6">
-            <v-text-field
+            <div>
+              <KitButton
+                v-if="!ncmApproved"
+                variant="tonal"
+                icon="mdi-shield-check-outline"
+                @click="ncmDialog = true"
+              >
+                {{ t('aidj.settings.agree_and_enable', '签署免责并启用') }}
+              </KitButton>
+              <KitButton
+                v-else
+                variant="danger"
+                icon="mdi-shield-off-outline"
+                @click="revokeNcmApproval"
+              >
+                {{ t('aidj.settings.revoke_approval', '撤销授权') }}
+              </KitButton>
+            </div>
+          </div>
+        </KitCard>
+
+        <KitGrid :min-col="240" class="mt-3">
+          <KitTextField
+            v-model="dbusTarget"
+            size="sm"
+            :label="t('aidj.settings.dbus_target', 'DBus 播放器目标')"
+            placeholder="vlc"
+          />
+          <div>
+            <KitTextField
               v-model="startFromNowTemplate"
+              size="sm"
               :label="t('aidj.settings.start_from_now_template', '“从此刻开始”提示词模板')"
               placeholder="从 {info} 开始"
-              :hint="
+            />
+            <KitHint class="mt-1">
+              {{
                 t(
                   'aidj.settings.start_from_now_hint',
                   '自动 /persist 提示词格式，支持 {info}、{track}、{artist}、{album}'
                 )
-              "
-              persistent-hint
-              density="compact"
-              variant="outlined"
-            />
-          </v-col>
-        </v-row>
-        <v-row dense class="mt-2">
-          <v-col cols="12" md="6">
-            <v-select
-              v-model="playerMode"
+              }}
+            </KitHint>
+          </div>
+          <div>
+            <KitSelect
+              :model-value="playerMode"
               :items="playerModeItems"
+              size="sm"
               :label="t('aidj.settings.playback_backend', '播放后端')"
-              :hint="
+              @update:model-value="playerMode = ($event as typeof playerMode) || ''"
+            />
+            <KitHint class="mt-1">
+              {{
                 t(
                   'aidj.settings.backend_hint',
                   '切换会停止运行中的连续播放/持久会话；内置播放器为实验性后端'
                 )
-              "
-              persistent-hint
-              hide-details
-              density="compact"
-              variant="outlined"
-            />
-          </v-col>
-        </v-row>
+              }}
+            </KitHint>
+          </div>
+        </KitGrid>
+
         <div class="mt-3">
           <div class="text-caption text-medium-emphasis mb-2">
             {{ t('aidj.settings.music_scan_hint', '搜索目录（递归扫描目录下所有音乐文件）') }}
           </div>
           <div v-if="musicFolders.length > 0" class="d-flex flex-column ga-2 rules-list">
             <div v-for="(p, i) in musicFolders" :key="p" class="d-flex align-center ga-2 flex-wrap">
-              <v-text-field
+              <KitTextField
                 :model-value="p"
+                size="sm"
                 :label="tt('aidj.settings.music_folder_n', { n: i + 1 }, `音乐目录 ${i + 1}`)"
                 readonly
-                density="compact"
-                variant="outlined"
-                hide-details
                 class="flex-grow-1 rule-input"
               />
               <div class="d-flex ga-1">
-                <v-btn
-                  icon
-                  size="small"
-                  variant="flat"
+                <KitButton
+                  icon-only
+                  size="sm"
+                  variant="ghost"
+                  icon="mdi-arrow-up"
                   :disabled="i === 0"
                   :title="t('aidj.settings.move_up', '上移')"
                   @click="moveMusicFolder(i, -1)"
-                >
-                  <v-icon size="small">mdi-arrow-up</v-icon>
-                </v-btn>
-                <v-btn
-                  icon
-                  size="small"
-                  variant="flat"
+                />
+                <KitButton
+                  icon-only
+                  size="sm"
+                  variant="ghost"
+                  icon="mdi-arrow-down"
                   :disabled="i === musicFolders.length - 1"
                   :title="t('aidj.settings.move_down', '下移')"
                   @click="moveMusicFolder(i, 1)"
-                >
-                  <v-icon size="small">mdi-arrow-down</v-icon>
-                </v-btn>
-                <v-btn
-                  icon
-                  size="small"
-                  variant="flat"
-                  color="error"
+                />
+                <KitButton
+                  icon-only
+                  size="sm"
+                  variant="ghost"
+                  icon="mdi-close"
                   :title="t('aidj.settings.delete_folder', '删除该目录')"
                   @click="removeMusicFolder(p)"
-                >
-                  <v-icon size="small">mdi-close</v-icon>
-                </v-btn>
+                />
               </div>
             </div>
           </div>
@@ -1015,29 +1003,26 @@ defineExpose({
             {{ t('aidj.settings.no_music_folders', '未配置音乐目录') }}
           </div>
           <div class="d-flex align-center ga-2 mt-2 flex-wrap">
-            <v-text-field
+            <KitTextField
               v-model="musicFolderInput"
+              size="sm"
               placeholder="/home/aaaa0ggmc/Music"
-              variant="outlined"
-              density="compact"
-              hide-details
               class="flex-grow-1 rule-input"
             >
-              <template #append-inner>
-                <v-btn
-                  icon
-                  variant="text"
-                  size="small"
+              <template #append>
+                <KitButton
+                  icon-only
+                  size="sm"
+                  variant="ghost"
+                  icon="mdi-folder-open"
                   :title="t('aidj.settings.pick_dir', '选择目录')"
                   @click="pickMusicFolder"
-                >
-                  <v-icon>mdi-folder-open</v-icon>
-                </v-btn>
+                />
               </template>
-            </v-text-field>
-            <v-btn color="primary" variant="tonal" height="40" class="px-5" @click="addMusicFolder">
+            </KitTextField>
+            <KitButton variant="tonal" @click="addMusicFolder">
               {{ t('aidj.settings.add', '添加') }}
-            </v-btn>
+            </KitButton>
           </div>
         </div>
 
@@ -1056,46 +1041,40 @@ defineExpose({
               :key="p"
               class="d-flex align-center ga-2 flex-wrap"
             >
-              <v-text-field
+              <KitTextField
                 :model-value="p"
+                size="sm"
                 :label="tt('aidj.settings.lyrics_folder_n', { n: i + 1 }, `歌词目录 ${i + 1}`)"
                 readonly
-                density="compact"
-                variant="outlined"
-                hide-details
                 class="flex-grow-1 rule-input"
               />
               <div class="d-flex ga-1">
-                <v-btn
-                  icon
-                  size="small"
-                  variant="flat"
+                <KitButton
+                  icon-only
+                  size="sm"
+                  variant="ghost"
+                  icon="mdi-arrow-up"
                   :disabled="i === 0"
                   :title="t('aidj.settings.move_up', '上移')"
                   @click="moveLyricsFolder(i, -1)"
-                >
-                  <v-icon size="small">mdi-arrow-up</v-icon>
-                </v-btn>
-                <v-btn
-                  icon
-                  size="small"
-                  variant="flat"
+                />
+                <KitButton
+                  icon-only
+                  size="sm"
+                  variant="ghost"
+                  icon="mdi-arrow-down"
                   :disabled="i === lyricsFolders.length - 1"
                   :title="t('aidj.settings.move_down', '下移')"
                   @click="moveLyricsFolder(i, 1)"
-                >
-                  <v-icon size="small">mdi-arrow-down</v-icon>
-                </v-btn>
-                <v-btn
-                  icon
-                  size="small"
-                  variant="flat"
-                  color="error"
+                />
+                <KitButton
+                  icon-only
+                  size="sm"
+                  variant="ghost"
+                  icon="mdi-close"
                   :title="t('aidj.settings.delete_folder', '删除该目录')"
                   @click="removeLyricsFolder(p)"
-                >
-                  <v-icon size="small">mdi-close</v-icon>
-                </v-btn>
+                />
               </div>
             </div>
           </div>
@@ -1103,35 +1082,26 @@ defineExpose({
             {{ t('aidj.settings.no_lyrics_folders', '未配置歌词目录') }}
           </div>
           <div class="d-flex align-center ga-2 mt-2 flex-wrap">
-            <v-text-field
+            <KitTextField
               v-model="lyricsFolderInput"
+              size="sm"
               placeholder="/home/aaaa0ggmc/Music/Lyrics"
-              variant="outlined"
-              density="compact"
-              hide-details
               class="flex-grow-1 rule-input"
             >
-              <template #append-inner>
-                <v-btn
-                  icon
-                  variant="text"
-                  size="small"
+              <template #append>
+                <KitButton
+                  icon-only
+                  size="sm"
+                  variant="ghost"
+                  icon="mdi-folder-open"
                   :title="t('aidj.settings.pick_dir', '选择目录')"
                   @click="pickLyricsFolder"
-                >
-                  <v-icon>mdi-folder-open</v-icon>
-                </v-btn>
+                />
               </template>
-            </v-text-field>
-            <v-btn
-              color="primary"
-              variant="tonal"
-              height="40"
-              class="px-5"
-              @click="addLyricsFolder"
-            >
+            </KitTextField>
+            <KitButton variant="tonal" @click="addLyricsFolder">
               {{ t('aidj.settings.add', '添加') }}
-            </v-btn>
+            </KitButton>
           </div>
         </div>
 
@@ -1144,433 +1114,320 @@ defineExpose({
               )
             }}
           </div>
-          <v-row dense>
-            <v-col cols="12" md="6">
-              <v-text-field
-                v-model="lyricsCfg.font_family"
-                :label="t('aidj.settings.lyrics_font', '字体')"
-                placeholder="Iansui Regular"
-                hide-details
-                density="compact"
-                variant="outlined"
-              />
-            </v-col>
-            <v-col cols="12" md="6">
-              <v-text-field
-                v-model="lyricsCfg.bg_color"
-                :label="t('aidj.settings.lyrics_bg', '背景色 (RRGGBBAA)')"
-                placeholder="00000044"
-                hide-details
-                density="compact"
-                variant="outlined"
-              />
-            </v-col>
-
-            <v-col cols="6" md="3">
-              <v-text-field
-                v-model.number="lyricsCfg.font_size"
-                :label="t('aidj.settings.lyrics_font_size', '当前行字号')"
-                type="number"
-                hide-details
-                density="compact"
-                variant="outlined"
-              />
-            </v-col>
-            <v-col cols="6" md="3">
-              <v-text-field
-                v-model.number="lyricsCfg.candidate_size"
-                :label="t('aidj.settings.lyrics_candidate_size', '候选行字号')"
-                type="number"
-                hide-details
-                density="compact"
-                variant="outlined"
-              />
-            </v-col>
-            <v-col cols="6" md="3">
-              <v-text-field
-                v-model.number="lyricsCfg.header_size"
-                :label="t('aidj.settings.lyrics_header_size', '歌名字号')"
-                type="number"
-                hide-details
-                density="compact"
-                variant="outlined"
-              />
-            </v-col>
-            <v-col cols="6" md="3">
-              <v-text-field
-                v-model.number="lyricsCfg.line_gap"
-                :label="t('aidj.settings.lyrics_line_gap', '行间距')"
-                type="number"
-                hide-details
-                density="compact"
-                variant="outlined"
-              />
-            </v-col>
-
-            <v-col cols="6" md="3">
-              <v-text-field
-                v-model="lyricsCfg.fg_color"
-                :label="t('aidj.settings.lyrics_fg', '当前行色')"
-                placeholder="EEEEFFEE"
-                hide-details
-                density="compact"
-                variant="outlined"
-              />
-            </v-col>
-            <v-col cols="6" md="3">
-              <v-text-field
-                v-model="lyricsCfg.candidate_color"
-                :label="t('aidj.settings.lyrics_candidate_color', '候选行色')"
-                placeholder="EEEEFF99"
-                hide-details
-                density="compact"
-                variant="outlined"
-              />
-            </v-col>
-            <v-col cols="6" md="3">
-              <v-text-field
-                v-model="lyricsCfg.header_color"
-                :label="t('aidj.settings.lyrics_header_color', '歌名色')"
-                placeholder="EEEEFF66"
-                hide-details
-                density="compact"
-                variant="outlined"
-              />
-            </v-col>
-            <v-col cols="6" md="3">
-              <v-text-field
-                v-model.number="lyricsCfg.shadow"
-                :label="t('aidj.settings.lyrics_shadow', '阴影 (0-1)')"
-                type="number"
-                hide-details
-                density="compact"
-                variant="outlined"
-              />
-            </v-col>
-
-            <v-col cols="6" md="3">
-              <v-text-field
-                v-model.number="lyricsCfg.current_weight"
-                :label="t('aidj.settings.lyrics_weight', '当前行字重')"
-                type="number"
-                hide-details
-                density="compact"
-                variant="outlined"
-              />
-            </v-col>
-            <v-col cols="6" md="3">
-              <v-text-field
-                v-model.number="lyricsCfg.candidate_weight"
-                :label="t('aidj.settings.lyrics_candidate_weight', '候选行字重')"
-                type="number"
-                hide-details
-                density="compact"
-                variant="outlined"
-              />
-            </v-col>
-            <v-col cols="6" md="3">
-              <v-text-field
-                v-model.number="lyricsCfg.header_weight"
-                :label="t('aidj.settings.lyrics_header_weight', '歌名字重')"
-                type="number"
-                hide-details
-                density="compact"
-                variant="outlined"
-              />
-            </v-col>
-            <v-col cols="6" md="3">
-              <v-text-field
-                v-model.number="lyricsCfg.line_height"
-                :label="t('aidj.settings.lyrics_line_height', '行高 (1.0-2.0)')"
-                type="number"
-                hide-details
-                density="compact"
-                variant="outlined"
-              />
-            </v-col>
-
-            <v-col cols="6" md="3">
-              <v-text-field
-                v-model.number="lyricsCfg.letter_spacing"
-                :label="t('aidj.settings.lyrics_letter_spacing', '字间距')"
-                type="number"
-                hide-details
-                density="compact"
-                variant="outlined"
-              />
-            </v-col>
-            <v-col cols="6" md="3">
-              <v-select
-                v-model="lyricsCfg.anchor"
-                :items="[
-                  { title: t('aidj.settings.anchor_top', '顶部'), value: 'top' },
-                  { title: t('aidj.settings.anchor_center', '居中'), value: 'center' },
-                  { title: t('aidj.settings.anchor_bottom', '底部'), value: 'bottom' }
-                ]"
-                :label="t('aidj.settings.lyrics_anchor', '窗口位置')"
-                hide-details
-                density="compact"
-                variant="outlined"
-              />
-            </v-col>
-            <v-col cols="4" md="2">
-              <v-text-field
-                v-model.number="lyricsCfg.width"
-                :label="t('aidj.settings.lyrics_width', '初始宽度')"
-                type="number"
-                hide-details
-                density="compact"
-                variant="outlined"
-              />
-            </v-col>
-            <v-col cols="4" md="2">
-              <v-text-field
-                v-model.number="lyricsCfg.margin"
-                :label="t('aidj.settings.lyrics_margin', '边距')"
-                type="number"
-                hide-details
-                density="compact"
-                variant="outlined"
-              />
-            </v-col>
-            <v-col cols="4" md="2">
-              <v-text-field
-                v-model.number="lyricsCfg.lines_before"
-                :label="t('aidj.settings.lyrics_before', '上方行数')"
-                type="number"
-                hide-details
-                density="compact"
-                variant="outlined"
-              />
-            </v-col>
-            <v-col cols="4" md="2">
-              <v-text-field
-                v-model.number="lyricsCfg.lines_after"
-                :label="t('aidj.settings.lyrics_after', '下方行数')"
-                type="number"
-                hide-details
-                density="compact"
-                variant="outlined"
-              />
-            </v-col>
-            <v-col cols="4" md="2">
-              <v-text-field
-                v-model.number="lyricsCfg.position_offset_ms"
-                :label="t('aidj.settings.lyrics_offset', '位置偏移(ms)')"
-                type="number"
-                hide-details
-                density="compact"
-                variant="outlined"
-              />
-            </v-col>
-
-            <v-col cols="4" md="2">
-              <v-text-field
-                v-model.number="lyricsCfg.card_radius"
-                :label="t('aidj.settings.lyrics_radius', '圆角')"
-                type="number"
-                hide-details
-                density="compact"
-                variant="outlined"
-              />
-            </v-col>
-            <v-col cols="4" md="2">
-              <v-text-field
-                v-model.number="lyricsCfg.card_padding_y"
-                :label="t('aidj.settings.lyrics_pad_y', '上下留白')"
-                type="number"
-                hide-details
-                density="compact"
-                variant="outlined"
-              />
-            </v-col>
-            <v-col cols="4" md="2">
-              <v-text-field
-                v-model.number="lyricsCfg.card_padding_x"
-                :label="t('aidj.settings.lyrics_pad_x', '两侧留白')"
-                type="number"
-                hide-details
-                density="compact"
-                variant="outlined"
-              />
-            </v-col>
-
-            <v-col cols="6" md="3">
-              <v-switch
-                v-model="lyricsCfg.auto_width"
-                color="primary"
-                :label="t('aidj.settings.lyrics_auto_width', '自动扩张宽度')"
-                hide-details
-                density="compact"
-              />
-            </v-col>
-            <v-col cols="6" md="3">
-              <v-switch
-                v-model="lyricsCfg.lock_on_open"
-                color="primary"
-                :label="t('aidj.settings.lyrics_lock', '打开即锁定')"
-                hide-details
-                density="compact"
-              />
-            </v-col>
-            <v-col cols="6" md="3">
-              <v-switch
-                v-model="lyricsCfg.show_title"
-                color="primary"
-                :label="t('aidj.settings.lyrics_show_title', '显示歌曲名')"
-                hide-details
-                density="compact"
-              />
-            </v-col>
-            <v-col cols="6" md="3">
-              <v-switch
-                v-model="lyricsCfg.ignore_empty_lines"
-                color="primary"
-                :label="t('aidj.settings.lyrics_ignore_empty', '忽略空行')"
-                hide-details
-                density="compact"
-              />
-            </v-col>
-            <v-col cols="6" md="3">
-              <v-switch
-                v-model="lyricsCfg.karaoke"
-                color="primary"
-                :label="t('aidj.settings.karaoke', '逐字卡拉OK')"
-                hide-details
-                density="compact"
-              />
-            </v-col>
-          </v-row>
+          <KitGrid :min-col="220">
+            <KitTextField
+              v-model="lyricsCfg.font_family"
+              size="sm"
+              :label="t('aidj.settings.lyrics_font', '字体')"
+              placeholder="Iansui Regular"
+            />
+            <KitTextField
+              v-model="lyricsCfg.bg_color"
+              size="sm"
+              :label="t('aidj.settings.lyrics_bg', '背景色 (RRGGBBAA)')"
+              placeholder="00000044"
+            />
+          </KitGrid>
+          <KitGrid :min-col="140" class="mt-2">
+            <KitTextField
+              :model-value="lyricsCfg.font_size"
+              numeric
+              size="sm"
+              :label="t('aidj.settings.lyrics_font_size', '当前行字号')"
+              @update:model-value="lyricsCfg.font_size = toNum($event, lyricsCfg.font_size)"
+            />
+            <KitTextField
+              :model-value="lyricsCfg.candidate_size"
+              numeric
+              size="sm"
+              :label="t('aidj.settings.lyrics_candidate_size', '候选行字号')"
+              @update:model-value="
+                lyricsCfg.candidate_size = toNum($event, lyricsCfg.candidate_size)
+              "
+            />
+            <KitTextField
+              :model-value="lyricsCfg.header_size"
+              numeric
+              size="sm"
+              :label="t('aidj.settings.lyrics_header_size', '歌名字号')"
+              @update:model-value="lyricsCfg.header_size = toNum($event, lyricsCfg.header_size)"
+            />
+            <KitTextField
+              :model-value="lyricsCfg.line_gap"
+              numeric
+              size="sm"
+              :label="t('aidj.settings.lyrics_line_gap', '行间距')"
+              @update:model-value="lyricsCfg.line_gap = toNum($event, lyricsCfg.line_gap)"
+            />
+            <KitTextField
+              v-model="lyricsCfg.fg_color"
+              size="sm"
+              :label="t('aidj.settings.lyrics_fg', '当前行色')"
+              placeholder="EEEEFFEE"
+            />
+            <KitTextField
+              v-model="lyricsCfg.candidate_color"
+              size="sm"
+              :label="t('aidj.settings.lyrics_candidate_color', '候选行色')"
+              placeholder="EEEEFF99"
+            />
+            <KitTextField
+              v-model="lyricsCfg.header_color"
+              size="sm"
+              :label="t('aidj.settings.lyrics_header_color', '歌名色')"
+              placeholder="EEEEFF66"
+            />
+            <KitTextField
+              :model-value="lyricsCfg.shadow"
+              numeric
+              size="sm"
+              :label="t('aidj.settings.lyrics_shadow', '阴影 (0-1)')"
+              @update:model-value="lyricsCfg.shadow = toNum($event, lyricsCfg.shadow)"
+            />
+            <KitTextField
+              :model-value="lyricsCfg.current_weight"
+              numeric
+              size="sm"
+              :label="t('aidj.settings.lyrics_weight', '当前行字重')"
+              @update:model-value="
+                lyricsCfg.current_weight = toNum($event, lyricsCfg.current_weight)
+              "
+            />
+            <KitTextField
+              :model-value="lyricsCfg.candidate_weight"
+              numeric
+              size="sm"
+              :label="t('aidj.settings.lyrics_candidate_weight', '候选行字重')"
+              @update:model-value="
+                lyricsCfg.candidate_weight = toNum($event, lyricsCfg.candidate_weight)
+              "
+            />
+            <KitTextField
+              :model-value="lyricsCfg.header_weight"
+              numeric
+              size="sm"
+              :label="t('aidj.settings.lyrics_header_weight', '歌名字重')"
+              @update:model-value="lyricsCfg.header_weight = toNum($event, lyricsCfg.header_weight)"
+            />
+            <KitTextField
+              :model-value="lyricsCfg.line_height"
+              numeric
+              size="sm"
+              :label="t('aidj.settings.lyrics_line_height', '行高 (1.0-2.0)')"
+              @update:model-value="lyricsCfg.line_height = toNum($event, lyricsCfg.line_height)"
+            />
+            <KitTextField
+              :model-value="lyricsCfg.letter_spacing"
+              numeric
+              size="sm"
+              :label="t('aidj.settings.lyrics_letter_spacing', '字间距')"
+              @update:model-value="
+                lyricsCfg.letter_spacing = toNum($event, lyricsCfg.letter_spacing)
+              "
+            />
+            <KitSelect
+              :model-value="lyricsCfg.anchor"
+              :items="[
+                { title: t('aidj.settings.anchor_top', '顶部'), value: 'top' },
+                { title: t('aidj.settings.anchor_center', '居中'), value: 'center' },
+                { title: t('aidj.settings.anchor_bottom', '底部'), value: 'bottom' }
+              ]"
+              size="sm"
+              :label="t('aidj.settings.lyrics_anchor', '窗口位置')"
+              @update:model-value="lyricsCfg.anchor = ($event as typeof lyricsCfg.anchor) || 'top'"
+            />
+            <KitTextField
+              :model-value="lyricsCfg.width"
+              numeric
+              size="sm"
+              :label="t('aidj.settings.lyrics_width', '初始宽度')"
+              @update:model-value="lyricsCfg.width = toNum($event, lyricsCfg.width)"
+            />
+            <KitTextField
+              :model-value="lyricsCfg.margin"
+              numeric
+              size="sm"
+              :label="t('aidj.settings.lyrics_margin', '边距')"
+              @update:model-value="lyricsCfg.margin = toNum($event, lyricsCfg.margin)"
+            />
+            <KitTextField
+              :model-value="lyricsCfg.lines_before"
+              numeric
+              size="sm"
+              :label="t('aidj.settings.lyrics_before', '上方行数')"
+              @update:model-value="lyricsCfg.lines_before = toNum($event, lyricsCfg.lines_before)"
+            />
+            <KitTextField
+              :model-value="lyricsCfg.lines_after"
+              numeric
+              size="sm"
+              :label="t('aidj.settings.lyrics_after', '下方行数')"
+              @update:model-value="lyricsCfg.lines_after = toNum($event, lyricsCfg.lines_after)"
+            />
+            <KitTextField
+              :model-value="lyricsCfg.position_offset_ms"
+              numeric
+              size="sm"
+              :label="t('aidj.settings.lyrics_offset', '位置偏移(ms)')"
+              @update:model-value="
+                lyricsCfg.position_offset_ms = toNum($event, lyricsCfg.position_offset_ms)
+              "
+            />
+            <KitTextField
+              :model-value="lyricsCfg.card_radius"
+              numeric
+              size="sm"
+              :label="t('aidj.settings.lyrics_radius', '圆角')"
+              @update:model-value="lyricsCfg.card_radius = toNum($event, lyricsCfg.card_radius)"
+            />
+            <KitTextField
+              :model-value="lyricsCfg.card_padding_y"
+              numeric
+              size="sm"
+              :label="t('aidj.settings.lyrics_pad_y', '上下留白')"
+              @update:model-value="
+                lyricsCfg.card_padding_y = toNum($event, lyricsCfg.card_padding_y)
+              "
+            />
+            <KitTextField
+              :model-value="lyricsCfg.card_padding_x"
+              numeric
+              size="sm"
+              :label="t('aidj.settings.lyrics_pad_x', '两侧留白')"
+              @update:model-value="
+                lyricsCfg.card_padding_x = toNum($event, lyricsCfg.card_padding_x)
+              "
+            />
+          </KitGrid>
+          <KitGrid :min-col="170" class="mt-3">
+            <KitSwitch
+              v-model="lyricsCfg.auto_width"
+              size="sm"
+              :label="t('aidj.settings.lyrics_auto_width', '自动扩张宽度')"
+            />
+            <KitSwitch
+              v-model="lyricsCfg.lock_on_open"
+              size="sm"
+              :label="t('aidj.settings.lyrics_lock', '打开即锁定')"
+            />
+            <KitSwitch
+              v-model="lyricsCfg.show_title"
+              size="sm"
+              :label="t('aidj.settings.lyrics_show_title', '显示歌曲名')"
+            />
+            <KitSwitch
+              v-model="lyricsCfg.ignore_empty_lines"
+              size="sm"
+              :label="t('aidj.settings.lyrics_ignore_empty', '忽略空行')"
+            />
+            <KitSwitch
+              v-model="lyricsCfg.karaoke"
+              size="sm"
+              :label="t('aidj.settings.karaoke', '逐字卡拉OK')"
+            />
+          </KitGrid>
         </div>
       </div>
 
-      <v-divider />
+      <KitDivider />
 
       <div>
         <div class="text-subtitle-2 mb-2">{{ t('aidj.settings.playback_prefs', '播放偏好') }}</div>
-        <v-row dense>
-          <v-col cols="6" md="3">
-            <v-switch
-              v-model="autoPlay"
-              color="primary"
-              :label="t('aidj.settings.auto_play', '自动播放')"
-              hide-details
-              density="compact"
-            />
-          </v-col>
-          <v-col cols="6" md="3">
-            <v-switch
-              v-model="dynamicBalance"
-              color="primary"
-              :label="t('aidj.settings.dynamic_balance', '动态响度平衡')"
-              hide-details
-              density="compact"
-            />
-          </v-col>
-          <v-col cols="6" md="3">
-            <v-switch
-              v-model="recordFreq"
-              color="primary"
-              :label="t('aidj.settings.record_freq', '记录播放频率')"
-              hide-details
-              density="compact"
-            />
-          </v-col>
-          <v-col cols="6" md="3">
-            <v-switch
-              v-model="listeningStats"
-              color="primary"
-              :label="t('aidj.settings.listening_stats', '听歌时长统计')"
-              hide-details
-              density="compact"
-            />
-          </v-col>
-          <v-col cols="6" md="3">
-            <v-switch
-              v-model="songTimeline"
-              color="primary"
-              :label="t('aidj.settings.song_timeline', '记录听歌时间线')"
-              hide-details
-              density="compact"
-            />
-          </v-col>
-          <v-col cols="6" md="3">
-            <v-switch
-              v-model="audioOnly"
-              color="primary"
-              :label="t('aidj.settings.audio_only', '仅音频模式 (Audio Only)')"
-              hide-details
-              density="compact"
-            />
-          </v-col>
-        </v-row>
+        <KitGrid :min-col="180">
+          <KitSwitch
+            v-model="autoPlay"
+            size="sm"
+            :label="t('aidj.settings.auto_play', '自动播放')"
+          />
+          <KitSwitch
+            v-model="dynamicBalance"
+            size="sm"
+            :label="t('aidj.settings.dynamic_balance', '动态响度平衡')"
+          />
+          <KitSwitch
+            v-model="recordFreq"
+            size="sm"
+            :label="t('aidj.settings.record_freq', '记录播放频率')"
+          />
+          <KitSwitch
+            v-model="listeningStats"
+            size="sm"
+            :label="t('aidj.settings.listening_stats', '听歌时长统计')"
+          />
+          <KitSwitch
+            v-model="songTimeline"
+            size="sm"
+            :label="t('aidj.settings.song_timeline', '记录听歌时间线')"
+          />
+          <KitSwitch
+            v-model="audioOnly"
+            size="sm"
+            :label="t('aidj.settings.audio_only', '仅音频模式 (Audio Only)')"
+          />
+        </KitGrid>
       </div>
 
-      <v-divider />
+      <KitDivider />
 
       <div>
         <div class="text-subtitle-2 mb-2">
           {{ t('aidj.settings.bilibili_section', 'Bilibili 视频导入与扩展') }}
         </div>
-        <div class="d-flex align-center justify-space-between flex-wrap ga-2 pa-2 rounded border">
-          <div>
-            <div class="d-flex align-center ga-2 flex-wrap">
-              <span class="text-body-2 font-weight-medium">{{
-                t('aidj.settings.bili_feature', 'Bilibili 视频导入与 AI 乐评')
-              }}</span>
-              <v-chip
-                size="small"
-                :color="bilibiliApproved ? 'success' : 'warning'"
-                variant="tonal"
-              >
+        <KitCard variant="subtle" padding="sm">
+          <div class="d-flex align-center justify-space-between flex-wrap ga-2">
+            <div>
+              <div class="d-flex align-center ga-2 flex-wrap">
+                <span class="text-body-2 font-weight-medium">{{
+                  t('aidj.settings.bili_feature', 'Bilibili 视频导入与 AI 乐评')
+                }}</span>
+                <KitChip size="inline" :tone="bilibiliApproved ? 'success' : 'warning'">
+                  {{
+                    bilibiliApproved
+                      ? t('aidj.settings.approved', '已授权')
+                      : t('aidj.settings.unapproved', '未授权')
+                  }}
+                </KitChip>
+              </div>
+              <div class="text-caption text-medium-emphasis mt-1">
                 {{
                   bilibiliApproved
-                    ? t('aidj.settings.approved', '已授权')
-                    : t('aidj.settings.unapproved', '未授权')
+                    ? t(
+                        'aidj.settings.bili_approved_hint',
+                        '已签署免责声明，支持下载视频、提取官方/AI字幕、抓取弹幕及评论并生成 AI 元数据'
+                      )
+                    : t(
+                        'aidj.settings.bili_unapproved_hint',
+                        '未签署免责声明：使用前必须阅读并同意免责声明以撇清责任'
+                      )
                 }}
-              </v-chip>
+              </div>
             </div>
-            <div class="text-caption text-medium-emphasis mt-1">
-              {{
-                bilibiliApproved
-                  ? t(
-                      'aidj.settings.bili_approved_hint',
-                      '已签署免责声明，支持下载视频、提取官方/AI字幕、抓取弹幕及评论并生成 AI 元数据'
-                    )
-                  : t(
-                      'aidj.settings.bili_unapproved_hint',
-                      '未签署免责声明：使用前必须阅读并同意免责声明以撇清责任'
-                    )
-              }}
+            <div class="d-flex align-center ga-2">
+              <KitSwitch
+                :model-value="bilibiliEnabled"
+                size="sm"
+                :label="
+                  bilibiliEnabled
+                    ? t('aidj.settings.enabled', '已启用')
+                    : t('aidj.settings.disabled', '已禁用')
+                "
+                @update:model-value="onBilibiliSwitchChange"
+              />
+              <KitButton
+                v-if="bilibiliApproved"
+                variant="danger"
+                size="sm"
+                icon="mdi-shield-off-outline"
+                @click="revokeBiliApproval"
+              >
+                {{ t('aidj.settings.revoke_approval', '撤销授权') }}
+              </KitButton>
             </div>
           </div>
-          <div class="d-flex align-center ga-2">
-            <v-switch
-              :model-value="bilibiliEnabled"
-              color="primary"
-              :label="
-                bilibiliEnabled
-                  ? t('aidj.settings.enabled', '已启用')
-                  : t('aidj.settings.disabled', '已禁用')
-              "
-              hide-details
-              density="compact"
-              @update:model-value="onBilibiliSwitchChange"
-            />
-            <v-btn
-              v-if="bilibiliApproved"
-              color="error"
-              variant="text"
-              prepend-icon="mdi-shield-off-outline"
-              @click="revokeBiliApproval"
-            >
-              {{ t('aidj.settings.revoke_approval', '撤销授权') }}
-            </v-btn>
-          </div>
-        </div>
+        </KitCard>
 
         <!-- Bilibili Profile & Account Info (when approved) -->
-        <div v-if="bilibiliApproved" class="mt-3 pa-3 rounded border bg-surface">
+        <KitCard v-if="bilibiliApproved" variant="subtle" padding="sm" class="mt-3">
           <div class="d-flex align-center justify-space-between flex-wrap ga-3">
             <!-- Left: Avatar & Info -->
             <div class="d-flex align-center ga-3">
@@ -1594,38 +1451,32 @@ defineExpose({
                         : t('aidj.settings.bili_not_logged_in', '未登录 Bilibili 账号')
                     }}
                   </span>
-                  <v-chip
+                  <KitChip
                     v-if="biliProfile?.isLogin && biliProfile.level !== undefined"
-                    size="x-small"
-                    color="primary"
-                    variant="flat"
+                    size="inline"
+                    tone="primary"
                     class="font-weight-bold"
                   >
                     Lv.{{ biliProfile.level }}
-                  </v-chip>
-                  <v-chip
+                  </KitChip>
+                  <KitChip
                     v-if="biliProfile?.isLogin && biliProfile.vipStatus === 1"
-                    size="x-small"
-                    color="pink"
-                    variant="tonal"
+                    size="inline"
+                    tone="warning"
                   >
                     {{
                       biliProfile.vipType === 2
                         ? t('aidj.settings.bili_vip_year', '年度大会员')
                         : t('aidj.settings.bili_vip', '大会员')
                     }}
-                  </v-chip>
-                  <v-chip
-                    size="small"
-                    :color="biliProfile?.isLogin ? 'success' : 'default'"
-                    variant="tonal"
-                  >
+                  </KitChip>
+                  <KitChip size="inline" :tone="biliProfile?.isLogin ? 'success' : 'neutral'">
                     {{
                       biliProfile?.isLogin
                         ? t('aidj.settings.bili_logged_in', '已登录')
                         : t('aidj.settings.bili_guest', '游客模式')
                     }}
-                  </v-chip>
+                  </KitChip>
                 </div>
 
                 <div class="text-caption text-medium-emphasis mt-1">
@@ -1656,345 +1507,278 @@ defineExpose({
 
             <!-- Right: Action Buttons -->
             <div class="d-flex align-center flex-wrap ga-2">
-              <v-btn
-                color="primary"
-                variant="tonal"
-                prepend-icon="mdi-qrcode-scan"
-                @click="openQrLogin"
-              >
+              <KitButton variant="tonal" icon="mdi-qrcode-scan" @click="openQrLogin">
                 {{
                   biliProfile?.isLogin
                     ? t('aidj.settings.bili_switch_account', '切换账号 (扫码)')
                     : t('aidj.settings.bili_qr_login', '扫码登录')
                 }}
-              </v-btn>
-              <v-btn
-                variant="outlined"
-                prepend-icon="mdi-file-import-outline"
+              </KitButton>
+              <KitButton
+                variant="secondary"
+                icon="mdi-file-import-outline"
                 @click="importDialog = true"
               >
                 {{ t('aidj.settings.bili_import_cred', '导入凭据') }}
-              </v-btn>
-              <v-btn
+              </KitButton>
+              <KitButton
                 v-if="biliProfile?.isLogin"
-                icon
-                size="small"
-                variant="text"
+                icon-only
+                size="sm"
+                variant="ghost"
+                icon="mdi-refresh"
                 :loading="biliProfileLoading"
                 :title="t('aidj.settings.bili_refresh', '刷新个人信息')"
                 @click="fetchBiliProfile"
-              >
-                <v-icon size="small">mdi-refresh</v-icon>
-              </v-btn>
-              <v-btn
+              />
+              <KitButton
                 v-if="biliProfile?.isLogin"
-                color="error"
-                variant="text"
-                prepend-icon="mdi-logout-variant"
+                variant="danger"
+                size="sm"
+                icon="mdi-logout-variant"
                 @click="logoutBili"
               >
                 {{ t('aidj.settings.bili_logout', '退出登录') }}
-              </v-btn>
+              </KitButton>
             </div>
           </div>
-        </div>
+        </KitCard>
       </div>
 
-      <v-divider />
+      <KitDivider />
 
       <div>
         <div class="text-subtitle-2 mb-2">{{ t('aidj.settings.loudness', '响度调整') }}</div>
-        <v-row dense>
-          <v-col cols="12" md="4">
-            <v-select
-              v-model="adjMethod"
-              :items="[
-                { title: 'LUFS', value: 'lufs' },
-                { title: 'RMS (Linear)', value: 'linear' }
-              ]"
-              :label="t('aidj.settings.adjust_method', '调整方法')"
-              hide-details
-              density="compact"
-              variant="outlined"
-            />
-          </v-col>
-          <v-col cols="12" md="4">
-            <v-slider
-              v-model="volumeCurve"
-              color="primary"
-              :label="t('aidj.settings.volume_curve', '音量曲线')"
-              min="1"
-              max="5"
-              step="0.1"
-              hide-details
-              density="compact"
-              thumb-label
-            />
-          </v-col>
-          <v-col cols="12" md="4">
-            <v-text-field
-              v-model.number="metadataConcurrency"
-              :label="t('aidj.settings.sync_concurrency', '同步并发数')"
-              type="number"
-              min="1"
-              max="16"
-              hide-details
-              density="compact"
-              variant="outlined"
-            />
-          </v-col>
-          <v-col cols="12" md="4">
-            <v-text-field
-              v-model.number="metadataCommentCount"
+        <KitGrid :min-col="200">
+          <KitSelect
+            :model-value="adjMethod"
+            :items="[
+              { title: 'LUFS', value: 'lufs' },
+              { title: 'RMS (Linear)', value: 'linear' }
+            ]"
+            size="sm"
+            :label="t('aidj.settings.adjust_method', '调整方法')"
+            @update:model-value="adjMethod = ($event as typeof adjMethod) || 'lufs'"
+          />
+          <div>
+            <div class="d-flex justify-space-between text-caption mb-1">
+              <span>{{ t('aidj.settings.volume_curve', '音量曲线') }}</span>
+              <span class="tabular-nums">{{ volumeCurve.toFixed(1) }}</span>
+            </div>
+            <KitSlider v-model="volumeCurve" size="sm" :min="1" :max="5" :step="0.1" thumb-label />
+          </div>
+          <KitTextField
+            :model-value="metadataConcurrency"
+            numeric
+            size="sm"
+            :label="t('aidj.settings.sync_concurrency', '同步并发数')"
+            @update:model-value="metadataConcurrency = toNum($event, metadataConcurrency)"
+          />
+          <div>
+            <KitTextField
+              :model-value="metadataCommentCount"
+              numeric
+              size="sm"
               :label="t('aidj.settings.metadata_comment_count', '乐评抓取数量')"
-              type="number"
-              min="0"
-              max="50"
-              :hint="
+              @update:model-value="metadataCommentCount = toNum($event, metadataCommentCount)"
+            />
+            <KitHint class="mt-1">
+              {{
                 t(
                   'aidj.settings.metadata_comment_hint',
                   '每条歌曲抓取的网易热评数，供 AI 参考撰写 review；0 = 关闭'
                 )
-              "
-              persistent-hint
-              hide-details
-              density="compact"
-              variant="outlined"
-            />
-          </v-col>
-        </v-row>
+              }}
+            </KitHint>
+          </div>
+        </KitGrid>
       </div>
 
-      <v-divider />
+      <KitDivider />
 
       <div>
         <div class="text-subtitle-2 mb-2">{{ t('aidj.settings.loop', 'AI 循环') }}</div>
-        <div class="text-caption text-medium-emphasis mb-3">
+        <KitHint class="mb-3">
           {{
             t(
               'aidj.settings.loop_hint',
               '持续模式每一批的生成方式。修改在下一批生效（循环模式需新开会话）。提示词在 aidj/loop/prompts/*.md，范式在 aidj/loop/playbooks/*.md；也可在 config.json 的 preferences.loop_prompts / loop_playbooks 覆盖或新增，用 aidj.loop-preview 预览。'
             )
           }}
-        </div>
-        <v-row dense>
-          <v-col cols="12" md="4">
-            <v-select
-              v-model="loopCfg.mode"
-              :items="[
-                {
-                  title: t('aidj.settings.loop_mode_agent', 'Agent（工具检索曲库）'),
-                  value: 'agent'
-                },
-                {
-                  title: t('aidj.settings.loop_mode_text', '文本（整库注入提示词）'),
-                  value: 'text'
-                }
-              ]"
-              :label="t('aidj.settings.loop_mode', '循环模式')"
-              hide-details
-              density="compact"
-              variant="outlined"
-            />
-          </v-col>
-          <v-col cols="12" md="4">
-            <v-select
-              v-model="loopCfg.library_order"
-              :items="[
-                { title: t('aidj.settings.loop_order_emotion', '按情绪分组'), value: 'emotion' },
-                { title: t('aidj.settings.loop_order_genre', '按风格分组'), value: 'genre' },
-                { title: t('aidj.settings.loop_order_alpha', '字母序（旧）'), value: 'alpha' }
-              ]"
-              :label="t('aidj.settings.loop_order', '曲库排列')"
-              hide-details
-              density="compact"
-              variant="outlined"
-            />
-          </v-col>
-          <v-col cols="12" md="4">
-            <v-text-field
-              v-model.number="loopCfg.max_per_artist"
-              :label="t('aidj.settings.loop_max_per_artist', '每批同歌手上限（0 = 不限）')"
-              type="number"
-              min="0"
-              max="50"
-              hide-details
-              density="compact"
-              variant="outlined"
-            />
-          </v-col>
-          <v-col cols="12" md="4">
-            <v-text-field
-              v-model.number="loopCfg.batch_size"
-              :label="t('aidj.settings.loop_batch_size', '每批歌曲数')"
-              type="number"
-              min="1"
-              max="50"
-              hide-details
-              density="compact"
-              variant="outlined"
-            />
-          </v-col>
-          <v-col cols="12" md="4">
-            <v-text-field
-              v-model.number="loopCfg.refill_threshold"
-              :label="t('aidj.settings.loop_refill', '队列少于几首时补货')"
-              type="number"
-              min="1"
-              max="50"
-              hide-details
-              density="compact"
-              variant="outlined"
-            />
-          </v-col>
-          <v-col cols="12" md="4">
-            <v-text-field
-              v-model.number="loopCfg.recent_window"
-              :label="t('aidj.settings.loop_recent', '参考最近几首')"
-              type="number"
-              min="0"
-              max="100"
-              hide-details
-              density="compact"
-              variant="outlined"
-            />
-          </v-col>
-          <v-col cols="12" md="4">
-            <v-text-field
-              v-model.number="loopCfg.max_steps"
-              :disabled="loopCfg.mode !== 'agent'"
-              :label="t('aidj.settings.loop_max_steps', 'Agent 每批最多工具轮数')"
-              type="number"
-              min="1"
-              max="40"
-              hide-details
-              density="compact"
-              variant="outlined"
-            />
-          </v-col>
-          <v-col cols="12" md="8" class="switch-col">
-            <div class="d-flex align-center h-100 switch-align">
-              <v-switch
-                v-model="loopCfg.library_agent"
-                :disabled="loopCfg.mode !== 'agent'"
-                color="primary"
-                :label="
-                  t(
-                    'aidj.settings.loop_library_agent',
-                    '允许委派曲库子 Agent（由主 Agent 决定曲库范围）'
-                  )
-                "
-                hide-details
-              />
-            </div>
-          </v-col>
-          <v-col cols="12" md="4">
-            <v-select
-              v-model="loopCfg.filter_strength"
-              :disabled="loopCfg.mode !== 'agent'"
-              :items="[
-                {
-                  title: t('aidj.settings.loop_filter_light', '轻：只剔除明显矛盾的标签'),
-                  value: 'light'
-                },
-                {
-                  title: t('aidj.settings.loop_filter_medium', '中：剔除不合适的情绪/能量/语言'),
-                  value: 'medium'
-                },
-                {
-                  title: t('aidj.settings.loop_filter_strong', '强：只保留核心标签'),
-                  value: 'strong'
-                }
-              ]"
-              :label="t('aidj.settings.loop_filter_strength', '标签过滤力度')"
-              hide-details
-              density="compact"
-              variant="outlined"
-            />
-          </v-col>
-          <v-col cols="12" md="4">
-            <v-text-field
-              v-model.number="loopCfg.candidate_factor"
-              :disabled="loopCfg.mode !== 'agent' || !loopCfg.rank_agent"
-              :label="t('aidj.settings.loop_candidate_factor', '候选倍数（候选数 = 每批 × 倍数）')"
-              type="number"
-              min="1"
-              max="4"
-              step="0.5"
-              hide-details
-              density="compact"
-              variant="outlined"
-            />
-          </v-col>
-          <v-col cols="12" md="4" class="switch-col">
-            <div class="d-flex align-center h-100 switch-align">
-              <v-switch
-                v-model="loopCfg.rank_agent"
-                :disabled="loopCfg.mode !== 'agent'"
-                color="primary"
-                :label="t('aidj.settings.loop_rank_agent', 'RankAgent 排序并写 DJ 词')"
-                hide-details
-              />
-            </div>
-          </v-col>
-        </v-row>
+        </KitHint>
+        <KitGrid :min-col="200">
+          <KitSelect
+            :model-value="loopCfg.mode"
+            :items="[
+              {
+                title: t('aidj.settings.loop_mode_agent', 'Agent（工具检索曲库）'),
+                value: 'agent'
+              },
+              {
+                title: t('aidj.settings.loop_mode_text', '文本（整库注入提示词）'),
+                value: 'text'
+              }
+            ]"
+            size="sm"
+            :label="t('aidj.settings.loop_mode', '循环模式')"
+            @update:model-value="loopCfg.mode = ($event as typeof loopCfg.mode) || 'agent'"
+          />
+          <KitSelect
+            :model-value="loopCfg.library_order"
+            :items="[
+              { title: t('aidj.settings.loop_order_emotion', '按情绪分组'), value: 'emotion' },
+              { title: t('aidj.settings.loop_order_genre', '按风格分组'), value: 'genre' },
+              { title: t('aidj.settings.loop_order_alpha', '字母序（旧）'), value: 'alpha' }
+            ]"
+            size="sm"
+            :label="t('aidj.settings.loop_order', '曲库排列')"
+            @update:model-value="
+              loopCfg.library_order = ($event as typeof loopCfg.library_order) || 'emotion'
+            "
+          />
+          <KitTextField
+            :model-value="loopCfg.max_per_artist"
+            numeric
+            size="sm"
+            :label="t('aidj.settings.loop_max_per_artist', '每批同歌手上限（0 = 不限）')"
+            @update:model-value="loopCfg.max_per_artist = toNum($event, loopCfg.max_per_artist)"
+          />
+          <KitTextField
+            :model-value="loopCfg.batch_size"
+            numeric
+            size="sm"
+            :label="t('aidj.settings.loop_batch_size', '每批歌曲数')"
+            @update:model-value="loopCfg.batch_size = toNum($event, loopCfg.batch_size)"
+          />
+          <KitTextField
+            :model-value="loopCfg.refill_threshold"
+            numeric
+            size="sm"
+            :label="t('aidj.settings.loop_refill', '队列少于几首时补货')"
+            @update:model-value="loopCfg.refill_threshold = toNum($event, loopCfg.refill_threshold)"
+          />
+          <KitTextField
+            :model-value="loopCfg.recent_window"
+            numeric
+            size="sm"
+            :label="t('aidj.settings.loop_recent', '参考最近几首')"
+            @update:model-value="loopCfg.recent_window = toNum($event, loopCfg.recent_window)"
+          />
+          <KitTextField
+            :model-value="loopCfg.max_steps"
+            numeric
+            size="sm"
+            :disabled="loopCfg.mode !== 'agent'"
+            :label="t('aidj.settings.loop_max_steps', 'Agent 每批最多工具轮数')"
+            @update:model-value="loopCfg.max_steps = toNum($event, loopCfg.max_steps)"
+          />
+          <KitSelect
+            :model-value="loopCfg.filter_strength"
+            :disabled="loopCfg.mode !== 'agent'"
+            :items="[
+              {
+                title: t('aidj.settings.loop_filter_light', '轻：只剔除明显矛盾的标签'),
+                value: 'light'
+              },
+              {
+                title: t('aidj.settings.loop_filter_medium', '中：剔除不合适的情绪/能量/语言'),
+                value: 'medium'
+              },
+              {
+                title: t('aidj.settings.loop_filter_strong', '强：只保留核心标签'),
+                value: 'strong'
+              }
+            ]"
+            size="sm"
+            :label="t('aidj.settings.loop_filter_strength', '标签过滤力度')"
+            @update:model-value="
+              loopCfg.filter_strength = ($event as typeof loopCfg.filter_strength) || 'medium'
+            "
+          />
+          <KitTextField
+            :model-value="loopCfg.candidate_factor"
+            numeric
+            size="sm"
+            :disabled="loopCfg.mode !== 'agent' || !loopCfg.rank_agent"
+            :label="t('aidj.settings.loop_candidate_factor', '候选倍数（候选数 = 每批 × 倍数）')"
+            @update:model-value="loopCfg.candidate_factor = toNum($event, loopCfg.candidate_factor)"
+          />
+        </KitGrid>
+        <KitGrid :min-col="260" class="mt-3">
+          <KitSwitch
+            v-model="loopCfg.library_agent"
+            size="sm"
+            :disabled="loopCfg.mode !== 'agent'"
+            :label="
+              t(
+                'aidj.settings.loop_library_agent',
+                '允许委派曲库子 Agent（由主 Agent 决定曲库范围）'
+              )
+            "
+          />
+          <KitSwitch
+            v-model="loopCfg.rank_agent"
+            size="sm"
+            :disabled="loopCfg.mode !== 'agent'"
+            :label="t('aidj.settings.loop_rank_agent', 'RankAgent 排序并写 DJ 词')"
+          />
+        </KitGrid>
       </div>
 
-      <v-divider />
+      <KitDivider />
 
       <!-- AI 循环 · 工具：默认全部启用；关掉的工具 AI 看不到也用不了（下一批生效） -->
       <div>
         <div class="d-flex align-center flex-wrap ga-2 mb-1">
           <div class="text-subtitle-2">{{ t('aidj.settings.loop_tools', 'AI 可用的工具') }}</div>
-          <v-chip
-            v-if="disabledToolCount > 0"
-            size="small"
-            variant="tonal"
-            color="warning"
-            class="tool-chip"
-          >
+          <KitChip v-if="disabledToolCount > 0" size="inline" tone="warning" class="tool-chip">
             {{
               t('aidj.settings.loop_tools_off', '{n} 个已关闭').replace(
                 '{n}',
                 String(disabledToolCount)
               )
             }}
-          </v-chip>
-          <v-spacer />
-          <v-btn
-            variant="text"
-            prepend-icon="mdi-restore"
+          </KitChip>
+          <span class="flex-grow-1" />
+          <KitButton
+            size="sm"
+            variant="ghost"
+            icon="mdi-restore"
             :disabled="disabledToolCount === 0"
             @click="enableAllTools"
           >
             {{ t('aidj.settings.loop_tools_enable_all', '全部启用') }}
-          </v-btn>
+          </KitButton>
         </div>
-        <div class="text-caption text-medium-emphasis mb-3">
+        <KitHint class="mb-3">
           {{
             t(
               'aidj.settings.loop_tools_hint',
               '默认全部启用。关掉某个工具，AI 就看不到、也用不了它（下一批生效）。「加入候选」是核心工具，不能关。涉及你听歌记录的工具（最近听的歌 / 听歌节律 / 播放频次）会把记录发给你的 LLM 服务商。'
             )
           }}
-        </div>
-        <v-expansion-panels variant="accordion" class="loop-tools">
-          <v-expansion-panel v-for="g in toolGroups" :key="g.id">
-            <v-expansion-panel-title>
+        </KitHint>
+        <div class="loop-tools d-flex flex-column ga-2">
+          <KitCard v-for="g in toolGroups" :key="g.id" variant="subtle" padding="none">
+            <button type="button" class="tool-group-btn" @click="toggleToolGroup(g.id)">
               <span>{{ t(`aidj.settings.loop_tools_group_${g.id}`, g.id) }}</span>
-              <v-chip size="small" variant="tonal" class="ml-3 tool-chip">
+              <KitChip size="inline" class="ml-2 tool-chip">
                 {{ g.tools.filter((x) => x.core || toolOn(x.name)).length }}/{{ g.tools.length }}
-              </v-chip>
-            </v-expansion-panel-title>
-            <v-expansion-panel-text>
+              </KitChip>
+              <span class="flex-grow-1" />
+              <v-icon size="18">
+                {{ openToolGroup === g.id ? 'mdi-chevron-up' : 'mdi-chevron-down' }}
+              </v-icon>
+            </button>
+            <div v-if="openToolGroup === g.id" class="px-3 pb-2">
               <div v-for="tool in g.tools" :key="tool.name" class="tool-row">
                 <div class="tool-main">
                   <div class="tool-title">
                     <span class="tool-label">{{ t(`aidj.wf.tool.${tool.name}`, tool.name) }}</span>
                     <code class="tool-code">{{ tool.name }}</code>
-                    <v-chip v-if="tool.core" size="small" variant="tonal" class="tool-chip">
+                    <KitChip v-if="tool.core" size="inline" class="tool-chip">
                       {{ t('aidj.settings.loop_tools_core', '核心') }}
-                    </v-chip>
+                    </KitChip>
                   </div>
                   <div class="tool-desc">
                     {{ t(`aidj.settings.loop_tool.${tool.name}`, '') }}
@@ -2004,105 +1788,83 @@ defineExpose({
                     {{ t(`aidj.settings.loop_tools_req_${tool.requires}`, tool.requires) }}
                   </div>
                 </div>
-                <v-switch
+                <KitSwitch
                   class="tool-switch"
+                  size="sm"
                   :model-value="tool.core || toolOn(tool.name)"
                   :disabled="tool.core"
                   :aria-label="t(`aidj.wf.tool.${tool.name}`, tool.name)"
-                  color="primary"
-                  density="compact"
-                  hide-details
-                  inset
-                  @update:model-value="(v) => setToolOn(tool.name, !!v)"
+                  @update:model-value="setToolOn(tool.name, Boolean($event))"
                 />
               </div>
-            </v-expansion-panel-text>
-          </v-expansion-panel>
-        </v-expansion-panels>
+            </div>
+          </KitCard>
+        </div>
       </div>
 
-      <v-divider />
+      <KitDivider />
 
       <div>
         <div class="text-subtitle-2 mb-1">
           {{ t('aidj.settings.web_search', '联网搜索（Tavily）') }}
         </div>
-        <div class="text-caption text-medium-emphasis mb-3">
+        <KitHint class="mb-3">
           {{
             t(
               'aidj.settings.web_search_hint',
               '开启后 AI 可以用 web_search 查歌手、歌曲、场景等资料（只用于理解请求，歌曲仍从曲库里选）。搜索词会发送到 Tavily。'
             )
           }}
-        </div>
-        <v-row dense>
-          <v-col cols="12" md="4" class="switch-col">
-            <div class="d-flex align-center h-100 switch-align">
-              <v-switch
-                v-model="webSearch.enabled"
-                color="primary"
-                :label="t('aidj.settings.web_search_enable', '允许 AI 联网搜索')"
-                hide-details
+        </KitHint>
+        <KitGrid :min-col="200">
+          <KitSwitch
+            v-model="webSearch.enabled"
+            size="sm"
+            :label="t('aidj.settings.web_search_enable', '允许 AI 联网搜索')"
+          />
+          <KitTextField
+            v-model="tavilyKey"
+            v-agent-forbidden
+            size="sm"
+            :label="t('aidj.settings.tavily_key', 'Tavily API Key')"
+            :placeholder="
+              tavilySet
+                ? t('aidj.settings.key_set_ph', '已设置（加密保存，不回显）— 输入新值即替换')
+                : ''
+            "
+            type="password"
+            autocomplete="off"
+          >
+            <template v-if="tavilySet" #append>
+              <KitButton
+                icon-only
+                size="sm"
+                variant="ghost"
+                icon="mdi-key-remove"
+                :title="t('aidj.settings.key_clear', '清除已保存的密钥')"
+                :aria-label="t('aidj.settings.key_clear', '清除已保存的密钥')"
+                @click="clearTavilyKey"
               />
-            </div>
-          </v-col>
-          <v-col cols="12" md="4">
-            <v-text-field
-              v-model="tavilyKey"
-              v-agent-forbidden
-              :label="t('aidj.settings.tavily_key', 'Tavily API Key')"
-              :placeholder="
-                tavilySet
-                  ? t('aidj.settings.key_set_ph', '已设置（加密保存，不回显）— 输入新值即替换')
-                  : ''
-              "
-              persistent-placeholder
-              type="password"
-              autocomplete="off"
-              hide-details
-              density="compact"
-              variant="outlined"
-            >
-              <template v-if="tavilySet" #append-inner>
-                <v-btn
-                  icon
-                  size="small"
-                  variant="text"
-                  :title="t('aidj.settings.key_clear', '清除已保存的密钥')"
-                  :aria-label="t('aidj.settings.key_clear', '清除已保存的密钥')"
-                  @click="clearTavilyKey"
-                >
-                  <v-icon size="16">mdi-key-remove</v-icon>
-                </v-btn>
-              </template>
-            </v-text-field>
-          </v-col>
-          <v-col cols="6" md="2">
-            <v-text-field
-              v-model.number="webSearch.max_results"
-              type="number"
-              min="1"
-              max="10"
-              :label="t('aidj.settings.web_search_max', '结果数')"
-              hide-details
-              density="compact"
-              variant="outlined"
-            />
-          </v-col>
-          <v-col cols="6" md="2">
-            <v-select
-              v-model="webSearch.depth"
-              :items="[
-                { title: t('aidj.settings.web_search_basic', '基础'), value: 'basic' },
-                { title: t('aidj.settings.web_search_advanced', '深入'), value: 'advanced' }
-              ]"
-              :label="t('aidj.settings.web_search_depth', '搜索深度')"
-              hide-details
-              density="compact"
-              variant="outlined"
-            />
-          </v-col>
-        </v-row>
+            </template>
+          </KitTextField>
+          <KitTextField
+            :model-value="webSearch.max_results"
+            numeric
+            size="sm"
+            :label="t('aidj.settings.web_search_max', '结果数')"
+            @update:model-value="webSearch.max_results = toNum($event, webSearch.max_results)"
+          />
+          <KitSelect
+            :model-value="webSearch.depth"
+            :items="[
+              { title: t('aidj.settings.web_search_basic', '基础'), value: 'basic' },
+              { title: t('aidj.settings.web_search_advanced', '深入'), value: 'advanced' }
+            ]"
+            size="sm"
+            :label="t('aidj.settings.web_search_depth', '搜索深度')"
+            @update:model-value="webSearch.depth = ($event as 'basic' | 'advanced') || 'basic'"
+          />
+        </KitGrid>
         <div
           v-if="webSearch.enabled && !tavilySet && !tavilyKey.trim()"
           class="text-caption text-warning mt-2"
@@ -2111,580 +1873,509 @@ defineExpose({
         </div>
       </div>
 
-      <v-divider />
+      <KitDivider />
 
       <div>
         <div class="text-subtitle-2 mb-2">{{ t('aidj.settings.context', '上下文管理') }}</div>
-        <div class="text-caption text-medium-emphasis mb-2">
+        <KitHint class="mb-2">
           即时与持久模式共用：会话历史超过上限时处理最旧消息（库提示词始终保留）；界面仍展示全部消息
+        </KitHint>
+        <KitGrid :min-col="200">
+          <KitSelect
+            :model-value="contextMode"
+            :items="[
+              {
+                title: t('aidj.settings.context_discard', 'Discard（丢弃最旧）'),
+                value: 'discard'
+              },
+              {
+                title: t('aidj.settings.context_compact', 'Compact（压缩为摘要）'),
+                value: 'compact'
+              }
+            ]"
+            size="sm"
+            :label="t('aidj.settings.context_mode', '处理方式')"
+            @update:model-value="contextMode = ($event as typeof contextMode) || 'discard'"
+          />
+          <KitTextField
+            :model-value="maxHistoryLength"
+            numeric
+            size="sm"
+            :label="t('aidj.settings.history_limit', '历史消息上限')"
+            @update:model-value="maxHistoryLength = toNum($event, maxHistoryLength)"
+          />
+          <KitSwitch
+            v-model="autoTitle"
+            size="sm"
+            :label="t('aidj.settings.auto_title', '自动 AI 生成标题')"
+          />
+        </KitGrid>
+        <div class="mt-2">
+          <KitSelect
+            :model-value="exportDetail"
+            :items="[
+              {
+                title: t('aidj.settings.export_basic', '简洁：只有对话与歌单（默认）'),
+                value: 'basic'
+              },
+              {
+                title: t(
+                  'aidj.settings.export_detailed',
+                  '详细：附每批 workflow 摘要与每一步的一句话说明'
+                ),
+                value: 'detailed'
+              },
+              {
+                title: t(
+                  'aidj.settings.export_advanced',
+                  '完整：再附每一步的参数与结果 JSON、按 Agent 的 tokens'
+                ),
+                value: 'advanced'
+              }
+            ]"
+            size="sm"
+            :label="t('aidj.settings.export_detail', '复制 / 导出 Markdown 的详细程度')"
+            @update:model-value="exportDetail = ($event as typeof exportDetail) || 'basic'"
+          />
         </div>
-        <v-row dense>
-          <v-col cols="12" md="4">
-            <v-select
-              v-model="contextMode"
-              :items="[
-                {
-                  title: t('aidj.settings.context_discard', 'Discard（丢弃最旧）'),
-                  value: 'discard'
-                },
-                {
-                  title: t('aidj.settings.context_compact', 'Compact（压缩为摘要）'),
-                  value: 'compact'
-                }
-              ]"
-              :label="t('aidj.settings.context_mode', '处理方式')"
-              hide-details
-              density="compact"
-              variant="outlined"
-            />
-          </v-col>
-          <v-col cols="12" md="4">
-            <v-text-field
-              v-model.number="maxHistoryLength"
-              :label="t('aidj.settings.history_limit', '历史消息上限')"
-              type="number"
-              min="2"
-              max="100"
-              hide-details
-              density="compact"
-              variant="outlined"
-            />
-          </v-col>
-          <v-col cols="12" md="4" class="switch-col">
-            <div class="d-flex align-center h-100 switch-align">
-              <v-switch
-                v-model="autoTitle"
-                color="primary"
-                :label="t('aidj.settings.auto_title', '自动 AI 生成标题')"
-                hide-details
-              />
-            </div>
-          </v-col>
-        </v-row>
-        <v-row dense class="mt-2">
-          <v-col cols="12" md="8">
-            <v-select
-              v-model="exportDetail"
-              :items="[
-                {
-                  title: t('aidj.settings.export_basic', '简洁：只有对话与歌单（默认）'),
-                  value: 'basic'
-                },
-                {
-                  title: t(
-                    'aidj.settings.export_detailed',
-                    '详细：附每批 workflow 摘要与每一步的一句话说明'
-                  ),
-                  value: 'detailed'
-                },
-                {
-                  title: t(
-                    'aidj.settings.export_advanced',
-                    '完整：再附每一步的参数与结果 JSON、按 Agent 的 tokens'
-                  ),
-                  value: 'advanced'
-                }
-              ]"
-              :label="t('aidj.settings.export_detail', '复制 / 导出 Markdown 的详细程度')"
-              hide-details
-              density="compact"
-              variant="outlined"
-            />
-          </v-col>
-        </v-row>
       </div>
 
-      <v-divider />
+      <KitDivider />
 
       <div>
         <div class="text-subtitle-2 mb-2">{{ t('aidj.settings.persona', 'DJ 人设定制') }}</div>
-        <div class="text-caption text-medium-emphasis mb-2">
+        <KitHint class="mb-2">
           即时与持久模式共用。空人设 = 使用内置默认；人设会替换 Role
           定义，附加规则追加到每次请求的提示词
-        </div>
-        <v-row dense>
-          <v-col cols="12" md="6">
-            <v-textarea
-              v-model="persona"
-              :label="t('aidj.settings.persona_role', 'DJ 人设（Role 定义）')"
-              no-resize
-              hide-details
-              density="compact"
-              variant="outlined"
-              class="persona-input"
-            />
-          </v-col>
-          <v-col cols="12" md="6">
+        </KitHint>
+        <KitGrid :min-col="280">
+          <KitTextarea
+            v-model="persona"
+            :rows="8"
+            resize="none"
+            :label="t('aidj.settings.persona_role', 'DJ 人设（Role 定义）')"
+            class="persona-input"
+          />
+          <div>
             <div class="d-flex flex-column ga-2 rules-list">
               <div
                 v-for="(_rule, i) in extraRules"
                 :key="i"
                 class="d-flex align-center ga-2 flex-wrap"
               >
-                <v-text-field
+                <KitTextField
                   v-model="extraRules[i]"
+                  size="sm"
                   :label="tt('aidj.settings.rule_n', { n: i + 1 }, `规则 ${i + 1}`)"
-                  density="compact"
-                  variant="outlined"
-                  hide-details
                   class="flex-grow-1 rule-input"
-                  placeholder="t('aidj.settings.rule_placeholder', '例如：不要播放悲伤的歌')"
+                  :placeholder="t('aidj.settings.rule_placeholder', '例如：不要播放悲伤的歌')"
                 />
                 <div class="d-flex ga-1">
-                  <v-btn
-                    icon
-                    size="small"
-                    variant="flat"
+                  <KitButton
+                    icon-only
+                    size="sm"
+                    variant="ghost"
+                    icon="mdi-arrow-up"
                     :disabled="i === 0"
                     :title="t('aidj.settings.move_up', '上移')"
                     @click="moveRule(i, -1)"
-                  >
-                    <v-icon size="small">mdi-arrow-up</v-icon>
-                  </v-btn>
-                  <v-btn
-                    icon
-                    size="small"
-                    variant="flat"
+                  />
+                  <KitButton
+                    icon-only
+                    size="sm"
+                    variant="ghost"
+                    icon="mdi-arrow-down"
                     :disabled="i === extraRules.length - 1"
                     :title="t('aidj.settings.move_down', '下移')"
                     @click="moveRule(i, 1)"
-                  >
-                    <v-icon size="small">mdi-arrow-down</v-icon>
-                  </v-btn>
-                  <v-btn
-                    icon
-                    size="small"
-                    variant="flat"
-                    color="error"
+                  />
+                  <KitButton
+                    icon-only
+                    size="sm"
+                    variant="ghost"
+                    icon="mdi-close"
                     :title="t('aidj.settings.delete_rule', '删除该规则')"
                     @click="removeRule(i)"
-                  >
-                    <v-icon size="small">mdi-close</v-icon>
-                  </v-btn>
+                  />
                 </div>
               </div>
             </div>
             <div class="d-flex align-center ga-2 mt-2 flex-wrap">
-              <v-btn variant="text" color="primary" prepend-icon="mdi-plus" @click="addRule">
+              <KitButton size="sm" variant="ghost" icon="mdi-plus" @click="addRule">
                 添加规则
-              </v-btn>
-              <v-btn
-                variant="text"
-                color="primary"
-                prepend-icon="mdi-backup-restore"
-                @click="resetDj"
-              >
+              </KitButton>
+              <KitButton size="sm" variant="ghost" icon="mdi-backup-restore" @click="resetDj">
                 恢复默认
-              </v-btn>
+              </KitButton>
             </div>
-          </v-col>
-        </v-row>
+          </div>
+        </KitGrid>
       </div>
 
-      <v-divider />
+      <KitDivider />
 
-      <div>
-        <div class="text-subtitle-2 mb-2">{{ t('aidj.settings.continuous', '连续播放') }}</div>
-        <div class="text-caption text-medium-emphasis mb-2">
-          播放器断开时的处理：0 = 立即结束，大于 0 = 在 N 分钟内尝试重连，小于 0 = 永不停止重连
+      <KitGrid :min-col="260">
+        <div>
+          <div class="text-subtitle-2 mb-2">{{ t('aidj.settings.continuous', '连续播放') }}</div>
+          <KitHint class="mb-2">
+            播放器断开时的处理：0 = 立即结束，大于 0 = 在 N 分钟内尝试重连，小于 0 = 永不停止重连
+          </KitHint>
+          <KitTextField
+            :model-value="reconnectMinutes"
+            numeric
+            size="sm"
+            :label="t('aidj.settings.reconnect_minutes', '重连时长（分钟）')"
+            @update:model-value="reconnectMinutes = toNum($event, reconnectMinutes)"
+          />
         </div>
-        <v-row dense>
-          <v-col cols="12" md="4">
-            <v-text-field
-              v-model.number="reconnectMinutes"
-              :label="t('aidj.settings.reconnect_minutes', '重连时长（分钟）')"
-              type="number"
-              step="1"
-              hide-details
-              density="compact"
-              variant="outlined"
-            />
-          </v-col>
-        </v-row>
-      </div>
-
-      <v-divider />
-
-      <div>
-        <div class="text-subtitle-2 mb-2">{{ t('aidj.settings.network_retry', '网络重试') }}</div>
-        <div class="text-caption text-medium-emphasis mb-2">
-          AI API 请求失败（断网）时的重试：0 = 立即报错，大于 0 = 在 N 分钟内重试，小于 0 =
-          永不停止重试
+        <div>
+          <div class="text-subtitle-2 mb-2">{{ t('aidj.settings.network_retry', '网络重试') }}</div>
+          <KitHint class="mb-2">
+            AI API 请求失败（断网）时的重试：0 = 立即报错，大于 0 = 在 N 分钟内重试，小于 0 =
+            永不停止重试
+          </KitHint>
+          <KitTextField
+            :model-value="networkRetryMinutes"
+            numeric
+            size="sm"
+            :label="t('aidj.settings.network_retry_minutes', '网络重试时长（分钟）')"
+            @update:model-value="networkRetryMinutes = toNum($event, networkRetryMinutes)"
+          />
         </div>
-        <v-row dense>
-          <v-col cols="12" md="4">
-            <v-text-field
-              v-model.number="networkRetryMinutes"
-              :label="t('aidj.settings.network_retry_minutes', '网络重试时长（分钟）')"
-              type="number"
-              step="1"
-              hide-details
-              density="compact"
-              variant="outlined"
-            />
-          </v-col>
-        </v-row>
-      </div>
+      </KitGrid>
 
-      <v-divider />
+      <KitDivider />
 
       <div>
         <div class="text-subtitle-2 mb-2">
           {{ t('aidj.settings.metadata_inject', '元数据字段注入') }}
         </div>
-        <v-row dense>
-          <v-col v-for="(_v, k) in libraryInjects" :key="k" cols="6" md="2">
-            <v-switch
-              v-model="libraryInjects[k]"
-              color="primary"
-              :label="labelFor(k)"
-              hide-details
-              density="compact"
-            />
-          </v-col>
-        </v-row>
+        <KitGrid :min-col="140">
+          <KitSwitch
+            v-for="(_v, k) in libraryInjects"
+            :key="k"
+            v-model="libraryInjects[k]"
+            size="sm"
+            :label="labelFor(k)"
+          />
+        </KitGrid>
       </div>
 
-      <v-divider />
+      <KitDivider />
 
       <div>
         <div class="text-subtitle-2 mb-2">{{ t('aidj.settings.status_bar', '状态栏指示器') }}</div>
-        <div class="text-caption text-medium-emphasis mb-2">
+        <KitHint class="mb-2">
           {{ t('aidj.settings.status_hint', '数值为显示顺序，0 = 隐藏；相同数值按字母排序') }}
-        </div>
-        <v-row dense>
-          <v-col v-for="(_v, k) in statusBar" :key="k" cols="6" md="3">
-            <v-text-field
-              v-model.number="statusBar[k]"
-              :label="labelFor(k)"
-              type="number"
-              min="0"
-              step="1"
-              hide-details
-              density="compact"
-              variant="outlined"
-            />
-          </v-col>
-        </v-row>
+        </KitHint>
+        <KitGrid :min-col="160">
+          <KitTextField
+            v-for="(_v, k) in statusBar"
+            :key="k"
+            :model-value="statusBar[k]"
+            numeric
+            size="sm"
+            :label="labelFor(k)"
+            @update:model-value="statusBar[k] = toNum($event, statusBar[k])"
+          />
+        </KitGrid>
       </div>
 
       <!-- NCM Disclaimer Dialog -->
-      <v-dialog v-model="ncmDialog" max-width="560" persistent>
-        <v-card v-agent-forbidden rounded="lg">
-          <v-card-title class="d-flex align-center ga-2 px-4 pt-4 pb-2">
-            <v-icon color="warning">mdi-alert-circle-outline</v-icon>
-            <span class="text-h6 font-weight-bold">{{
-              t('aidj.disclaimer.ncm_title', '免责声明：网易云音乐内置直连')
-            }}</span>
-          </v-card-title>
-          <v-card-text class="px-4 py-2 text-body-2 line-height-relaxed">
-            <p class="mb-3">
-              {{
-                t(
-                  'aidj.disclaimer.ncm_p1',
-                  '开启内置直连模式后，本程序将在本地进程中直接向第三方服务器（网易云音乐）发起检索与歌词获取请求。'
-                )
-              }}
-            </p>
-            <div class="pa-3 rounded bg-surface-variant text-caption mb-3">
-              <div class="font-weight-bold mb-1">
-                {{ t('aidj.disclaimer.terms_title', '特别声明与责任限制：') }}
-              </div>
-              <ol class="pl-4 d-flex flex-column ga-1">
-                <li>
-                  {{
-                    t(
-                      'aidj.disclaimer.ncm_term1',
-                      '本功能仅供个人学习、技术研究与离线本地音乐元数据整理之用。'
-                    )
-                  }}
-                </li>
-                <li>
-                  {{
-                    t(
-                      'aidj.disclaimer.ncm_term2',
-                      '开发者及本项目不托管、不传播、不存储任何受版权保护的音视频或商业数据。'
-                    )
-                  }}
-                </li>
-                <li>
-                  {{
-                    t(
-                      'aidj.disclaimer.ncm_term3',
-                      '使用者需自愿承担因调用第三方接口所产生的所有网络流量、法律及合规责任。'
-                    )
-                  }}
-                </li>
-              </ol>
+      <KitModal
+        v-model="ncmDialog"
+        :title="t('aidj.disclaimer.ncm_title', '免责声明：网易云音乐内置直连')"
+        icon="mdi-alert-circle-outline"
+        :max-width="560"
+        persistent
+      >
+        <div v-agent-forbidden class="text-body-2 line-height-relaxed">
+          <p class="mb-3">
+            {{
+              t(
+                'aidj.disclaimer.ncm_p1',
+                '开启内置直连模式后，本程序将在本地进程中直接向第三方服务器（网易云音乐）发起检索与歌词获取请求。'
+              )
+            }}
+          </p>
+          <KitCard variant="subtle" padding="sm" class="text-caption mb-3">
+            <div class="font-weight-bold mb-1">
+              {{ t('aidj.disclaimer.terms_title', '特别声明与责任限制：') }}
             </div>
-            <p class="text-caption text-medium-emphasis">
-              {{
-                t(
-                  'aidj.disclaimer.agree_hint',
-                  '点击「同意并启用」即表示您已充分阅读并理解上述声明，自愿承担所有使用风险与责任。'
-                )
-              }}
-            </p>
-          </v-card-text>
-          <v-card-actions class="px-4 pb-4 pt-0 ga-2">
-            <v-btn variant="text" @click="ncmDialog = false">
-              {{ t('aidj.disclaimer.cancel', '取消') }}
-            </v-btn>
-            <v-spacer />
-            <v-btn color="primary" variant="flat" @click="confirmNcmApproval">
-              {{ t('aidj.disclaimer.agree_and_enable', '同意并启用') }}
-            </v-btn>
-          </v-card-actions>
-        </v-card>
-      </v-dialog>
+            <ol class="pl-4 d-flex flex-column ga-1">
+              <li>
+                {{
+                  t(
+                    'aidj.disclaimer.ncm_term1',
+                    '本功能仅供个人学习、技术研究与离线本地音乐元数据整理之用。'
+                  )
+                }}
+              </li>
+              <li>
+                {{
+                  t(
+                    'aidj.disclaimer.ncm_term2',
+                    '开发者及本项目不托管、不传播、不存储任何受版权保护的音视频或商业数据。'
+                  )
+                }}
+              </li>
+              <li>
+                {{
+                  t(
+                    'aidj.disclaimer.ncm_term3',
+                    '使用者需自愿承担因调用第三方接口所产生的所有网络流量、法律及合规责任。'
+                  )
+                }}
+              </li>
+            </ol>
+          </KitCard>
+          <p class="text-caption text-medium-emphasis">
+            {{
+              t(
+                'aidj.disclaimer.agree_hint',
+                '点击「同意并启用」即表示您已充分阅读并理解上述声明，自愿承担所有使用风险与责任。'
+              )
+            }}
+          </p>
+        </div>
+        <template #footer>
+          <KitButton variant="ghost" @click="ncmDialog = false">
+            {{ t('aidj.disclaimer.cancel', '取消') }}
+          </KitButton>
+          <KitButton variant="primary" @click="confirmNcmApproval">
+            {{ t('aidj.disclaimer.agree_and_enable', '同意并启用') }}
+          </KitButton>
+        </template>
+      </KitModal>
 
       <!-- Bilibili Disclaimer Dialog -->
-      <v-dialog v-model="biliDialog" max-width="560" persistent>
-        <v-card v-agent-forbidden rounded="lg">
-          <v-card-title class="d-flex align-center ga-2 px-4 pt-4 pb-2">
-            <v-icon color="warning">mdi-alert-circle-outline</v-icon>
-            <span class="text-h6 font-weight-bold">{{
-              t('aidj.disclaimer.bili_title', '免责声明：Bilibili API 视频与元数据导入')
-            }}</span>
-          </v-card-title>
-          <v-card-text class="px-4 py-2 text-body-2 line-height-relaxed">
-            <p class="mb-3">
-              {{
-                t(
-                  'aidj.disclaimer.bili_p1',
-                  '开启 Bilibili 扩展后，本程序可根据用户指定的 BV 号/链接下载视频流、提取字幕与弹幕，并通过 AI 生成音乐元数据。'
-                )
-              }}
-            </p>
-            <div class="pa-3 rounded bg-surface-variant text-caption mb-3">
-              <div class="font-weight-bold mb-1">
-                {{ t('aidj.disclaimer.terms_title', '特别声明与责任限制：') }}
-              </div>
-              <ol class="pl-4 d-flex flex-column ga-1">
-                <li>
-                  {{
-                    t(
-                      'aidj.disclaimer.bili_term1',
-                      '本功能仅供个人学习交流与多媒体技术研究之用，请勿用于商业传播。'
-                    )
-                  }}
-                </li>
-                <li>
-                  {{
-                    t(
-                      'aidj.disclaimer.bili_term2',
-                      '开发者及本项目不托管、不提供任何 Bilibili 网站内容，亦不提供破解保护措施。'
-                    )
-                  }}
-                </li>
-                <li>
-                  {{
-                    t(
-                      'aidj.disclaimer.bili_term3',
-                      '使用者须自觉遵守相关法律法规及平台规范，对所有下载与使用行为独立承担全部法律责任。'
-                    )
-                  }}
-                </li>
-              </ol>
+      <KitModal
+        v-model="biliDialog"
+        :title="t('aidj.disclaimer.bili_title', '免责声明：Bilibili API 视频与元数据导入')"
+        icon="mdi-alert-circle-outline"
+        :max-width="560"
+        persistent
+      >
+        <div v-agent-forbidden class="text-body-2 line-height-relaxed">
+          <p class="mb-3">
+            {{
+              t(
+                'aidj.disclaimer.bili_p1',
+                '开启 Bilibili 扩展后，本程序可根据用户指定的 BV 号/链接下载视频流、提取字幕与弹幕，并通过 AI 生成音乐元数据。'
+              )
+            }}
+          </p>
+          <KitCard variant="subtle" padding="sm" class="text-caption mb-3">
+            <div class="font-weight-bold mb-1">
+              {{ t('aidj.disclaimer.terms_title', '特别声明与责任限制：') }}
             </div>
-            <p class="text-caption text-medium-emphasis">
-              {{
-                t(
-                  'aidj.disclaimer.agree_hint',
-                  '点击「同意并启用」即表示您已充分阅读并理解上述声明，自愿承担所有使用风险与责任。'
-                )
-              }}
-            </p>
-          </v-card-text>
-          <v-card-actions class="px-4 pb-4 pt-0 ga-2">
-            <v-btn variant="text" @click="biliDialog = false">
-              {{ t('aidj.disclaimer.cancel', '取消') }}
-            </v-btn>
-            <v-spacer />
-            <v-btn color="primary" variant="flat" @click="confirmBiliApproval">
-              {{ t('aidj.disclaimer.agree_and_enable', '同意并启用') }}
-            </v-btn>
-          </v-card-actions>
-        </v-card>
-      </v-dialog>
+            <ol class="pl-4 d-flex flex-column ga-1">
+              <li>
+                {{
+                  t(
+                    'aidj.disclaimer.bili_term1',
+                    '本功能仅供个人学习交流与多媒体技术研究之用，请勿用于商业传播。'
+                  )
+                }}
+              </li>
+              <li>
+                {{
+                  t(
+                    'aidj.disclaimer.bili_term2',
+                    '开发者及本项目不托管、不提供任何 Bilibili 网站内容，亦不提供破解保护措施。'
+                  )
+                }}
+              </li>
+              <li>
+                {{
+                  t(
+                    'aidj.disclaimer.bili_term3',
+                    '使用者须自觉遵守相关法律法规及平台规范，对所有下载与使用行为独立承担全部法律责任。'
+                  )
+                }}
+              </li>
+            </ol>
+          </KitCard>
+          <p class="text-caption text-medium-emphasis">
+            {{
+              t(
+                'aidj.disclaimer.agree_hint',
+                '点击「同意并启用」即表示您已充分阅读并理解上述声明，自愿承担所有使用风险与责任。'
+              )
+            }}
+          </p>
+        </div>
+        <template #footer>
+          <KitButton variant="ghost" @click="biliDialog = false">
+            {{ t('aidj.disclaimer.cancel', '取消') }}
+          </KitButton>
+          <KitButton variant="primary" @click="confirmBiliApproval">
+            {{ t('aidj.disclaimer.agree_and_enable', '同意并启用') }}
+          </KitButton>
+        </template>
+      </KitModal>
 
       <!-- Bilibili QR Login Dialog -->
-      <v-dialog v-model="qrDialog" max-width="440" persistent>
-        <v-card v-agent-forbidden rounded="lg">
-          <v-card-title class="d-flex align-center justify-space-between px-4 pt-4 pb-2">
-            <div class="d-flex align-center ga-2">
-              <v-icon color="primary">mdi-qrcode-scan</v-icon>
-              <span class="text-h6 font-weight-bold">
-                {{ t('aidj.settings.bili_qr_dialog_title', 'Bilibili 扫码登录') }}
-              </span>
-            </div>
-            <v-btn icon size="small" variant="text" @click="qrDialog = false">
-              <v-icon size="small">mdi-close</v-icon>
-            </v-btn>
-          </v-card-title>
-          <v-card-text class="d-flex flex-column align-center px-4 py-4">
-            <div
-              class="pa-2 border rounded-lg bg-white d-flex align-center justify-center"
-              style="width: 236px; height: 236px"
-            >
-              <v-progress-circular v-if="qrLoading" indeterminate color="primary" size="48" />
-              <img
-                v-else-if="qrDataUrl"
-                :src="qrDataUrl"
-                alt="QR Code"
-                style="width: 220px; height: 220px; display: block"
-              />
-              <div v-else class="text-caption text-error text-center pa-4">
-                {{ qrStatusText }}
-              </div>
-            </div>
-            <div class="text-body-2 font-weight-medium mt-4 text-center">
+      <KitModal
+        v-model="qrDialog"
+        :title="t('aidj.settings.bili_qr_dialog_title', 'Bilibili 扫码登录')"
+        icon="mdi-qrcode-scan"
+        :max-width="440"
+        persistent
+      >
+        <div v-agent-forbidden class="d-flex flex-column align-center py-2">
+          <div
+            class="pa-2 border rounded-lg bg-white d-flex align-center justify-center"
+            style="width: 236px; height: 236px"
+          >
+            <v-progress-circular v-if="qrLoading" indeterminate color="primary" size="48" />
+            <img
+              v-else-if="qrDataUrl"
+              :src="qrDataUrl"
+              alt="QR Code"
+              style="width: 220px; height: 220px; display: block"
+            />
+            <div v-else class="text-caption text-error text-center pa-4">
               {{ qrStatusText }}
             </div>
-            <div class="text-caption text-medium-emphasis mt-1 text-center">
-              {{ t('aidj.settings.bili_qr_subhint', '请使用 哔哩哔哩 手机客户端 扫码并确认') }}
-            </div>
-          </v-card-text>
-          <v-card-actions class="px-4 pb-4 pt-0 ga-2">
-            <v-btn variant="text" @click="qrDialog = false">
-              {{ t('aidj.disclaimer.cancel', '取消') }}
-            </v-btn>
-            <v-spacer />
-            <v-btn
-              variant="tonal"
-              color="primary"
-              prepend-icon="mdi-refresh"
-              :loading="qrLoading"
-              @click="refreshQrCode"
-            >
-              {{ t('aidj.settings.bili_qr_refresh', '刷新二维码') }}
-            </v-btn>
-          </v-card-actions>
-        </v-card>
-      </v-dialog>
+          </div>
+          <div class="text-body-2 font-weight-medium mt-4 text-center">
+            {{ qrStatusText }}
+          </div>
+          <div class="text-caption text-medium-emphasis mt-1 text-center">
+            {{ t('aidj.settings.bili_qr_subhint', '请使用 哔哩哔哩 手机客户端 扫码并确认') }}
+          </div>
+        </div>
+        <template #footer>
+          <KitButton variant="ghost" @click="qrDialog = false">
+            {{ t('aidj.disclaimer.cancel', '取消') }}
+          </KitButton>
+          <KitButton variant="tonal" icon="mdi-refresh" :loading="qrLoading" @click="refreshQrCode">
+            {{ t('aidj.settings.bili_qr_refresh', '刷新二维码') }}
+          </KitButton>
+        </template>
+      </KitModal>
 
       <!-- Bilibili Import Credential Dialog -->
-      <v-dialog v-model="importDialog" max-width="560">
-        <v-card v-agent-forbidden rounded="lg">
-          <v-card-title class="d-flex align-center justify-space-between px-4 pt-4 pb-2">
-            <div class="d-flex align-center ga-2">
-              <v-icon color="primary">mdi-file-import-outline</v-icon>
-              <span class="text-h6 font-weight-bold">
-                {{ t('aidj.settings.bili_import_dialog_title', '导入 Bilibili 凭据') }}
-              </span>
+      <KitModal
+        v-model="importDialog"
+        :title="t('aidj.settings.bili_import_dialog_title', '导入 Bilibili 凭据')"
+        icon="mdi-file-import-outline"
+        :max-width="560"
+      >
+        <div v-agent-forbidden>
+          <KitTabs
+            :model-value="importTab"
+            :items="[
+              { key: 'file', label: t('aidj.settings.import_tab_file', '选择文件') },
+              { key: 'text', label: t('aidj.settings.import_tab_text', '手动粘贴 Cookie / JSON') }
+            ]"
+            class="mb-3"
+            @update:model-value="onSetImportTab"
+          />
+
+          <div v-if="importTab === 'file'">
+            <div class="text-caption text-medium-emphasis mb-2">
+              {{
+                t(
+                  'aidj.settings.import_file_hint',
+                  '支持选择包含 bili_info.json 或带有 SESSDATA 的 JSON 文件'
+                )
+              }}
             </div>
-            <v-btn icon size="small" variant="text" @click="importDialog = false">
-              <v-icon size="small">mdi-close</v-icon>
-            </v-btn>
-          </v-card-title>
-          <v-card-text class="px-4 py-2">
-            <v-tabs v-model="importTab" density="compact" color="primary" class="mb-3">
-              <v-tab value="file">{{ t('aidj.settings.import_tab_file', '选择文件') }}</v-tab>
-              <v-tab value="text">
-                {{ t('aidj.settings.import_tab_text', '手动粘贴 Cookie / JSON') }}
-              </v-tab>
-            </v-tabs>
-
-            <v-window v-model="importTab">
-              <v-window-item value="file">
-                <div class="text-caption text-medium-emphasis mb-2">
-                  {{
-                    t(
-                      'aidj.settings.import_file_hint',
-                      '支持选择包含 bili_info.json 或带有 SESSDATA 的 JSON 文件'
-                    )
-                  }}
-                </div>
-                <div class="d-flex align-center ga-2">
-                  <v-text-field
-                    v-model="importFilePath"
-                    :placeholder="
-                      t('aidj.settings.import_file_placeholder', '/home/user/Apps/bili_info.json')
-                    "
-                    density="compact"
-                    variant="outlined"
-                    hide-details
-                    class="flex-grow-1"
-                  >
-                    <template #append-inner>
-                      <v-btn
-                        icon
-                        variant="text"
-                        size="small"
-                        :title="t('aidj.settings.pick_file', '浏览文件')"
-                        @click="pickCredentialFile"
-                      >
-                        <v-icon>mdi-folder-open</v-icon>
-                      </v-btn>
-                    </template>
-                  </v-text-field>
-                </div>
-              </v-window-item>
-
-              <v-window-item value="text">
-                <div class="text-caption text-medium-emphasis mb-2">
-                  {{
-                    t(
-                      'aidj.settings.import_text_hint',
-                      '支持直接粘贴浏览器 Cookie（如 SESSDATA=xxx; bili_jct=yyy;）或完整凭据 JSON'
-                    )
-                  }}
-                </div>
-                <v-textarea
-                  v-model="importTextContent"
-                  :placeholder="
-                    t(
-                      'aidj.settings.import_text_placeholder',
-                      'SESSDATA=xxx; bili_jct=yyy; buvid3=zzz; DedeUserID=123...'
-                    )
-                  "
-                  density="compact"
-                  variant="outlined"
-                  rows="4"
-                  no-resize
-                  hide-details
+            <KitTextField
+              v-model="importFilePath"
+              size="sm"
+              :placeholder="
+                t('aidj.settings.import_file_placeholder', '/home/user/Apps/bili_info.json')
+              "
+            >
+              <template #append>
+                <KitButton
+                  icon-only
+                  size="sm"
+                  variant="ghost"
+                  icon="mdi-folder-open"
+                  :title="t('aidj.settings.pick_file', '浏览文件')"
+                  @click="pickCredentialFile"
                 />
-              </v-window-item>
-            </v-window>
+              </template>
+            </KitTextField>
+          </div>
 
-            <v-alert
-              v-if="importErrorMsg"
-              type="error"
-              variant="tonal"
-              density="compact"
-              class="mt-3 text-caption"
-            >
-              {{ importErrorMsg }}
-            </v-alert>
-          </v-card-text>
-          <v-card-actions class="px-4 pb-4 pt-0 ga-2">
-            <v-btn variant="text" @click="importDialog = false">
-              {{ t('aidj.disclaimer.cancel', '取消') }}
-            </v-btn>
-            <v-spacer />
-            <v-btn
-              color="primary"
-              variant="flat"
-              :loading="importSubmitting"
-              @click="submitImportCredential"
-            >
-              {{ t('aidj.settings.bili_save_cred', '验证并保存') }}
-            </v-btn>
-          </v-card-actions>
-        </v-card>
-      </v-dialog>
-    </v-card-text>
-  </v-card>
+          <div v-else>
+            <div class="text-caption text-medium-emphasis mb-2">
+              {{
+                t(
+                  'aidj.settings.import_text_hint',
+                  '支持直接粘贴浏览器 Cookie（如 SESSDATA=xxx; bili_jct=yyy;）或完整凭据 JSON'
+                )
+              }}
+            </div>
+            <KitTextarea
+              v-model="importTextContent"
+              :placeholder="
+                t(
+                  'aidj.settings.import_text_placeholder',
+                  'SESSDATA=xxx; bili_jct=yyy; buvid3=zzz; DedeUserID=123...'
+                )
+              "
+              :rows="4"
+              resize="none"
+            />
+          </div>
+
+          <KitAlert v-if="importErrorMsg" tone="error" class="mt-3 text-caption">
+            {{ importErrorMsg }}
+          </KitAlert>
+        </div>
+        <template #footer>
+          <KitButton variant="ghost" @click="importDialog = false">
+            {{ t('aidj.disclaimer.cancel', '取消') }}
+          </KitButton>
+          <KitButton variant="primary" :loading="importSubmitting" @click="submitImportCredential">
+            {{ t('aidj.settings.bili_save_cred', '验证并保存') }}
+          </KitButton>
+        </template>
+      </KitModal>
+    </div>
+  </KitSection>
 </template>
 
 <style scoped>
+.tool-group-btn {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+}
 .tool-row {
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 8px 0;
 }
-.tool-row + .tool-row {
+.tool-row + .tool-group-btn {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+}
+.tool-row {
   border-top: 1px solid rgba(var(--v-theme-on-surface), 0.08);
 }
 .tool-main {

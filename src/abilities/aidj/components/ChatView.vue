@@ -7,10 +7,21 @@ import {
   onMounted,
   onActivated,
   onDeactivated,
+  onUnmounted,
   nextTick,
   watch
 } from 'vue'
 import { translate, translateTemplate } from '../../../main/ui/i18n'
+import {
+  KitButton,
+  KitChip,
+  KitDivider,
+  KitEmpty,
+  KitModal,
+  KitProgress,
+  KitSelect,
+  KitTextarea
+} from '@ui/kit'
 import type { ChatMessage, PlayerStatus } from '../types'
 import ChatMessageVue from './ChatMessage.vue'
 import {
@@ -463,7 +474,8 @@ const playAllConfirm = ref(false)
 const pendingPlayAll = ref<{ name: string; path: string }[] | null>(null)
 const snackOpen = ref(false)
 const snackText = ref('')
-const snackColor = ref('success')
+const snackColor = ref<'success' | 'error' | 'warning' | 'info'>('success')
+let snackTimer: ReturnType<typeof setTimeout> | null = null
 const sbOrder = ref<Record<string, number>>({
   tokens: 1,
   context: 2,
@@ -1059,11 +1071,23 @@ function confirmPlayAll(): void {
   }
 }
 
-function showSnack(text: string, color = 'success'): void {
+function showSnack(
+  text: string,
+  color: 'success' | 'error' | 'warning' | 'info' = 'success'
+): void {
+  if (snackTimer) clearTimeout(snackTimer)
   snackText.value = text
   snackColor.value = color
   snackOpen.value = true
+  snackTimer = setTimeout(() => {
+    snackOpen.value = false
+    snackTimer = null
+  }, 2600)
 }
+
+onUnmounted(() => {
+  if (snackTimer) clearTimeout(snackTimer)
+})
 
 async function handleContinuous(songs: { name: string; path: string }[]): Promise<void> {
   if (!songs.length) return
@@ -1505,7 +1529,7 @@ defineExpose({ toMarkdown, loadSession, newChat, runPersistCommand })
 
 <template>
   <div class="aidj-root d-flex flex-column h-100">
-    <div class="chat-topbar px-4 py-3">
+    <div class="chat-topbar kit-surface px-4 py-3">
       <div class="chat-topbar-row">
         <v-icon start class="flex-shrink-0">mdi-disc-player</v-icon>
         <span class="text-body-2 font-weight-medium ml-1 flex-shrink-0 now-playing-label">{{
@@ -1514,25 +1538,23 @@ defineExpose({ toMarkdown, loadSession, newChat, runPersistCommand })
         <span class="text-body-2 track-name text-truncate ml-2" :title="playerStatus.track || ''">{{
           trackText
         }}</span>
-        <v-chip
-          size="small"
-          variant="flat"
-          :color="
+        <KitChip
+          size="inline"
+          :tone="
             playerStatus.status === 'Playing'
               ? 'success'
               : playerStatus.status === 'Paused'
                 ? 'warning'
-                : 'secondary'
+                : 'neutral'
           "
           class="ml-2 status-chip flex-shrink-0"
         >
           {{ playerStatus.status }}
-        </v-chip>
+        </KitChip>
         <div class="chat-topbar-extra">
-          <v-chip
-            size="small"
-            variant="flat"
-            :color="netState === 'ok' ? 'success' : netState === 'checking' ? 'secondary' : 'error'"
+          <KitChip
+            size="inline"
+            :tone="netState === 'ok' ? 'success' : netState === 'checking' ? 'neutral' : 'error'"
             class="status-chip flex-shrink-0 chat-topbar-net"
             :title="
               netState === 'ok'
@@ -1558,28 +1580,25 @@ defineExpose({ toMarkdown, loadSession, newChat, runPersistCommand })
                     : t('aidj.chat.offline', '离线')
               }}</span>
             </span>
-          </v-chip>
+          </KitChip>
           <div v-if="mode === 'dbus'" class="player-select-col">
-            <v-select
-              v-model="selectedPlayer"
+            <KitSelect
+              :model-value="selectedPlayer"
               :items="[
                 { title: t('aidj.current_active', '当前激活'), value: '__auto__' },
                 ...availablePlayers.map((p) => ({ title: shortPlayer(p), value: p }))
               ]"
-              density="compact"
-              variant="outlined"
-              hide-details
+              size="sm"
               class="player-select"
               :placeholder="t('aidj.select_player', '选择播放器')"
-              @update:model-value="selectPlayer"
-            >
-            </v-select>
+              @update:model-value="selectPlayer(String($event ?? '__auto__'))"
+            />
           </div>
         </div>
       </div>
     </div>
 
-    <v-divider />
+    <KitDivider />
 
     <div
       ref="chatContainer"
@@ -1587,7 +1606,7 @@ defineExpose({ toMarkdown, loadSession, newChat, runPersistCommand })
       @scroll="onChatScroll"
     >
       <TransitionGroup name="msg" tag="div" class="d-flex flex-column ga-3 flex-grow-1">
-        <v-empty-state
+        <KitEmpty
           v-if="messages.length === 0"
           key="empty"
           class="empty-state flex-grow-1"
@@ -1616,21 +1635,15 @@ defineExpose({ toMarkdown, loadSession, newChat, runPersistCommand })
       <div v-if="loadingSession" class="session-loading">
         <div class="loading-dots" aria-hidden="true"><span></span><span></span><span></span></div>
         <div class="text-caption text-medium-emphasis mt-2">{{ t('aidj.session_loading') }}</div>
-        <v-progress-linear
-          :model-value="sessionProgress"
-          color="primary"
-          class="mt-3 session-progress"
-          height="4"
-          rounded
-        />
+        <KitProgress :value="sessionProgress" class="mt-3 session-progress" :height="4" />
       </div>
     </div>
 
-    <v-divider />
+    <KitDivider />
 
     <div
       ref="overlayEl"
-      class="input-overlay"
+      class="input-overlay kit-surface"
       :class="{ 'input-expanded': expanded }"
       :style="overlayStyle"
     >
@@ -1653,98 +1666,90 @@ defineExpose({ toMarkdown, loadSession, newChat, runPersistCommand })
 
         <div v-if="!expanded" class="input-bar d-flex ga-2 align-center px-4 pb-3">
           <div class="textarea-wrap flex-grow-1">
-            <v-textarea
+            <KitTextarea
               v-model="inputText"
-              rows="1"
-              :max-rows="3"
-              auto-grow
-              no-resize
+              :rows="1"
+              resize="none"
               :placeholder="t('aidj.input_placeholder')"
               :disabled="thinking"
-              hide-details
-              variant="outlined"
               class="input-textarea"
               @keydown="onKeydown"
             />
-            <v-btn
+            <KitButton
               v-if="inputText.includes('\n')"
-              variant="text"
+              size="sm"
+              variant="ghost"
               class="expand-btn"
               :title="t('aidj.expand')"
               @click="expanded = true"
-              >&lt;&gt;</v-btn
+              >&lt;&gt;</KitButton
             >
           </div>
 
-          <v-btn
+          <KitButton
             v-if="sending"
-            color="error"
-            variant="elevated"
+            variant="danger"
+            icon="mdi-stop"
             class="flex-shrink-0"
             @click="stopSending"
           >
-            <v-icon start>mdi-stop</v-icon>
             {{ t('aidj.stop') }}
-          </v-btn>
-          <v-btn
+          </KitButton>
+          <KitButton
             v-else
+            variant="primary"
+            icon="mdi-send"
             :disabled="!inputText.trim()"
-            color="primary"
-            variant="elevated"
             class="flex-shrink-0"
             @click="sendMessage"
           >
-            <v-icon start>mdi-send</v-icon>
             {{ t('aidj.send') }}
-          </v-btn>
+          </KitButton>
         </div>
 
         <div v-else class="expanded-panel d-flex flex-column flex-grow-1">
           <div class="d-flex align-center ga-2 px-4 pt-1">
-            <v-spacer />
+            <span class="flex-grow-1" />
 
-            <v-btn
-              variant="text"
+            <KitButton
+              size="sm"
+              variant="ghost"
+              icon="mdi-chevron-down"
               class="flex-shrink-0"
               :title="t('aidj.collapse')"
               @click="expanded = false"
             >
-              <v-icon start>mdi-chevron-down</v-icon>
               {{ t('aidj.collapse') }}
-            </v-btn>
+            </KitButton>
 
-            <v-btn
+            <KitButton
               v-if="sending"
-              color="error"
-              variant="elevated"
+              variant="danger"
+              icon="mdi-stop"
               class="flex-shrink-0"
               @click="stopSending"
             >
-              <v-icon start>mdi-stop</v-icon>
               {{ t('aidj.stop') }}
-            </v-btn>
-            <v-btn
+            </KitButton>
+            <KitButton
               v-else
+              variant="primary"
+              icon="mdi-send"
               :disabled="!inputText.trim()"
-              color="primary"
-              variant="elevated"
               class="flex-shrink-0"
               @click="sendMessage"
             >
-              <v-icon start>mdi-send</v-icon>
               {{ t('aidj.send') }}
-            </v-btn>
+            </KitButton>
           </div>
 
           <div class="expanded-textarea-wrap flex-grow-1 px-4 pb-3">
-            <v-textarea
+            <KitTextarea
               v-model="inputText"
-              :auto-grow="false"
-              rows="8"
+              :rows="8"
+              resize="none"
               :placeholder="t('aidj.input_placeholder')"
               :disabled="thinking"
-              hide-details
-              variant="outlined"
               class="h-100 input-textarea"
               @keydown="onKeydown"
             />
@@ -1762,44 +1767,42 @@ defineExpose({ toMarkdown, loadSession, newChat, runPersistCommand })
       @apply="cmdApply($event)"
     />
 
-    <v-dialog v-model="playAllConfirm" width="440">
-      <v-card rounded="lg">
-        <v-card-title class="text-subtitle-1">
-          <v-icon start>mdi-alert-circle-outline</v-icon>
-          {{ t('aidj.chat.overwrite_confirm', '覆盖播放列表？') }}
-        </v-card-title>
-        <v-card-text class="text-body-2">
-          {{
-            t(
-              'aidj.chat.overwrite_warn',
-              '该播放器上有一个连续播放后台任务正在推送歌曲。直接播放全部可能与之冲突（两个来源会争抢切歌），冲突需要你自行处理。确认仍要播放全部吗？'
-            )
-          }}
-        </v-card-text>
-        <v-card-actions class="px-4 pb-4 pt-2">
-          <v-spacer />
-          <v-btn variant="text" @click="playAllConfirm = false">
-            {{ t('aidj.cancel', '取消') }}
-          </v-btn>
-          <v-btn color="primary" @click="confirmPlayAll">
-            {{ t('aidj.chat.overwrite_play', '覆盖并播放') }}
-          </v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
-
-    <v-snackbar
-      v-model="snackOpen"
-      :timeout="2500"
-      :color="snackColor"
-      location="top"
-      class="aidj-snackbar"
+    <KitModal
+      v-model="playAllConfirm"
+      :title="t('aidj.chat.overwrite_confirm', '覆盖播放列表？')"
+      icon="mdi-alert-circle-outline"
+      :max-width="440"
     >
-      <div class="d-flex align-center ga-2">
-        <span class="flex-grow-1">{{ snackText }}</span>
-        <v-btn icon="mdi-close" size="small" variant="text" @click="snackOpen = false" />
+      <div class="text-body-2">
+        {{
+          t(
+            'aidj.chat.overwrite_warn',
+            '该播放器上有一个连续播放后台任务正在推送歌曲。直接播放全部可能与之冲突（两个来源会争抢切歌），冲突需要你自行处理。确认仍要播放全部吗？'
+          )
+        }}
       </div>
-    </v-snackbar>
+      <template #footer>
+        <KitButton variant="ghost" @click="playAllConfirm = false">
+          {{ t('aidj.cancel', '取消') }}
+        </KitButton>
+        <KitButton variant="primary" @click="confirmPlayAll">
+          {{ t('aidj.chat.overwrite_play', '覆盖并播放') }}
+        </KitButton>
+      </template>
+    </KitModal>
+
+    <Teleport to="body">
+      <div v-if="snackOpen" class="aidj-toast kit-surface" :data-tone="snackColor">
+        <span>{{ snackText }}</span>
+        <KitButton
+          icon-only
+          size="sm"
+          variant="ghost"
+          icon="mdi-close"
+          @click="snackOpen = false"
+        />
+      </div>
+    </Teleport>
 
     <ContextMenu
       v-model="ctxMenu"
@@ -1862,10 +1865,8 @@ defineExpose({ toMarkdown, loadSession, newChat, runPersistCommand })
 .expanded-textarea-wrap {
   min-height: 0;
 }
-.expanded-textarea-wrap :deep(.v-textarea) {
-  height: 100% !important;
-}
-.expanded-textarea-wrap :deep(.v-textarea) textarea {
+.expanded-textarea-wrap :deep(.kit-textarea),
+.expanded-textarea-wrap :deep(textarea) {
   height: 100% !important;
   max-height: none !important;
 }
@@ -1945,13 +1946,33 @@ defineExpose({ toMarkdown, loadSession, newChat, runPersistCommand })
 .input-bar {
   flex-shrink: 0;
 }
-.input-bar > .v-btn {
+.input-bar > :deep(.kit-btn) {
   flex: 0 0 auto;
   height: 36px;
 }
-.input-bar > .v-btn-toggle {
-  flex: 0 0 auto;
-  height: 36px;
+
+.aidj-toast {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9500;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 16px;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  box-shadow: var(--kit-shadow-md);
+}
+
+.aidj-toast[data-tone='error'] {
+  color: rgb(var(--v-theme-error));
+}
+
+.aidj-toast[data-tone='warning'] {
+  color: rgb(var(--v-theme-warning));
 }
 .player-select-col {
   min-width: 200px;

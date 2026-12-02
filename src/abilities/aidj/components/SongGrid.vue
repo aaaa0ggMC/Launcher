@@ -3,6 +3,7 @@ import { inject, ref, onMounted, onBeforeUnmount, type Ref } from 'vue'
 import { translate } from '../../../main/ui/i18n'
 import { vLongPress } from '../../../main/ui/directives/long-press'
 import type { PlaylistEntry } from '../types'
+import { KitButton } from '@ui/kit'
 import SongInfoDialog from './SongInfoDialog.vue'
 
 /**
@@ -282,28 +283,26 @@ onBeforeUnmount(() => {
 
       <!-- Touch-only reorder buttons (no HTML5 drag on a phone); ≥36px hit area. -->
       <div class="song-move-btns">
-        <v-btn
-          icon
-          size="small"
-          variant="text"
+        <KitButton
+          icon-only
+          size="sm"
+          variant="ghost"
+          icon="mdi-chevron-up"
           :disabled="idx === 0"
           :aria-label="t('aidj.settings.move_up', '上移')"
           :title="t('aidj.settings.move_up', '上移')"
           @click.stop="move(idx, idx - 1)"
-        >
-          <v-icon size="16">mdi-chevron-up</v-icon>
-        </v-btn>
-        <v-btn
-          icon
-          size="small"
-          variant="text"
+        />
+        <KitButton
+          icon-only
+          size="sm"
+          variant="ghost"
+          icon="mdi-chevron-down"
           :disabled="idx === songs.length - 1"
           :aria-label="t('aidj.settings.move_down', '下移')"
           :title="t('aidj.settings.move_down', '下移')"
           @click.stop="move(idx, idx + 1)"
-        >
-          <v-icon size="16">mdi-chevron-down</v-icon>
-        </v-btn>
+        />
       </div>
     </div>
   </TransitionGroup>
@@ -394,8 +393,9 @@ onBeforeUnmount(() => {
 @media (pointer: coarse) {
   .song-move-btns {
     display: flex;
+    gap: 2px;
   }
-  .song-move-btns :deep(.v-btn) {
+  .song-move-btns :deep(.kit-btn) {
     min-width: 36px;
     min-height: 36px;
   }

@@ -2,8 +2,9 @@
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 import { translate } from '../../../main/ui/i18n'
 import UsageBreakdownView from './UsageBreakdown.vue'
-import type { UsageBreakdown } from '../loop/usage'
+import { type UsageBreakdown } from '../loop/usage'
 import { fitStatusCount } from './status-fit'
+import { KitButton, KitChip, KitModal, KitSwitch } from '@ui/kit'
 
 const props = defineProps<{
   visibleStatus: string[]
@@ -214,19 +215,17 @@ function onClearMemoryConfirm(): void {
     <!-- 紧凑：一行前 N 项 + 「+N」，整条可点，点开底部弹层看全部 -->
     <!-- 测量层：不可见、不进无障碍树，只用来量每个标签的真实宽度 -->
     <div v-if="compact" ref="measureEl" class="measure-row" aria-hidden="true">
-      <v-chip v-for="e in entries" :key="e.key" variant="flat" size="small" class="status-chip">
+      <KitChip v-for="e in entries" :key="e.key" size="inline" class="status-chip">
         <span class="status-label">{{ e.label }}</span
         ><span class="status-value">{{ e.value }}</span>
-      </v-chip>
+      </KitChip>
       <!-- 「+N」两种文字都量，取宽的那个 -->
-      <v-chip variant="tonal" size="small" class="status-chip">
-        <v-icon size="16" start>mdi-chevron-up</v-icon>
+      <KitChip size="inline" icon="mdi-chevron-up" class="status-chip">
         +{{ entries.length }}
-      </v-chip>
-      <v-chip variant="tonal" size="small" class="status-chip">
-        <v-icon size="16" start>mdi-chevron-up</v-icon>
+      </KitChip>
+      <KitChip size="inline" icon="mdi-chevron-up" class="status-chip">
         {{ t('aidj.status.title', '状态') }}
-      </v-chip>
+      </KitChip>
     </div>
     <button
       v-if="compact"
@@ -237,21 +236,19 @@ function onClearMemoryConfirm(): void {
       :title="t('aidj.status.open', '查看全部状态')"
       @click="sheetOpen = true"
     >
-      <v-chip
+      <KitChip
         v-for="e in shownEntries"
         :key="e.key"
-        variant="flat"
-        size="small"
+        size="inline"
         class="status-chip"
         :class="{ 'is-on': e.on }"
       >
         <span class="status-label">{{ e.label }}</span
         ><span class="status-value">{{ e.value }}</span>
-      </v-chip>
-      <v-chip variant="tonal" size="small" class="status-chip more-chip">
-        <v-icon size="16" start>mdi-chevron-up</v-icon>
+      </KitChip>
+      <KitChip size="inline" icon="mdi-chevron-up" class="status-chip more-chip">
         {{ hiddenCount > 0 ? `+${hiddenCount}` : t('aidj.status.title', '状态') }}
-      </v-chip>
+      </KitChip>
     </button>
 
     <template v-else>
@@ -259,10 +256,9 @@ function onClearMemoryConfirm(): void {
         <template v-if="key === 'tokens'">
           <v-tooltip location="top" :open-delay="150">
             <template #activator="{ props: tip }">
-              <v-chip
+              <KitChip
                 v-bind="tip"
-                variant="flat"
-                size="small"
+                size="inline"
                 class="status-chip is-on"
                 :aria-label="t('aidj.chat.title_tokens_total', '累计所有请求的 tokens 总和')"
               >
@@ -270,7 +266,7 @@ function onClearMemoryConfirm(): void {
                 ><span class="status-value">{{
                   formatTokens(lastTokens.prompt + lastTokens.completion)
                 }}</span>
-              </v-chip>
+              </KitChip>
             </template>
             <UsageBreakdownView
               :usage="{
@@ -284,47 +280,45 @@ function onClearMemoryConfirm(): void {
         </template>
 
         <template v-else-if="key === 'context'">
-          <v-chip
-            variant="flat"
-            size="small"
+          <KitChip
+            size="inline"
             class="status-chip is-on"
             :title="t('aidj.chat.title_context', '单次请求的上下文输入 tokens')"
           >
             <span class="status-label">Context</span
             ><span class="status-value">{{ formatTokens(lastContext.prompt) }}</span>
-          </v-chip>
-          <v-chip
-            variant="flat"
-            size="small"
+          </KitChip>
+          <KitChip
+            size="inline"
             class="status-chip is-on"
             :title="t('aidj.chat.title_output_tokens', '单次请求的输出 tokens')"
           >
             <span class="status-label">Completion</span
             ><span class="status-value">{{ formatTokens(lastContext.completion) }}</span>
-          </v-chip>
+          </KitChip>
         </template>
 
-        <v-chip v-else-if="key === 'tracks'" variant="flat" size="small" class="status-chip is-on">
+        <KitChip v-else-if="key === 'tracks'" size="inline" class="status-chip is-on">
           <span class="status-label">Tracks</span
           ><span class="status-value">{{ tracks === null ? '…' : tracks.toLocaleString() }}</span>
-        </v-chip>
+        </KitChip>
 
-        <v-chip
+        <KitChip
           v-else-if="key === 'memory'"
-          variant="flat"
-          size="small"
+          size="inline"
+          interactive
           class="status-chip clickable is-on"
           :title="t('aidj.chat.title_clear_memory', '点击清空已播记忆')"
           @click="memoryConfirm = true"
         >
           <span class="status-label">Memory</span
           ><span class="status-value">{{ memory.toLocaleString() }}</span>
-        </v-chip>
+        </KitChip>
 
-        <v-chip
+        <KitChip
           v-else-if="key === 'volbal'"
-          variant="flat"
-          size="small"
+          size="inline"
+          interactive
           class="status-chip clickable"
           :class="{ 'is-on': volbal.enabled }"
           :title="
@@ -336,12 +330,12 @@ function onClearMemoryConfirm(): void {
         >
           <span class="status-label">Volbal</span
           ><span class="status-value">{{ volbal.enabled ? volbal.method : 'off' }}</span>
-        </v-chip>
+        </KitChip>
 
-        <v-chip
+        <KitChip
           v-else-if="key === 'record_freq'"
-          variant="flat"
-          size="small"
+          size="inline"
+          interactive
           class="status-chip clickable"
           :class="{ 'is-on': recordFreq }"
           :title="
@@ -353,12 +347,12 @@ function onClearMemoryConfirm(): void {
         >
           <span class="status-label">RecordFreq</span
           ><span class="status-value">{{ recordFreq ? 'on' : 'off' }}</span>
-        </v-chip>
+        </KitChip>
 
-        <v-chip
+        <KitChip
           v-else-if="key === 'listening'"
-          variant="flat"
-          size="small"
+          size="inline"
+          interactive
           class="status-chip clickable"
           :class="{ 'is-on': listening }"
           :title="
@@ -370,48 +364,47 @@ function onClearMemoryConfirm(): void {
         >
           <span class="status-label">Listen</span
           ><span class="status-value">{{ listening ? 'on' : 'off' }}</span>
-        </v-chip>
+        </KitChip>
 
-        <v-chip
+        <KitChip
           v-else-if="key === 'backgrounds'"
-          variant="flat"
-          size="small"
+          size="inline"
           class="status-chip"
           :class="{ 'is-on': backgrounds > 0 }"
           :title="t('aidj.chat.title_bg_count', '运行中的后台任务数量')"
         >
           <span class="status-label">Backgrounds</span
           ><span class="status-value">{{ backgrounds }}</span>
-        </v-chip>
+        </KitChip>
       </template>
     </template>
 
     <!-- 全部状态弹层（紧凑模式）：比标签自由——有说明、开关、完整的 Tokens 明细 -->
     <v-bottom-sheet v-model="sheetOpen" inset max-width="560">
-      <v-card rounded="t-xl" class="status-sheet">
-        <v-card-title class="px-5 pt-5 pb-2 d-flex align-center">
+      <div class="status-sheet kit-popover">
+        <div class="px-5 pt-5 pb-2 d-flex align-center">
           <span class="text-subtitle-1 font-weight-bold">{{ t('aidj.status.title', '状态') }}</span>
-          <v-spacer />
-          <v-btn
+          <span class="flex-grow-1" />
+          <KitButton
+            icon-only
+            variant="ghost"
+            size="sm"
             icon="mdi-close"
-            variant="text"
-            size="small"
             :aria-label="t('aidj.cancel', '取消')"
             @click="sheetOpen = false"
           />
-        </v-card-title>
-        <v-card-text class="px-2 pb-5 pt-0 sheet-body">
+        </div>
+        <div class="px-2 pb-5 pt-0 sheet-body">
           <div v-for="e in entries" :key="e.key" class="sheet-row">
             <div class="sheet-main">
               <div class="d-flex align-center ga-2">
                 <span class="sheet-label">{{ e.label }}</span>
-                <v-chip
+                <KitChip
                   v-if="e.kind !== 'toggle'"
-                  variant="flat"
-                  size="small"
+                  size="inline"
                   class="status-chip"
                   :class="{ 'is-on': e.on }"
-                  ><span class="status-value">{{ e.value }}</span></v-chip
+                  ><span class="status-value">{{ e.value }}</span></KitChip
                 >
               </div>
               <div class="sheet-desc">{{ e.desc }}</div>
@@ -427,47 +420,42 @@ function onClearMemoryConfirm(): void {
               </div>
             </div>
             <div v-if="e.kind === 'toggle'" class="sheet-side">
-              <v-switch
+              <KitSwitch
                 :model-value="e.on"
-                color="primary"
-                density="compact"
-                hide-details
-                inset
+                size="sm"
                 :aria-label="e.label"
                 @update:model-value="toggleEntry(e)"
               />
               <span class="text-caption sheet-switch-val">{{ e.value }}</span>
             </div>
             <div v-else-if="e.kind === 'action'" class="sheet-side">
-              <v-btn variant="tonal" color="error" @click="memoryConfirm = true">
+              <KitButton size="sm" variant="danger" @click="memoryConfirm = true">
                 {{ t('aidj.clear', '清空') }}
-              </v-btn>
+              </KitButton>
             </div>
           </div>
-        </v-card-text>
-      </v-card>
+        </div>
+      </div>
     </v-bottom-sheet>
 
-    <v-dialog v-model="memoryConfirm" width="420">
-      <v-card rounded="lg">
-        <v-card-title class="text-subtitle-1">
-          <v-icon start>mdi-delete-sweep</v-icon>
-          {{ t('aidj.clear_memory_title', '清空已播记忆') }}
-        </v-card-title>
-        <v-card-text class="text-body-2">
-          {{ t('aidj.clear_memory_text', '确定要清空已播放歌曲的记忆吗？AI 将不再回避这些歌曲。') }}
-        </v-card-text>
-        <v-card-actions class="px-4 pb-4 pt-2">
-          <v-spacer />
-          <v-btn variant="text" @click="memoryConfirm = false">
-            {{ t('aidj.cancel', '取消') }}
-          </v-btn>
-          <v-btn color="error" @click="onClearMemoryConfirm">
-            {{ t('aidj.clear', '清空') }}
-          </v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+    <KitModal
+      v-model="memoryConfirm"
+      :title="t('aidj.clear_memory_title', '清空已播记忆')"
+      icon="mdi-delete-sweep"
+      :max-width="420"
+    >
+      <div class="text-body-2">
+        {{ t('aidj.clear_memory_text', '确定要清空已播放歌曲的记忆吗？AI 将不再回避这些歌曲。') }}
+      </div>
+      <template #footer>
+        <KitButton variant="ghost" @click="memoryConfirm = false">
+          {{ t('aidj.cancel', '取消') }}
+        </KitButton>
+        <KitButton variant="danger" @click="onClearMemoryConfirm">
+          {{ t('aidj.clear', '清空') }}
+        </KitButton>
+      </template>
+    </KitModal>
   </div>
 </template>
 
@@ -521,6 +509,9 @@ function onClearMemoryConfirm(): void {
 }
 .more-chip {
   margin-left: auto;
+}
+.status-sheet {
+  border-radius: 20px 20px 0 0;
 }
 .sheet-body {
   max-height: 70vh;

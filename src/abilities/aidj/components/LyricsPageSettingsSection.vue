@@ -4,6 +4,18 @@ import type { Ref } from 'vue'
 import { DEFAULT_LYRICS_PAGE_CFG } from '../types'
 import type { AidjLyricsPageConfig } from '../types'
 import { translate } from '../../../main/ui/i18n'
+import {
+  KitButton,
+  KitCaption,
+  KitChip,
+  KitDivider,
+  KitGrid,
+  KitHint,
+  KitSection,
+  KitSwitch,
+  KitTextField,
+  KitTitle
+} from '@ui/kit'
 
 defineOptions({ name: 'cockpit-aidj-lyrics-settings' })
 
@@ -52,238 +64,204 @@ function resetAll(): void {
 </script>
 
 <template>
-  <v-card rounded="lg" variant="tonal" class="card-fill">
-    <v-card-title class="d-flex align-center ga-2">
-      <v-icon start>mdi-music-note-outline</v-icon>
-      AIDJ Lyrics
-      <v-spacer />
-      <v-btn variant="text" color="primary" prepend-icon="mdi-backup-restore" @click="resetAll">
-        {{ t('aidj.lyrics_settings.reset', '恢复默认') }}
-      </v-btn>
-      <v-chip v-if="saving" size="small" variant="tonal">{{
+  <KitSection variant="card" title="AIDJ Lyrics" icon="mdi-music-note-outline" class="card-fill">
+    <template #actions>
+      <KitChip v-if="saving" size="inline">{{
         t('aidj.lyrics_settings.saving', '保存中…')
-      }}</v-chip>
-    </v-card-title>
+      }}</KitChip>
+      <KitButton size="sm" variant="ghost" icon="mdi-backup-restore" @click="resetAll">
+        {{ t('aidj.lyrics_settings.reset', '恢复默认') }}
+      </KitButton>
+    </template>
 
-    <v-divider />
-
-    <v-card-text class="d-flex flex-column ga-4 py-4">
+    <div class="d-flex flex-column ga-4">
       <div>
-        <div class="text-subtitle-2 mb-2">{{ t('aidj.lyrics_settings.mode', '显示模式') }}</div>
-        <div class="text-caption text-medium-emphasis mb-2">
+        <KitTitle level="sub" class="mb-1">{{
+          t('aidj.lyrics_settings.mode', '显示模式')
+        }}</KitTitle>
+        <KitCaption class="mb-3">
           {{
             t(
               'aidj.lyrics_settings.mode_hint',
               '颜色始终跟随应用主题，不可单独配置；这里只控制呈现方式与排版'
             )
           }}
-        </div>
-        <v-row dense>
-          <v-col cols="6" md="3">
-            <v-switch
+        </KitCaption>
+        <KitGrid :min-col="200" :gap="12">
+          <div class="d-flex flex-column ga-1">
+            <KitSwitch
               v-model="cfg.scroll_follow"
-              color="primary"
               :label="t('aidj.lyrics_settings.scroll_follow', '歌词滚动跟随')"
-              :hint="
+            />
+            <KitHint>
+              {{
                 t(
                   'aidj.lyrics_settings.scroll_follow_hint',
                   '显示全部歌词并自动把当前行滚到居中；关闭则用固定窗口'
                 )
-              "
-              hide-details
-              density="compact"
-            />
-          </v-col>
-          <v-col cols="6" md="3">
-            <v-switch
+              }}
+            </KitHint>
+          </div>
+          <div class="d-flex flex-column ga-1">
+            <KitSwitch
               v-model="cfg.karaoke"
-              color="primary"
               :label="t('aidj.lyrics_settings.karaoke', '卡拉OK 逐字高亮')"
-              :hint="t('aidj.lyrics_settings.karaoke_hint', '当前行按 LRC 内联时间戳逐字填充高亮')"
-              hide-details
-              density="compact"
             />
-          </v-col>
-          <v-col cols="6" md="3">
-            <v-switch
-              v-model="cfg.dim_candidates"
-              color="primary"
-              :label="t('aidj.lyrics_settings.dim_candidates', '淡化非当前行')"
-              hide-details
-              density="compact"
-            />
-          </v-col>
-          <v-col cols="6" md="3">
-            <v-switch
+            <KitHint>{{
+              t('aidj.lyrics_settings.karaoke_hint', '当前行按 LRC 内联时间戳逐字填充高亮')
+            }}</KitHint>
+          </div>
+          <KitSwitch
+            v-model="cfg.dim_candidates"
+            :label="t('aidj.lyrics_settings.dim_candidates', '淡化非当前行')"
+          />
+          <div class="d-flex flex-column ga-1">
+            <KitSwitch
               v-model="cfg.show_header"
-              color="primary"
               :label="t('aidj.lyrics_settings.show_header', '显示头部')"
-              :hint="t('aidj.lyrics_settings.show_header_hint', '歌曲信息 / 播放控制 / 进度条')"
-              hide-details
-              density="compact"
             />
-          </v-col>
-          <v-col cols="6" md="3">
-            <v-switch
+            <KitHint>{{
+              t('aidj.lyrics_settings.show_header_hint', '歌曲信息 / 播放控制 / 进度条')
+            }}</KitHint>
+          </div>
+          <div class="d-flex flex-column ga-1">
+            <KitSwitch
               v-model="cfg.immerse_mode"
-              color="primary"
               :label="t('aidj.lyrics_settings.immerse', '沉浸模式')"
-              :hint="
+            />
+            <KitHint>
+              {{
                 t(
                   'aidj.lyrics_settings.immerse_hint',
                   '有封面时用模糊暗化的封面叠加背景，替代用户设置的背景'
                 )
-              "
-              hide-details
-              density="compact"
-            />
-          </v-col>
-        </v-row>
-        <v-row dense class="mt-2">
-          <v-col cols="6" md="3">
-            <v-text-field
-              v-model.number="cfg.lines_before"
-              :label="t('aidj.lyrics_settings.lines_before', '当前行上方行数')"
-              type="number"
-              min="0"
-              max="8"
-              hide-details
-              density="compact"
-              variant="outlined"
-            />
-          </v-col>
-          <v-col cols="6" md="3">
-            <v-text-field
-              v-model.number="cfg.lines_after"
-              :label="t('aidj.lyrics_settings.lines_after', '当前行下方行数')"
-              type="number"
-              min="0"
-              max="8"
-              hide-details
-              density="compact"
-              variant="outlined"
-            />
-          </v-col>
-        </v-row>
+              }}
+            </KitHint>
+          </div>
+        </KitGrid>
+        <KitGrid :min-col="180" :gap="12" class="mt-3">
+          <KitTextField
+            :model-value="cfg.lines_before"
+            size="sm"
+            :label="t('aidj.lyrics_settings.lines_before', '当前行上方行数')"
+            type="number"
+            numeric
+            min="0"
+            max="8"
+            @update:model-value="cfg.lines_before = Number($event)"
+          />
+          <KitTextField
+            :model-value="cfg.lines_after"
+            size="sm"
+            :label="t('aidj.lyrics_settings.lines_after', '当前行下方行数')"
+            type="number"
+            numeric
+            min="0"
+            max="8"
+            @update:model-value="cfg.lines_after = Number($event)"
+          />
+        </KitGrid>
       </div>
 
-      <v-divider />
+      <KitDivider />
 
       <div>
-        <div class="text-subtitle-2 mb-2">{{ t('aidj.lyrics_settings.typography', '排版') }}</div>
-        <v-row dense>
-          <v-col cols="12" md="6">
-            <v-text-field
-              v-model="cfg.font_family"
-              :label="t('aidj.settings.lyrics_font', '字体')"
-              placeholder="Iansui Regular"
-              hide-details
-              density="compact"
-              variant="outlined"
-            />
-          </v-col>
-          <v-col cols="6" md="3">
-            <v-text-field
-              v-model.number="cfg.font_size"
-              :label="t('aidj.lyrics_settings.font_size', '当前行字号 (px)')"
-              type="number"
-              min="18"
-              max="46"
-              hide-details
-              density="compact"
-              variant="outlined"
-            />
-          </v-col>
-          <v-col cols="6" md="3">
-            <v-text-field
-              v-model.number="cfg.candidate_size"
-              :label="t('aidj.lyrics_settings.candidate_size', '候选行字号 (px)')"
-              type="number"
-              min="13"
-              max="28"
-              hide-details
-              density="compact"
-              variant="outlined"
-            />
-          </v-col>
-          <v-col cols="6" md="3">
-            <v-text-field
-              v-model.number="cfg.current_weight"
-              :label="t('aidj.settings.lyrics_weight', '当前行字重')"
-              type="number"
-              min="500"
-              max="900"
-              step="100"
-              hide-details
-              density="compact"
-              variant="outlined"
-            />
-          </v-col>
-          <v-col cols="6" md="3">
-            <v-text-field
-              v-model.number="cfg.candidate_weight"
-              :label="t('aidj.settings.lyrics_candidate_weight', '候选行字重')"
-              type="number"
-              min="400"
-              max="700"
-              step="100"
-              hide-details
-              density="compact"
-              variant="outlined"
-            />
-          </v-col>
-          <v-col cols="6" md="3">
-            <v-text-field
-              v-model.number="cfg.line_height"
-              :label="t('aidj.settings.lyrics_line_height', '行高 (1.0–2.0)')"
-              type="number"
-              min="1"
-              max="2"
-              step="0.05"
-              hide-details
-              density="compact"
-              variant="outlined"
-            />
-          </v-col>
-          <v-col cols="6" md="3">
-            <v-text-field
-              v-model.number="cfg.line_gap"
-              :label="t('aidj.settings.lyrics_line_gap', '行间距 (px)')"
-              type="number"
-              min="4"
-              max="24"
-              hide-details
-              density="compact"
-              variant="outlined"
-            />
-          </v-col>
-          <v-col cols="6" md="3">
-            <v-text-field
-              v-model.number="cfg.letter_spacing"
-              :label="t('aidj.settings.lyrics_letter_spacing', '字间距 (px)')"
-              type="number"
-              min="-2"
-              max="8"
-              hide-details
-              density="compact"
-              variant="outlined"
-            />
-          </v-col>
-          <v-col cols="6" md="3">
-            <v-text-field
-              v-model.number="cfg.position_offset_ms"
-              :label="t('aidj.settings.lyrics_offset', '位置偏移 (ms)')"
-              type="number"
-              min="-1000"
-              max="1000"
-              step="50"
-              hide-details
-              density="compact"
-              variant="outlined"
-            />
-          </v-col>
-        </v-row>
+        <KitTitle level="sub" class="mb-2">{{
+          t('aidj.lyrics_settings.typography', '排版')
+        }}</KitTitle>
+        <KitGrid :min-col="180" :gap="12">
+          <KitTextField
+            v-model="cfg.font_family"
+            size="sm"
+            :label="t('aidj.settings.lyrics_font', '字体')"
+            placeholder="Iansui Regular"
+          />
+          <KitTextField
+            :model-value="cfg.font_size"
+            size="sm"
+            :label="t('aidj.lyrics_settings.font_size', '当前行字号 (px)')"
+            type="number"
+            numeric
+            min="18"
+            max="46"
+            @update:model-value="cfg.font_size = Number($event)"
+          />
+          <KitTextField
+            :model-value="cfg.candidate_size"
+            size="sm"
+            :label="t('aidj.lyrics_settings.candidate_size', '候选行字号 (px)')"
+            type="number"
+            numeric
+            min="13"
+            max="28"
+            @update:model-value="cfg.candidate_size = Number($event)"
+          />
+          <KitTextField
+            :model-value="cfg.current_weight"
+            size="sm"
+            :label="t('aidj.settings.lyrics_weight', '当前行字重')"
+            type="number"
+            numeric
+            min="500"
+            max="900"
+            step="100"
+            @update:model-value="cfg.current_weight = Number($event)"
+          />
+          <KitTextField
+            :model-value="cfg.candidate_weight"
+            size="sm"
+            :label="t('aidj.settings.lyrics_candidate_weight', '候选行字重')"
+            type="number"
+            numeric
+            min="400"
+            max="700"
+            step="100"
+            @update:model-value="cfg.candidate_weight = Number($event)"
+          />
+          <KitTextField
+            :model-value="cfg.line_height"
+            size="sm"
+            :label="t('aidj.settings.lyrics_line_height', '行高 (1.0–2.0)')"
+            type="number"
+            numeric
+            min="1"
+            max="2"
+            step="0.05"
+            @update:model-value="cfg.line_height = Number($event)"
+          />
+          <KitTextField
+            :model-value="cfg.line_gap"
+            size="sm"
+            :label="t('aidj.settings.lyrics_line_gap', '行间距 (px)')"
+            type="number"
+            numeric
+            min="4"
+            max="24"
+            @update:model-value="cfg.line_gap = Number($event)"
+          />
+          <KitTextField
+            :model-value="cfg.letter_spacing"
+            size="sm"
+            :label="t('aidj.settings.lyrics_letter_spacing', '字间距 (px)')"
+            type="number"
+            numeric
+            min="-2"
+            max="8"
+            @update:model-value="cfg.letter_spacing = Number($event)"
+          />
+          <KitTextField
+            :model-value="cfg.position_offset_ms"
+            size="sm"
+            :label="t('aidj.settings.lyrics_offset', '位置偏移 (ms)')"
+            type="number"
+            numeric
+            min="-1000"
+            max="1000"
+            step="50"
+            @update:model-value="cfg.position_offset_ms = Number($event)"
+          />
+        </KitGrid>
       </div>
-    </v-card-text>
-  </v-card>
+    </div>
+  </KitSection>
 </template>

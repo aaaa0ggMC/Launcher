@@ -5,6 +5,7 @@ import type { BtTaskInfo, BtOutputMessage } from '@shared/types'
 import { translate, translateTemplate } from '../../../main/ui/i18n'
 import SongGrid from './SongGrid.vue'
 import type { PlaylistEntry } from '../types'
+import { KitButton, KitChip, KitDivider, KitModal, KitSlider } from '@ui/kit'
 
 defineOptions({ name: 'AidjContinuousView' })
 
@@ -282,7 +283,7 @@ onUnmounted(() => {
         <span class="text-body-2 font-weight-medium flex-shrink-0">{{
           t('aidj.continuous.title', '连续播放')
         }}</span>
-        <v-spacer />
+        <span class="flex-grow-1" />
         <v-select
           :model-value="selectedPlayer"
           :items="playerItems"
@@ -293,19 +294,19 @@ onUnmounted(() => {
           :loading="switching"
           :placeholder="t('aidj.continuous.player_placeholder', '选择播放器')"
           class="cv-player-select"
-          :menu-props="{ contentClass: 'continuous-player-menu' }"
+          :menu-props="{ contentClass: 'continuous-player-menu kit-popover' }"
           @update:model-value="switchPlayer"
         >
           <template #append-item>
-            <v-divider />
+            <KitDivider />
             <div class="text-caption text-medium-emphasis pa-2">
               {{ t('aidj.continuous.player_hint', '已被其他任务绑定的播放器置灰') }}
             </div>
           </template>
         </v-select>
-        <v-chip size="small" variant="flat" color="primary" class="flex-shrink-0">
+        <KitChip size="input" tone="primary" class="flex-shrink-0">
           {{ info?.played ?? 0 }} / {{ info?.total ?? 0 }}
-        </v-chip>
+        </KitChip>
       </div>
 
       <!-- Row 2: now playing / next on the left, queue count right-aligned -->
@@ -328,7 +329,7 @@ onUnmounted(() => {
             info?.next || '—'
           }}</span>
         </span>
-        <v-spacer />
+        <span class="flex-grow-1" />
         <span class="d-flex align-center ga-1">
           <v-icon size="14">mdi-queue-music</v-icon>
           <span class="text-caption text-medium-emphasis flex-shrink-0">{{
@@ -344,7 +345,7 @@ onUnmounted(() => {
         </span>
       </div>
 
-      <v-divider class="my-2" />
+      <KitDivider class="my-2" />
 
       <!-- Queue grid — shared SongGrid with covers, reorder with animation.
            Fills all remaining width; scrolls internally when too many songs. -->
@@ -359,15 +360,15 @@ onUnmounted(() => {
 
       <!-- Status bar — mirrors the main chat's status bar: clickable chips that
            switch live settings on THIS task. Volume is the special extra state. -->
-      <div class="cv-statusbar d-flex flex-wrap ga-2 align-center mt-2">
+      <div class="cv-statusbar kit-surface d-flex flex-wrap ga-2 align-center mt-2">
         <span class="cv-status-label">
           <v-icon size="13" color="primary">mdi-tune</v-icon>
           <span class="ml-1">{{ t('aidj.continuous.session_settings', '会话设置') }}</span>
         </span>
 
-        <v-chip
-          variant="flat"
-          size="small"
+        <KitChip
+          size="inline"
+          interactive
           class="status-chip clickable"
           :class="{ 'is-on': info?.volbal?.enabled }"
           :title="
@@ -379,22 +380,22 @@ onUnmounted(() => {
         >
           <span class="status-label">Volbal</span
           ><span class="status-value">{{ volbalLabel() }}</span>
-        </v-chip>
+        </KitChip>
 
-        <v-chip
-          variant="flat"
-          size="small"
+        <KitChip
+          size="inline"
+          interactive
           class="status-chip clickable"
           :title="t('aidj.continuous.memory_reset', '点击重置已播记忆（从头重播）')"
           @click="memoryConfirm = true"
         >
           <span class="status-label">Memory</span
           ><span class="status-value">{{ info?.played ?? 0 }}</span>
-        </v-chip>
+        </KitChip>
 
-        <v-chip
-          variant="flat"
-          size="small"
+        <KitChip
+          size="inline"
+          interactive
           class="status-chip clickable"
           :class="{ 'is-on': info?.recordFreq }"
           :title="
@@ -406,72 +407,68 @@ onUnmounted(() => {
         >
           <span class="status-label">RecordFreq</span
           ><span class="status-value">{{ info?.recordFreq ? 'on' : 'off' }}</span>
-        </v-chip>
+        </KitChip>
 
-        <v-spacer />
+        <span class="flex-grow-1" />
 
         <v-menu v-model="volumeMenu" :close-on-content-click="false" offset="6">
           <template #activator="{ props: mp }">
-            <v-chip
-              v-bind="mp"
-              variant="flat"
-              size="small"
-              class="status-chip clickable"
-              :prepend-icon="volume != null && volume < 0.01 ? 'mdi-volume-off' : 'mdi-volume-high'"
-              :title="t('aidj.continuous.volume', '点击调整音量')"
-            >
-              <span class="status-label">Vol</span
-              ><span class="status-value"
-                >{{ volume != null ? Math.round(volume * 100) : '—' }}%</span
+            <span v-bind="mp">
+              <KitChip
+                size="inline"
+                interactive
+                class="status-chip clickable"
+                :icon="volume != null && volume < 0.01 ? 'mdi-volume-off' : 'mdi-volume-high'"
+                :title="t('aidj.continuous.volume', '点击调整音量')"
               >
-            </v-chip>
+                <span class="status-label">Vol</span
+                ><span class="status-value"
+                  >{{ volume != null ? Math.round(volume * 100) : '—' }}%</span
+                >
+              </KitChip>
+            </span>
           </template>
-          <v-card width="220" rounded="lg">
-            <v-card-text class="pa-3">
-              <div class="text-caption text-medium-emphasis mb-1">
-                {{ t('aidj.continuous.volume_hint', '音量（松手后重新校准响度基准）') }}
-              </div>
-              <v-slider
-                :model-value="tmpVolume"
-                :min="0"
-                :max="100"
-                :step="1"
-                color="primary"
-                thumb-label
-                @update:model-value="onVolumeChanging($event as number)"
-                @end="commitVolume(tmpVolume)"
-              />
-            </v-card-text>
-          </v-card>
+          <div class="cv-vol-pop kit-popover pa-3">
+            <div class="text-caption text-medium-emphasis mb-2">
+              {{ t('aidj.continuous.volume_hint', '音量（松手后重新校准响度基准）') }}
+            </div>
+            <KitSlider
+              :model-value="tmpVolume"
+              :min="0"
+              :max="100"
+              :step="1"
+              thumb-label
+              @update:model-value="onVolumeChanging($event)"
+              @end="commitVolume(tmpVolume)"
+            />
+          </div>
         </v-menu>
       </div>
     </div>
 
-    <v-dialog v-model="memoryConfirm" width="420">
-      <v-card rounded="lg">
-        <v-card-title class="text-subtitle-1">
-          <v-icon start>mdi-delete-sweep</v-icon>
-          {{ t('aidj.continuous.reset_title', '重置已播记忆') }}
-        </v-card-title>
-        <v-card-text class="text-body-2">
-          {{
-            t(
-              'aidj.continuous.reset_text',
-              '确定要重置该会话的已播记忆吗？队列将从头（第 1 首）重新播放。'
-            )
-          }}
-        </v-card-text>
-        <v-card-actions class="px-4 pb-4 pt-2">
-          <v-spacer />
-          <v-btn variant="text" @click="memoryConfirm = false">{{
-            t('aidj.cancel', '取消')
-          }}</v-btn>
-          <v-btn color="primary" @click="clearMemory">{{
-            t('aidj.continuous.reset', '重置')
-          }}</v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+    <KitModal
+      v-model="memoryConfirm"
+      :title="t('aidj.continuous.reset_title', '重置已播记忆')"
+      icon="mdi-delete-sweep"
+      :max-width="420"
+    >
+      <div class="text-body-2">
+        {{
+          t(
+            'aidj.continuous.reset_text',
+            '确定要重置该会话的已播记忆吗？队列将从头（第 1 首）重新播放。'
+          )
+        }}
+      </div>
+      <template #footer>
+        <KitButton variant="ghost" @click="memoryConfirm = false">{{
+          t('aidj.cancel', '取消')
+        }}</KitButton>
+        <KitButton variant="primary" @click="clearMemory">{{
+          t('aidj.continuous.reset', '重置')
+        }}</KitButton>
+      </template>
+    </KitModal>
   </div>
 </template>
 
@@ -538,10 +535,12 @@ onUnmounted(() => {
 }
 .cv-statusbar {
   flex-shrink: 0;
-  border: 1px solid rgba(var(--v-theme-surface-bright), 0.22);
   border-radius: 10px;
   padding: 6px 10px;
-  background: rgba(var(--v-theme-surface-variant), 0.28);
+}
+.cv-vol-pop {
+  width: 220px;
+  border-radius: 12px;
 }
 .cv-status-label {
   display: inline-flex;

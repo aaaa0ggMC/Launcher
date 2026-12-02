@@ -5,6 +5,7 @@ import { translate } from '../../../main/ui/i18n'
 import EqCurveCanvas from './EqCurveCanvas.vue'
 import type { EqProfile } from '../types'
 import { EQ_BAND_COUNT } from '../types'
+import { KitButton, KitDivider, KitModal, KitProse, KitSlider, KitTextField } from '@ui/kit'
 
 /**
  * EQ editor dialog — the curve itself is the editor (drag control points),
@@ -84,79 +85,69 @@ onMounted(() => {
 </script>
 
 <template>
-  <v-dialog
+  <KitModal
     :model-value="modelValue"
-    max-width="560"
+    :max-width="560"
     @update:model-value="emit('update:modelValue', $event)"
   >
-    <v-card rounded="lg" class="eq-dialog-card">
-      <v-card-title class="d-flex align-center ga-2">
-        <v-icon start>mdi-chart-bell-curve-cumulative</v-icon>
-        {{ profile ? t('aidj.player.eq_edit', '编辑 EQ') : t('aidj.player.eq_new', '新建 EQ') }}
-        <v-spacer />
-        <v-text-field
+    <template #header>
+      <div class="d-flex align-center ga-2 flex-wrap flex-grow-1">
+        <v-icon color="primary">mdi-chart-bell-curve-cumulative</v-icon>
+        <span class="font-weight-bold">
+          {{ profile ? t('aidj.player.eq_edit', '编辑 EQ') : t('aidj.player.eq_new', '新建 EQ') }}
+        </span>
+        <div class="flex-grow-1" />
+        <KitTextField
           v-model="name"
-          density="compact"
-          variant="outlined"
-          hide-details
+          size="sm"
           class="eq-name-input"
           :placeholder="t('aidj.player.eq_name', '名称')"
         />
-      </v-card-title>
+      </div>
+    </template>
 
-      <v-divider />
+    <div class="d-flex flex-column ga-3">
+      <EqCurveCanvas
+        :gains="gains"
+        :interactive="true"
+        :height="editorHeight"
+        :range="range"
+        class="eq-editor-canvas"
+        @update="onCurveUpdate"
+      />
 
-      <v-card-text class="pa-4 d-flex flex-column ga-3">
-        <EqCurveCanvas
-          :gains="gains"
-          :interactive="true"
-          :height="editorHeight"
-          :range="range"
-          class="eq-editor-canvas"
-          @update="onCurveUpdate"
+      <KitDivider />
+
+      <div class="d-flex align-center ga-3">
+        <KitProse class="flex-shrink-0">{{ t('aidj.player.eq_offset', '整体偏移') }}</KitProse>
+        <KitSlider
+          :model-value="offset"
+          :min="-range"
+          :max="range"
+          :step="1"
+          class="flex-grow-1"
+          @update:model-value="onOffsetInput($event)"
         />
+        <KitProse class="tabular-nums flex-shrink-0">
+          {{ offset > 0 ? `+${offset}` : offset }} dB
+        </KitProse>
+      </div>
+    </div>
 
-        <v-divider />
-
-        <div class="d-flex align-center ga-3">
-          <span class="text-body-2">{{ t('aidj.player.eq_offset', '整体偏移') }}</span>
-          <v-slider
-            :model-value="offset"
-            :min="-range"
-            :max="range"
-            :step="1"
-            hide-details
-            color="primary"
-            class="flex-grow-1"
-            @update:model-value="onOffsetInput($event as number)"
-          />
-          <span class="text-body-2 tabular-nums">{{ offset > 0 ? `+${offset}` : offset }} dB</span>
-        </div>
-      </v-card-text>
-
-      <v-card-actions class="px-4 pb-4 pt-0">
-        <v-spacer />
-        <v-btn variant="text" @click="close">
-          {{ t('aidj.player.eq_cancel', '取消') }}
-        </v-btn>
-        <v-btn variant="tonal" color="primary" @click="save">
-          {{ t('aidj.player.eq_save', '保存') }}
-        </v-btn>
-      </v-card-actions>
-    </v-card>
-  </v-dialog>
+    <template #footer>
+      <KitButton variant="ghost" @click="close">
+        {{ t('aidj.player.eq_cancel', '取消') }}
+      </KitButton>
+      <KitButton variant="primary" @click="save">
+        {{ t('aidj.player.eq_save', '保存') }}
+      </KitButton>
+    </template>
+  </KitModal>
 </template>
 
 <style scoped>
 .eq-name-input {
   max-width: 220px;
-}
-/* Translucent frosted card — the EQ editor floats over the player page. */
-.eq-dialog-card {
-  background: rgba(var(--v-theme-surface), var(--glass-a, 0.72)) !important;
-  backdrop-filter: blur(28px) saturate(1.2);
-  -webkit-backdrop-filter: blur(28px) saturate(1.2);
-  border: 1px solid rgba(var(--v-theme-surface-bright), 0.28);
 }
 .eq-editor-canvas {
   width: 100%;

@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, inject, type Ref } from 'vue'
+import { ref, computed, onMounted, onUnmounted, inject, type Ref } from 'vue'
 import { translate, translateTemplate } from '../../../main/ui/i18n'
 import type { ResolvedBiliItem } from '../commands/metadata-slots'
 import type { MetadataSlotInfo } from '../services/metadata-slots'
+import { KitButton, KitChip, KitEmpty, KitSelect, KitSwitch, KitTextarea } from '@ui/kit'
 
 const emit = defineEmits<{
   (e: 'back'): void
@@ -38,13 +39,26 @@ const countChipText = computed(() => {
 const downloading = ref(false)
 const snackOpen = ref(false)
 const snackText = ref('')
-const snackColor = ref('success')
+const snackColor = ref<'success' | 'error' | 'warning' | 'info'>('success')
+let snackTimer: ReturnType<typeof setTimeout> | null = null
 
-function showSnack(text: string, color = 'success'): void {
+function showSnack(
+  text: string,
+  color: 'success' | 'error' | 'warning' | 'info' = 'success'
+): void {
+  if (snackTimer) clearTimeout(snackTimer)
   snackText.value = text
   snackColor.value = color
   snackOpen.value = true
+  snackTimer = setTimeout(() => {
+    snackOpen.value = false
+    snackTimer = null
+  }, 2400)
 }
+
+onUnmounted(() => {
+  if (snackTimer) clearTimeout(snackTimer)
+})
 
 function formatDuration(seconds: number): string {
   const m = Math.floor(seconds / 60)
@@ -179,39 +193,29 @@ onMounted(() => {
   <div class="bili-download-container">
     <!-- Header -->
     <div class="bili-head d-flex align-center ga-2 pb-3">
-      <v-btn
-        icon
-        size="small"
-        variant="text"
+      <KitButton
+        icon-only
+        size="sm"
+        variant="ghost"
+        icon="mdi-arrow-left"
         :title="t('aidj.sessions.back', '返回')"
         @click="emit('back')"
-      >
-        <v-icon size="18">mdi-arrow-left</v-icon>
-      </v-btn>
+      />
       <span class="text-body-2 font-weight-medium">
         {{ t('aidj.bili.title', 'Bilibili 视频解析与下载') }}
       </span>
-      <v-spacer />
-      <v-chip
-        v-if="resolvedItems.length > 0"
-        size="small"
-        color="primary"
-        variant="flat"
-        class="count-chip"
-      >
+      <span class="flex-grow-1" />
+      <KitChip v-if="resolvedItems.length > 0" size="inline" tone="primary" class="count-chip">
         {{ countChipText }}
-      </v-chip>
+      </KitChip>
     </div>
 
     <!-- Input Section -->
     <div class="bili-input-box px-1 pb-3">
-      <v-textarea
+      <KitTextarea
         v-model="rawInput"
-        rows="2"
-        density="compact"
-        variant="outlined"
-        hide-details
-        no-resize
+        :rows="2"
+        resize="none"
         :placeholder="
           t(
             'aidj.bili.input_placeholder',
@@ -222,20 +226,19 @@ onMounted(() => {
       />
       <!-- flex-wrap：窄弹层里「解析视频 + 清空 + Ctrl+Enter 提示」放不下时换行，不裁提示 -->
       <div class="d-flex align-center ga-2 pt-2 flex-wrap">
-        <v-btn
-          color="primary"
-          variant="flat"
-          prepend-icon="mdi-movie-search-outline"
+        <KitButton
+          variant="primary"
+          icon="mdi-movie-search-outline"
           :loading="resolving"
           class="resolve-btn"
           @click="handleResolve"
         >
           {{ t('aidj.bili.resolve_btn', '解析视频') }}
-        </v-btn>
-        <v-btn v-if="rawInput" variant="text" @click="rawInput = ''">
+        </KitButton>
+        <KitButton v-if="rawInput" variant="ghost" @click="rawInput = ''">
           {{ t('aidj.clear', '清空输入') }}
-        </v-btn>
-        <v-spacer />
+        </KitButton>
+        <span class="flex-grow-1" />
         <span class="text-caption text-medium-emphasis">
           {{ t('aidj.bili.shortcut_hint', 'Ctrl+Enter 快速解析') }}
         </span>
@@ -246,27 +249,21 @@ onMounted(() => {
     <div class="bili-options-box px-1 py-2 d-flex align-center ga-3 flex-wrap">
       <!-- User can switch metadata slot -->
       <div class="slot-select-wrap flex-grow-1 min-w-0">
-        <v-select
-          v-model="selectedSlot"
+        <KitSelect
+          :model-value="selectedSlot"
           :items="slotOptions"
-          item-title="title"
-          item-value="value"
-          density="compact"
-          variant="outlined"
-          hide-details
+          size="sm"
           :label="t('aidj.bili.slot_label', '元数据写入槽位')"
-          prepend-inner-icon="mdi-database-outline"
           class="slot-select"
+          @update:model-value="selectedSlot = String($event ?? '')"
         />
       </div>
 
       <!-- Skip already downloaded toggle -->
       <div class="d-flex align-center ga-2 flex-shrink-0">
-        <v-switch
+        <KitSwitch
           v-model="skipExisting"
-          density="compact"
-          color="primary"
-          hide-details
+          size="sm"
           :label="t('aidj.bili.skip_existing', '跳过已下载')"
           class="skip-switch"
         />
@@ -274,11 +271,9 @@ onMounted(() => {
 
       <!-- Audio only toggle -->
       <div class="d-flex align-center ga-2 flex-shrink-0">
-        <v-switch
+        <KitSwitch
           v-model="audioOnly"
-          density="compact"
-          color="primary"
-          hide-details
+          size="sm"
           :label="
             audioOnly
               ? t('aidj.bili.audio_only', '仅音频 (m4a)')
@@ -298,11 +293,12 @@ onMounted(() => {
         </span>
       </div>
 
-      <v-empty-state
+      <KitEmpty
         v-else-if="resolvedItems.length === 0"
         icon="mdi-video-plus-outline"
         :title="t('aidj.bili.empty_title', '等待解析视频')"
         :text="t('aidj.bili.empty_hint', '粘贴 BV/AV 号后点击“解析视频”，支持多分P自动拆分')"
+        compact
         class="my-3"
       />
 
@@ -318,9 +314,9 @@ onMounted(() => {
               )
             }}
           </span>
-          <v-btn variant="text" color="error" @click="handleClearAll">
+          <KitButton size="sm" variant="ghost" @click="handleClearAll">
             {{ t('aidj.bili.clear_all', '清空全部') }}
-          </v-btn>
+          </KitButton>
         </div>
 
         <div
@@ -356,22 +352,16 @@ onMounted(() => {
               v-if="it.isMultiPart || it.isDownloaded"
               class="d-flex align-center ga-2 mt-1 flex-wrap"
             >
-              <v-chip
-                v-if="it.isMultiPart"
-                size="x-small"
-                color="secondary"
-                variant="tonal"
-                class="part-chip font-weight-medium"
-              >
+              <KitChip v-if="it.isMultiPart" size="inline" tone="info" class="part-chip">
                 {{ `P${it.page}: ${it.partTitle || t('aidj.bili.part_fallback', '分P')}` }}
-              </v-chip>
+              </KitChip>
 
-              <v-chip
+              <KitChip
                 v-if="it.isDownloaded"
-                size="x-small"
-                color="success"
-                variant="tonal"
-                class="downloaded-chip font-weight-medium"
+                size="inline"
+                tone="success"
+                icon="mdi-check-circle-outline"
+                class="downloaded-chip"
                 :title="
                   it.downloadedFile
                     ? translateTemplate(
@@ -383,9 +373,8 @@ onMounted(() => {
                     : undefined
                 "
               >
-                <v-icon start size="12">mdi-check-circle-outline</v-icon>
                 {{ t('aidj.bili.already_downloaded', '已下载') }}
-              </v-chip>
+              </KitChip>
             </div>
 
             <!-- Author & BVID -->
@@ -404,28 +393,25 @@ onMounted(() => {
           </div>
 
           <!-- Delete Item Action -->
-          <v-btn
-            icon
-            size="small"
-            variant="text"
-            color="error"
+          <KitButton
+            icon-only
+            size="sm"
+            variant="ghost"
+            icon="mdi-trash-can-outline"
             :title="t('aidj.bili.remove_item', '删除该条目')"
             class="remove-btn flex-shrink-0"
             @click="handleRemoveItem(idx)"
-          >
-            <v-icon size="18">mdi-trash-can-outline</v-icon>
-          </v-btn>
+          />
         </div>
       </div>
     </div>
 
     <!-- Footer Action Bar -->
     <div v-if="resolvedItems.length > 0" class="bili-actions px-1 pt-3 d-flex align-center ga-2">
-      <v-spacer />
-      <v-btn
-        color="primary"
-        variant="flat"
-        prepend-icon="mdi-download"
+      <span class="flex-grow-1" />
+      <KitButton
+        variant="primary"
+        icon="mdi-download"
         :loading="downloading"
         class="confirm-btn"
         @click="handleConfirmDownload"
@@ -436,13 +422,15 @@ onMounted(() => {
             String(resolvedItems.length)
           )
         }}
-      </v-btn>
+      </KitButton>
     </div>
 
-    <!-- Snackbar -->
-    <v-snackbar v-model="snackOpen" :color="snackColor" location="top" timeout="2200">
-      {{ snackText }}
-    </v-snackbar>
+    <!-- Toast -->
+    <Teleport to="body">
+      <div v-if="snackOpen" class="bili-toast kit-surface" :data-tone="snackColor">
+        {{ snackText }}
+      </div>
+    </Teleport>
   </div>
 </template>
 
@@ -547,5 +535,26 @@ onMounted(() => {
 
 .bili-actions {
   border-top: 1px solid rgba(var(--v-theme-surface-bright), 0.16);
+}
+
+.bili-toast {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9500;
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  box-shadow: var(--kit-shadow-md);
+}
+
+.bili-toast[data-tone='error'] {
+  color: rgb(var(--v-theme-error));
+}
+
+.bili-toast[data-tone='warning'] {
+  color: rgb(var(--v-theme-warning));
 }
 </style>

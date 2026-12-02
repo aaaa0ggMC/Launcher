@@ -2,6 +2,19 @@
 import { ref, watch, onMounted, inject } from 'vue'
 import type { Ref } from 'vue'
 import { translate } from '../../../main/ui/i18n'
+import {
+  KitButton,
+  KitCaption,
+  KitDivider,
+  KitGrid,
+  KitHint,
+  KitSection,
+  KitSelect,
+  KitSlider,
+  KitSwitch,
+  KitTextField,
+  KitTitle
+} from '@ui/kit'
 
 defineOptions({ name: 'cockpit-aidj-player-settings' })
 
@@ -158,148 +171,134 @@ defineExpose({
 </script>
 
 <template>
-  <v-card rounded="lg" variant="tonal" class="card-fill">
-    <v-card-title class="d-flex align-center ga-2">
-      <v-icon start>mdi-play-speed</v-icon>
-      {{ t('aidj.player_settings.title', '内置播放器') }}
-      <v-spacer />
-      <v-btn variant="text" color="primary" prepend-icon="mdi-backup-restore" @click="resetAll">
+  <KitSection
+    variant="card"
+    :title="t('aidj.player_settings.title', '内置播放器')"
+    icon="mdi-play-speed"
+    class="card-fill"
+  >
+    <template #actions>
+      <KitButton size="sm" variant="ghost" icon="mdi-backup-restore" @click="resetAll">
         {{ t('aidj.player_settings.reset', '恢复默认') }}
-      </v-btn>
-    </v-card-title>
+      </KitButton>
+    </template>
 
-    <v-divider />
-
-    <v-card-text class="d-flex flex-column ga-4 py-4">
+    <div class="d-flex flex-column ga-4">
       <div>
-        <div class="text-subtitle-2 mb-2">
+        <KitTitle level="sub" class="mb-2">
           {{ t('aidj.player_settings.transitions', '曲间过渡') }}
-        </div>
-        <v-row dense>
-          <v-col cols="12" md="4">
-            <v-switch
+        </KitTitle>
+        <KitGrid :min-col="220" :gap="12">
+          <div class="d-flex flex-column ga-1">
+            <KitSwitch
               v-model="crossfadeEnabled"
-              color="primary"
               :label="t('aidj.player_settings.crossfade', '淡入淡出')"
-              :hint="t('aidj.player_settings.crossfade_hint', '切歌时淡出再淡入，情绪变化时更长')"
-              hide-details
-              density="compact"
             />
-          </v-col>
-          <v-col cols="12" md="4">
-            <v-slider
+            <KitHint>{{
+              t('aidj.player_settings.crossfade_hint', '切歌时淡出再淡入，情绪变化时更长')
+            }}</KitHint>
+          </div>
+          <div class="d-flex flex-column ga-1">
+            <div class="d-flex justify-space-between">
+              <KitCaption>{{
+                t('aidj.player_settings.crossfade_seconds', '淡入淡出时长')
+              }}</KitCaption>
+              <KitCaption class="font-mono">{{ crossfadeSeconds }}s</KitCaption>
+            </div>
+            <KitSlider
               v-model="crossfadeSeconds"
-              :label="t('aidj.player_settings.crossfade_seconds', '淡入淡出时长')"
               :min="0.5"
               :max="8"
               :step="0.5"
               :disabled="!crossfadeEnabled"
-              color="primary"
               thumb-label
-              hide-details
-              class="mt-1"
             />
-          </v-col>
-        </v-row>
+          </div>
+        </KitGrid>
       </div>
 
-      <v-divider />
+      <KitDivider />
 
       <div>
-        <div class="text-subtitle-2 mb-2">{{ t('aidj.player_settings.audio', '音频处理') }}</div>
-        <v-row dense>
-          <v-col cols="12" md="4">
-            <v-select
-              v-model="eqPreset"
-              :items="eqItems"
-              :label="t('aidj.player_settings.eq', '均衡器预设')"
-              hide-details
-              density="compact"
-              variant="outlined"
-            />
-          </v-col>
-          <v-col cols="12" md="4">
-            <v-text-field
-              v-model.number="eqGainRange"
+        <KitTitle level="sub" class="mb-2">{{
+          t('aidj.player_settings.audio', '音频处理')
+        }}</KitTitle>
+        <KitGrid :min-col="220" :gap="12">
+          <KitSelect
+            :model-value="eqPreset"
+            size="sm"
+            :items="eqItems"
+            :label="t('aidj.player_settings.eq', '均衡器预设')"
+            @update:model-value="eqPreset = String($event ?? 'flat')"
+          />
+          <div class="d-flex flex-column ga-1">
+            <KitTextField
+              :model-value="eqGainRange"
+              size="sm"
               :label="t('aidj.player_settings.eq_range', 'EQ 最大范围 (±dB)')"
-              :hint="t('aidj.player_settings.eq_range_hint', '12–60，默认 20')"
               type="number"
+              numeric
               min="12"
               max="60"
-              persistent-hint
-              hide-details
-              density="compact"
-              variant="outlined"
+              @update:model-value="eqGainRange = Number($event)"
             />
-          </v-col>
-          <v-col cols="12" md="4" class="d-flex align-center">
-            <v-btn
-              variant="tonal"
-              color="primary"
-              prepend-icon="mdi-backup-restore"
+            <KitHint>{{ t('aidj.player_settings.eq_range_hint', '12–60，默认 20') }}</KitHint>
+          </div>
+          <div class="d-flex align-end">
+            <KitButton
+              size="sm"
+              variant="secondary"
+              icon="mdi-backup-restore"
               @click="resetEqPresets"
             >
               {{ t('aidj.player_settings.eq_reset_presets', '重置预设') }}
-            </v-btn>
-          </v-col>
-          <v-col cols="12" md="4">
-            <v-select
-              v-model="playbackRate"
-              :items="rateItems"
-              :label="t('aidj.player_settings.rate', '默认倍速')"
-              hide-details
-              density="compact"
-              variant="outlined"
-            />
-          </v-col>
-          <v-col cols="12" md="4">
-            <v-slider
-              v-model="defaultVolume"
-              :label="t('aidj.player_settings.default_volume', '默认音量')"
-              :min="0"
-              :max="100"
-              :step="5"
-              color="primary"
-              thumb-label
-              hide-details
-              class="mt-1"
-            />
-          </v-col>
-        </v-row>
+            </KitButton>
+          </div>
+          <KitSelect
+            :model-value="playbackRate"
+            size="sm"
+            :items="rateItems"
+            :label="t('aidj.player_settings.rate', '默认倍速')"
+            @update:model-value="playbackRate = Number($event ?? 1)"
+          />
+          <div class="d-flex flex-column ga-1">
+            <div class="d-flex justify-space-between">
+              <KitCaption>{{ t('aidj.player_settings.default_volume', '默认音量') }}</KitCaption>
+              <KitCaption class="font-mono">{{ defaultVolume }}%</KitCaption>
+            </div>
+            <KitSlider v-model="defaultVolume" :min="0" :max="100" :step="5" thumb-label />
+          </div>
+        </KitGrid>
       </div>
 
-      <v-divider />
+      <KitDivider />
 
       <div>
-        <div class="text-subtitle-2 mb-2">
+        <KitTitle level="sub" class="mb-2">
           {{ t('aidj.player_settings.display', '显示与遥控') }}
-        </div>
-        <v-row dense>
-          <v-col cols="12" md="4">
-            <v-switch
+        </KitTitle>
+        <KitGrid :min-col="220" :gap="12">
+          <div class="d-flex align-center">
+            <KitSwitch
               v-model="spectrumEnabled"
-              color="primary"
               :label="t('aidj.player_settings.spectrum', '频谱条默认显示')"
-              hide-details
-              density="compact"
             />
-          </v-col>
-          <v-col cols="12" md="4">
-            <v-text-field
-              v-model.number="webRemotePort"
+          </div>
+          <div class="d-flex flex-column ga-1">
+            <KitTextField
+              :model-value="webRemotePort"
+              size="sm"
               :label="t('aidj.player_settings.web_remote_port', '局域网遥控端口')"
               type="number"
+              numeric
               min="0"
               max="65535"
-              :hint="t('aidj.player_settings.web_remote_port_hint', '0 = 禁用')"
-              persistent-hint
-              hide-details
-              density="compact"
-              variant="outlined"
+              @update:model-value="webRemotePort = Number($event)"
             />
-          </v-col>
-        </v-row>
+            <KitHint>{{ t('aidj.player_settings.web_remote_port_hint', '0 = 禁用') }}</KitHint>
+          </div>
+        </KitGrid>
       </div>
-    </v-card-text>
-  </v-card>
+    </div>
+  </KitSection>
 </template>

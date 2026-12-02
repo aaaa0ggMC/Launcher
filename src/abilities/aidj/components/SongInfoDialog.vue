@@ -3,6 +3,7 @@ import { ref, computed, inject, watch } from 'vue'
 import type { Ref } from 'vue'
 import { translate } from '../../../main/ui/i18n'
 import type { SongMeta, SongFileInfo } from '../types'
+import { KitButton, KitChip, KitModal, KitProgress } from '@ui/kit'
 
 /**
  * 歌曲信息 — opened by right-click (desktop) or long-press (phone) on a song.
@@ -145,76 +146,71 @@ const metaChips = computed(() => {
 </script>
 
 <template>
-  <v-dialog
+  <KitModal
     :model-value="modelValue"
-    width="460"
-    scrollable
+    :title="title"
+    :subtitle="artist || undefined"
+    :max-width="480"
     @update:model-value="emit('update:modelValue', $event)"
   >
-    <v-card rounded="lg" class="song-info-card">
-      <v-card-text class="pa-4">
-        <div class="si-head d-flex ga-4">
-          <div class="si-cover d-flex align-center justify-center flex-shrink-0">
-            <img v-if="cover" :src="cover" alt="" />
-            <v-icon v-else size="36">mdi-music-note</v-icon>
-          </div>
-          <div class="si-titles min-w-0">
-            <div class="text-subtitle-1 font-weight-medium si-title">{{ title }}</div>
-            <div v-if="artist" class="text-body-2 text-medium-emphasis si-wrap">{{ artist }}</div>
-            <div v-if="info?.duration" class="text-caption text-medium-emphasis mt-1">
-              {{ fmtDuration(info.duration) }}
-            </div>
-          </div>
+    <div class="si-head d-flex ga-4">
+      <div class="si-cover d-flex align-center justify-center flex-shrink-0">
+        <img v-if="cover" :src="cover" alt="" />
+        <v-icon v-else size="36">mdi-music-note</v-icon>
+      </div>
+      <div class="si-titles min-w-0">
+        <div class="text-subtitle-1 font-weight-medium si-title">{{ title }}</div>
+        <div v-if="artist" class="text-body-2 text-medium-emphasis si-wrap">{{ artist }}</div>
+        <div v-if="info?.duration" class="text-caption text-medium-emphasis mt-1">
+          {{ fmtDuration(info.duration) }}
         </div>
+      </div>
+    </div>
 
-        <v-progress-linear v-if="loading" indeterminate color="primary" class="mt-4" />
+    <KitProgress v-if="loading" indeterminate class="mt-4" />
 
-        <template v-if="info">
-          <dl v-if="tagRows.length" class="si-rows mt-4">
-            <template v-for="[k, v] in tagRows" :key="k">
-              <dt>{{ k }}</dt>
-              <dd>{{ v }}</dd>
-            </template>
-          </dl>
-
-          <div v-if="metaChips.length || meta?.review || hasLyrics != null" class="mt-4">
-            <div class="text-caption text-medium-emphasis mb-2">
-              {{ t('aidj.songinfo.library', '曲库元数据') }}
-            </div>
-            <div v-for="g in metaChips" :key="g.label" class="si-chiprow d-flex align-center ga-1">
-              <span class="text-caption text-medium-emphasis si-chiplabel">{{ g.label }}</span>
-              <v-chip v-for="v in g.values" :key="v" size="x-small" variant="tonal">{{ v }}</v-chip>
-            </div>
-            <div v-if="hasLyrics != null" class="si-chiprow d-flex align-center ga-1">
-              <span class="text-caption text-medium-emphasis si-chiplabel">
-                {{ t('aidj.songinfo.lyrics', '歌词') }}
-              </span>
-              <v-chip size="x-small" variant="tonal" :color="hasLyrics ? 'success' : undefined">
-                {{
-                  hasLyrics
-                    ? t('aidj.songinfo.lyrics_yes', '有')
-                    : t('aidj.songinfo.lyrics_no', '无')
-                }}
-              </v-chip>
-            </div>
-            <div v-if="meta?.review" class="text-body-2 si-review mt-2">{{ meta.review }}</div>
-          </div>
-
-          <dl v-if="techRows.length" class="si-rows mt-4">
-            <template v-for="[k, v] in techRows" :key="k">
-              <dt>{{ k }}</dt>
-              <dd>{{ v }}</dd>
-            </template>
-          </dl>
-          <div class="text-caption text-medium-emphasis si-path mt-3">{{ info.path }}</div>
+    <template v-if="info">
+      <dl v-if="tagRows.length" class="si-rows mt-4">
+        <template v-for="[k, v] in tagRows" :key="k">
+          <dt>{{ k }}</dt>
+          <dd>{{ v }}</dd>
         </template>
-      </v-card-text>
-      <v-card-actions>
-        <v-spacer />
-        <v-btn variant="text" @click="close">{{ t('aidj.songinfo.close', '关闭') }}</v-btn>
-      </v-card-actions>
-    </v-card>
-  </v-dialog>
+      </dl>
+
+      <div v-if="metaChips.length || meta?.review || hasLyrics != null" class="mt-4">
+        <div class="text-caption text-medium-emphasis mb-2">
+          {{ t('aidj.songinfo.library', '曲库元数据') }}
+        </div>
+        <div v-for="g in metaChips" :key="g.label" class="si-chiprow d-flex align-center ga-1">
+          <span class="text-caption text-medium-emphasis si-chiplabel">{{ g.label }}</span>
+          <KitChip v-for="v in g.values" :key="v" size="inline">{{ v }}</KitChip>
+        </div>
+        <div v-if="hasLyrics != null" class="si-chiprow d-flex align-center ga-1">
+          <span class="text-caption text-medium-emphasis si-chiplabel">
+            {{ t('aidj.songinfo.lyrics', '歌词') }}
+          </span>
+          <KitChip size="inline" :tone="hasLyrics ? 'success' : 'neutral'">
+            {{
+              hasLyrics ? t('aidj.songinfo.lyrics_yes', '有') : t('aidj.songinfo.lyrics_no', '无')
+            }}
+          </KitChip>
+        </div>
+        <div v-if="meta?.review" class="text-body-2 si-review mt-2">{{ meta.review }}</div>
+      </div>
+
+      <dl v-if="techRows.length" class="si-rows mt-4">
+        <template v-for="[k, v] in techRows" :key="k">
+          <dt>{{ k }}</dt>
+          <dd>{{ v }}</dd>
+        </template>
+      </dl>
+      <div class="text-caption text-medium-emphasis si-path mt-3">{{ info.path }}</div>
+    </template>
+
+    <template #footer>
+      <KitButton variant="ghost" @click="close">{{ t('aidj.songinfo.close', '关闭') }}</KitButton>
+    </template>
+  </KitModal>
 </template>
 
 <style scoped>

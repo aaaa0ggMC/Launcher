@@ -8,6 +8,7 @@ import SongGrid from './SongGrid.vue'
 import WorkflowCard from './WorkflowCard.vue'
 import { vLongPress, type LongPressPoint } from '../../../main/ui/directives/long-press'
 import { buildWorkflows, runningStage, runningWorkflow } from './workflow-view'
+import { KitButton, KitCard, KitDivider } from '@ui/kit'
 
 defineOptions({ name: 'AidjChatMessage' })
 
@@ -160,28 +161,26 @@ function onBubbleLongPress(point: LongPressPoint): void {
     </div>
 
     <div v-if="message.playlist && message.playlist.length > 0" class="mt-1 playlist-card w-100">
-      <v-card variant="tonal" rounded="lg" class="playlist-card-inner">
-        <v-card-actions class="px-4 pt-4 pb-2 d-flex flex-wrap ga-2">
-          <v-btn
-            variant="elevated"
-            color="primary"
-            prepend-icon="mdi-play-circle-outline"
+      <KitCard variant="surface" padding="sm" class="playlist-card-inner">
+        <div class="d-flex flex-wrap ga-2 px-2 pt-2 pb-2">
+          <KitButton
+            variant="primary"
+            icon="mdi-play-circle-outline"
             @click="emit('playAll', message.playlist!)"
           >
             {{ t('aidj.msg.play_all', '播放全部') }}
-          </v-btn>
-          <v-btn
+          </KitButton>
+          <KitButton
             v-if="continuousEnabled"
-            variant="elevated"
-            color="primary"
-            prepend-icon="mdi-send-clock-outline"
+            variant="tonal"
+            icon="mdi-send-clock-outline"
             @click="emit('continuous', message.playlist!)"
           >
             {{ t('aidj.msg.push_background', '推送到后台') }}
-          </v-btn>
-        </v-card-actions>
+          </KitButton>
+        </div>
 
-        <v-divider class="mx-4" />
+        <KitDivider class="mx-2 mb-1" />
 
         <SongGrid
           :songs="message.playlist"
@@ -189,7 +188,7 @@ function onBubbleLongPress(point: LongPressPoint): void {
           @reorder="emit('reorder', $event)"
           @play-one="emit('playOne', $event)"
         />
-      </v-card>
+      </KitCard>
     </div>
   </div>
 </template>

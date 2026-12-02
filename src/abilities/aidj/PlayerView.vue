@@ -17,6 +17,7 @@ import EqEditorDialog from './components/EqEditorDialog.vue'
 import SongInfoDialog from './components/SongInfoDialog.vue'
 import { vLongPress } from '../../main/ui/directives/long-press'
 import type { EqProfile } from './types'
+import { KitButton, KitChip, KitSlider } from '@ui/kit'
 
 defineOptions({ name: 'cockpit-aidj-player' })
 
@@ -633,57 +634,59 @@ const hasTrack = computed(() => track.value !== '')
       >
         {{ hasTrack ? track : t('aidj.player.empty', '—') }}
       </div>
-      <v-chip
-        size="small"
-        variant="flat"
-        :color="status === 'Playing' ? 'success' : status === 'Paused' ? 'warning' : 'secondary'"
+      <KitChip
+        size="inline"
+        :tone="status === 'Playing' ? 'success' : status === 'Paused' ? 'warning' : 'neutral'"
       >
         {{ status }}
-      </v-chip>
+      </KitChip>
 
       <div class="flex-grow-1" />
 
       <div class="progress-row d-flex align-center ga-3 w-100" style="max-width: 560px">
         <span class="text-caption tabular-nums">{{ formatMs(seekInput) }}</span>
-        <v-slider
+        <KitSlider
           :model-value="seekInput"
           :max="Math.max(lengthMs, 0)"
-          min="0"
-          step="1000"
-          color="primary"
-          hide-details
+          :min="0"
+          :step="1000"
           class="seek-slider"
-          @update:model-value="onSeekChanging($event as number)"
+          @update:model-value="onSeekChanging($event)"
           @end="commitSeek"
         />
         <span class="text-caption tabular-nums">{{ formatMs(lengthMs) }}</span>
       </div>
 
       <div class="controls-row d-flex align-center ga-3 mt-4">
-        <v-btn icon variant="text" :title="t('aidj.prev.desc', '上一首')" @click="control('prev')">
-          <v-icon size="24">mdi-skip-previous</v-icon>
-        </v-btn>
-        <v-btn
-          icon
-          size="large"
-          variant="elevated"
-          color="primary"
+        <KitButton
+          icon-only
+          variant="ghost"
+          icon="mdi-skip-previous"
+          :title="t('aidj.prev.desc', '上一首')"
+          @click="control('prev')"
+        />
+        <KitButton
+          icon-only
+          size="lg"
+          variant="primary"
+          :icon="isPlaying ? 'mdi-pause' : 'mdi-play'"
           :title="t('aidj.toggle.desc', '播放/暂停')"
           @click="control('toggle')"
-        >
-          <v-icon size="32">{{ isPlaying ? 'mdi-pause' : 'mdi-play' }}</v-icon>
-        </v-btn>
-        <v-btn icon variant="text" :title="t('aidj.next.desc', '下一首')" @click="control('next')">
-          <v-icon size="24">mdi-skip-next</v-icon>
-        </v-btn>
-        <v-btn
-          icon
-          variant="text"
+        />
+        <KitButton
+          icon-only
+          variant="ghost"
+          icon="mdi-skip-next"
+          :title="t('aidj.next.desc', '下一首')"
+          @click="control('next')"
+        />
+        <KitButton
+          icon-only
+          variant="ghost"
+          icon="mdi-stop"
           :title="t('aidj.stop.desc', '停止播放')"
           @click="control('stop')"
-        >
-          <v-icon size="24">mdi-stop</v-icon>
-        </v-btn>
+        />
       </div>
     </div>
 
@@ -695,35 +698,34 @@ const hasTrack = computed(() => track.value !== '')
     <!-- bottom bar: volbal cycle + crossfade (left) + volume icon (right) — mirrors aidj.continuous -->
     <div class="volume-footer d-flex align-center justify-space-between px-4 py-2">
       <div class="d-flex align-center ga-2">
-        <v-chip
-          variant="flat"
+        <KitChip
+          interactive
+          icon="mdi-gauge"
           class="volbal-chip"
           :class="{ 'is-on': volbal.enabled }"
           :title="t('aidj.player.volbal_hint', '点击切换响度平衡（off → LUFS → RMS）')"
           @click="cycleVolbal"
         >
-          <v-icon start size="18">mdi-gauge</v-icon>
           <span class="volbal-value">{{ volbalLabel() }}</span>
-        </v-chip>
+        </KitChip>
 
-        <v-chip
-          variant="flat"
+        <KitChip
+          interactive
+          icon="mdi-transition-masked"
           class="volbal-chip"
-          :class="{ 'is-on': crossfade }"
-          :disabled="mode !== 'web'"
+          :class="{ 'is-on': crossfade, 'is-disabled': mode !== 'web' }"
           :title="t('aidj.player.crossfade_hint', '点击切换曲间淡入淡出')"
-          @click="toggleCrossfade"
+          @click="mode === 'web' && toggleCrossfade()"
         >
-          <v-icon start size="18">mdi-transition-masked</v-icon>
           <span class="volbal-value">{{ t('aidj.player.crossfade', '淡入淡出') }}</span>
-        </v-chip>
+        </KitChip>
       </div>
 
       <div class="d-flex align-center ga-2">
         <div class="tool-item">
-          <v-btn
-            icon
-            variant="flat"
+          <KitButton
+            icon-only
+            variant="secondary"
             class="ab-loop-fab"
             :class="{ 'is-on': loopA != null }"
             :disabled="mode !== 'web'"
@@ -731,13 +733,13 @@ const hasTrack = computed(() => track.value !== '')
             @click="toggleAbloop('a')"
           >
             <span class="ab-letter">A</span>
-          </v-btn>
+          </KitButton>
           <span class="tool-cap">{{ t('aidj.player.ab_cap_a', '起点') }}</span>
         </div>
         <div class="tool-item">
-          <v-btn
-            icon
-            variant="flat"
+          <KitButton
+            icon-only
+            variant="secondary"
             class="ab-loop-fab"
             :class="{ 'is-on': loopB != null }"
             :disabled="mode !== 'web'"
@@ -745,48 +747,42 @@ const hasTrack = computed(() => track.value !== '')
             @click="toggleAbloop('b')"
           >
             <span class="ab-letter">B</span>
-          </v-btn>
+          </KitButton>
           <span class="tool-cap">{{ t('aidj.player.ab_cap_b', '终点') }}</span>
         </div>
         <div class="tool-item">
           <v-menu v-model="volumeMenu" :close-on-content-click="false" offset="8">
             <template #activator="{ props: mp }">
-              <v-btn
-                v-bind="mp"
-                icon
-                variant="flat"
-                class="volume-fab"
-                :title="t('aidj.volume.desc', '音量')"
-              >
-                <v-icon
+              <span v-bind="mp">
+                <KitButton
+                  icon-only
+                  variant="secondary"
                   :icon="volume != null && volume < 0.01 ? 'mdi-volume-off' : 'mdi-volume-high'"
-                  size="20"
+                  class="volume-fab"
+                  :title="t('aidj.volume.desc', '音量')"
                 />
-              </v-btn>
+              </span>
             </template>
-            <v-card width="240" rounded="lg">
-              <v-card-text class="pa-4">
-                <div class="d-flex align-center justify-space-between mb-2">
-                  <span class="text-caption text-medium-emphasis">
-                    {{ t('aidj.player.volume', '音量') }}
-                  </span>
-                  <span class="text-body-2 tabular-nums font-weight-medium">{{ tmpVolume }}%</span>
-                </div>
-                <v-slider
-                  :model-value="tmpVolume"
-                  :min="0"
-                  :max="100"
-                  :step="1"
-                  color="primary"
-                  thumb-label
-                  @update:model-value="onVolumeChanging($event as number)"
-                  @end="commitVolume(tmpVolume)"
-                />
-                <div class="text-caption text-medium-emphasis">
-                  {{ t('aidj.player.volume_hint', '松手后重新校准响度基准') }}
-                </div>
-              </v-card-text>
-            </v-card>
+            <div class="player-vol-pop kit-popover pa-4">
+              <div class="d-flex align-center justify-space-between mb-2">
+                <span class="text-caption text-medium-emphasis">
+                  {{ t('aidj.player.volume', '音量') }}
+                </span>
+                <span class="text-body-2 tabular-nums font-weight-medium">{{ tmpVolume }}%</span>
+              </div>
+              <KitSlider
+                :model-value="tmpVolume"
+                :min="0"
+                :max="100"
+                :step="1"
+                thumb-label
+                @update:model-value="onVolumeChanging($event)"
+                @end="commitVolume(tmpVolume)"
+              />
+              <div class="text-caption text-medium-emphasis mt-2">
+                {{ t('aidj.player.volume_hint', '松手后重新校准响度基准') }}
+              </div>
+            </div>
           </v-menu>
           <span class="tool-cap tabular-nums">{{
             volume != null ? `${Math.round(volume * 100)}%` : t('aidj.player.volume', '音量')
@@ -898,9 +894,14 @@ const hasTrack = computed(() => track.value !== '')
   height: 44px;
   opacity: 0.85;
 }
-.volbal-chip:disabled {
+.player-vol-pop {
+  width: 240px;
+  border-radius: 12px;
+}
+.volbal-chip.is-disabled {
   opacity: 0.45;
   cursor: not-allowed;
+  pointer-events: none;
 }
 
 /* ---------------------------------------------------------------------------
@@ -979,12 +980,6 @@ const hasTrack = computed(() => track.value !== '')
     background: none !important;
     border: none !important;
     overflow: visible;
-  }
-  .volbal-chip :deep(.v-chip__overlay),
-  .volbal-chip :deep(.v-chip__underlay) {
-    display: none;
-  }
-  .volbal-chip :deep(.v-chip__content) {
     flex-direction: column;
     gap: 4px;
   }

@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
-import { translate, translateTemplate } from '../../../main/ui/i18n'
-import { inject } from 'vue'
+import { inject, onBeforeUnmount, onMounted, ref, computed } from 'vue'
 import type { Ref } from 'vue'
+import { translate, translateTemplate } from '../../../main/ui/i18n'
 import FreqRow from './FreqRow.vue'
+import { KitButton, KitCaption, KitEmpty } from '@ui/kit'
 
 interface FreqRowData {
   name: string
@@ -41,6 +41,7 @@ const sorted = computed(() => {
   return list
 })
 
+let snackTimer: ReturnType<typeof setTimeout> | undefined
 async function handlePlay(path: string): Promise<void> {
   try {
     const r = (await window.cockpit.command('aidj.send', { path: [path] })) as {
@@ -63,6 +64,10 @@ async function handlePlay(path: string): Promise<void> {
     snackColor.value = 'error'
   }
   snackOpen.value = true
+  if (snackTimer) clearTimeout(snackTimer)
+  snackTimer = setTimeout(() => {
+    snackOpen.value = false
+  }, 2200)
 }
 
 async function load(): Promise<void> {
@@ -95,25 +100,23 @@ onMounted(() => {
 onBeforeUnmount(() => {
   ro?.disconnect()
   ro = null
+  if (snackTimer) clearTimeout(snackTimer)
 })
 </script>
 
 <template>
   <div class="freq-root d-flex flex-column">
     <div class="d-flex align-center ga-2 px-1 pt-1 pb-1">
-      <v-btn
-        icon
-        size="small"
-        variant="text"
+      <KitButton
+        icon-only
+        size="sm"
+        variant="ghost"
+        :icon="sortDesc ? 'mdi-sort-descending' : 'mdi-sort-ascending'"
         :title="t('aidj.freq.sort', '切换排序')"
         @click="sortDesc = !sortDesc"
-      >
-        <v-icon size="18">{{ sortDesc ? 'mdi-sort-descending' : 'mdi-sort-ascending' }}</v-icon>
-      </v-btn>
-      <span class="text-caption text-medium-emphasis">
-        {{ t('aidj.sessions.count', '会话') }} {{ sorted.length }}
-      </span>
-      <v-spacer />
+      />
+      <KitCaption> {{ t('aidj.sessions.count', '会话') }} {{ sorted.length }} </KitCaption>
+      <div class="flex-grow-1" />
     </div>
 
     <div ref="wrapRef" class="freq-scroll-wrap">
@@ -128,7 +131,7 @@ onBeforeUnmount(() => {
           <FreqRow :data="item" :index="index" @play="handlePlay" />
         </template>
       </v-virtual-scroll>
-      <v-empty-state
+      <KitEmpty
         v-else-if="!loading && sorted.length === 0"
         icon="mdi-poll"
         :title="t('aidj.freq.empty', '暂无频率数据')"
@@ -136,9 +139,9 @@ onBeforeUnmount(() => {
       />
     </div>
 
-    <v-snackbar v-model="snackOpen" :color="snackColor" location="top" timeout="2200">
+    <div v-if="snackOpen" class="freq-toast kit-surface">
       {{ snackText }}
-    </v-snackbar>
+    </div>
   </div>
 </template>
 
@@ -159,5 +162,16 @@ onBeforeUnmount(() => {
 .freq-scroll::-webkit-scrollbar-thumb {
   background: rgba(var(--v-theme-on-surface-variant), 0.45);
   border-radius: 3px;
+}
+.freq-toast {
+  position: fixed;
+  top: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 10px 18px;
+  border-radius: var(--kit-radius-md);
+  box-shadow: var(--kit-shadow-md);
+  font-size: var(--kit-text-body);
+  z-index: 2000;
 }
 </style>

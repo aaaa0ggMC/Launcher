@@ -2,6 +2,7 @@
 import { ref, inject, watch, onUnmounted, type Ref } from 'vue'
 import { translate, translateTemplate } from '../../../main/ui/i18n'
 import type { EqProfile } from '../types'
+import { KitButton, KitChip, KitSwitch, KitTextField } from '@ui/kit'
 import EqCurveCanvas from './EqCurveCanvas.vue'
 
 const props = defineProps<{
@@ -138,7 +139,7 @@ function applyCustomRate(): void {
     </button>
 
     <Transition name="menu-pop">
-      <div v-if="modelValue" class="page-menu-pop">
+      <div v-if="modelValue" class="page-menu-pop kit-popover">
         <template v-if="menuStep === 'main'">
           <div class="menu-item" @click="menuStep = 'queue'">
             <v-icon size="18">mdi-format-list-bulleted</v-icon>
@@ -174,13 +175,10 @@ function applyCustomRate(): void {
           <div class="menu-item">
             <v-icon size="18">mdi-chart-bar</v-icon>
             <span>{{ t('aidj.player.spectrum', '频谱') }}</span>
-            <v-switch
+            <KitSwitch
               :model-value="spectrumOn"
               :disabled="mode !== 'web'"
-              size="x-small"
-              density="compact"
-              color="primary"
-              hide-details
+              size="sm"
               class="ml-auto"
               @update:model-value="emit('update:spectrumOn', Boolean($event))"
             />
@@ -188,58 +186,50 @@ function applyCustomRate(): void {
           <div class="menu-item" @click="menuStep = 'remote'">
             <v-icon size="18">mdi-access-point-network</v-icon>
             <span>{{ t('aidj.player.web_remote', '局域网遥控') }}</span>
-            <v-chip
-              v-if="webRemoteRunning"
-              variant="flat"
-              color="success"
-              class="ml-auto menu-chip"
-            >
+            <KitChip v-if="webRemoteRunning" size="inline" tone="success" class="ml-auto menu-chip">
               {{ webRemotePort || '' }}
-            </v-chip>
+            </KitChip>
             <v-icon size="16" class="ml-auto">mdi-chevron-right</v-icon>
           </div>
           <div class="menu-item is-static">
             <v-icon size="18">mdi-playback-speed</v-icon>
             <span>{{ t('aidj.player.backend', '播放后端') }}</span>
-            <v-chip variant="flat" class="ml-auto menu-chip">
+            <KitChip size="inline" class="ml-auto menu-chip">
               {{
                 mode === 'web'
                   ? t('aidj.player_mode.web', '内置播放器')
                   : t('aidj.player_mode.dbus', '外部播放器 (MPRIS)')
               }}
-            </v-chip>
+            </KitChip>
           </div>
         </template>
 
         <template v-else-if="menuStep === 'queue'">
           <div class="menu-head d-flex align-center ga-2">
-            <v-btn
-              icon
-              size="small"
-              variant="text"
+            <KitButton
+              icon-only
+              size="sm"
+              variant="ghost"
+              icon="mdi-arrow-left"
               :title="t('aidj.sessions.back', '返回')"
               @click="menuStep = 'main'"
-            >
-              <v-icon size="18">mdi-arrow-left</v-icon>
-            </v-btn>
+            />
             <span class="text-body-2 font-weight-medium">{{
               t('aidj.player.queue', '播放队列')
             }}</span>
-            <v-spacer />
+            <span class="flex-grow-1" />
             <span v-if="queueTotal > 0" class="text-caption text-medium-emphasis">{{
               tt('aidj.player.count', { n: queueTotal }, '{n} 首')
             }}</span>
-            <v-btn
+            <KitButton
               v-if="mode === 'web' && queueTracks.length > 0"
-              icon
-              size="small"
-              variant="text"
-              color="error"
+              icon-only
+              size="sm"
+              variant="ghost"
+              icon="mdi-trash-can-outline"
               :title="t('aidj.player.clear_queue', '清空队列')"
               @click="emit('clearQueue')"
-            >
-              <v-icon size="16">mdi-trash-can-outline</v-icon>
-            </v-btn>
+            />
           </div>
           <div v-if="queueTracks.length === 0" class="menu-empty text-body-2">
             {{ t('aidj.player.queue_empty', '队列为空') }}
@@ -263,50 +253,47 @@ function applyCustomRate(): void {
 
         <template v-else-if="menuStep === 'speed'">
           <div class="menu-head d-flex align-center ga-2">
-            <v-btn
-              icon
-              size="small"
-              variant="text"
+            <KitButton
+              icon-only
+              size="sm"
+              variant="ghost"
+              icon="mdi-arrow-left"
               :title="t('aidj.sessions.back', '返回')"
               @click="menuStep = 'main'"
-            >
-              <v-icon size="18">mdi-arrow-left</v-icon>
-            </v-btn>
+            />
             <span class="text-body-2 font-weight-medium">{{ submenuTitle('speed') }}</span>
           </div>
           <div class="menu-grid">
-            <v-btn
+            <KitButton
               v-for="rate in rateItems"
               :key="rate"
+              size="sm"
               variant="tonal"
+              :active="Math.abs(playbackRate - rate) < 0.001"
               class="menu-grid-item"
-              :color="Math.abs(playbackRate - rate) < 0.001 ? 'primary' : undefined"
               @click="emit('setRate', rate)"
             >
               {{ `${rate}x` }}
-            </v-btn>
+            </KitButton>
           </div>
           <div class="menu-scroll pa-2 d-flex flex-column ga-2">
             <div class="d-flex align-center ga-2">
-              <v-text-field
+              <KitTextField
                 v-model="customRate"
-                type="number"
-                step="0.1"
-                min="0.1"
-                density="compact"
-                variant="outlined"
-                hide-details
+                numeric
+                size="sm"
                 class="custom-rate-field"
                 :placeholder="t('aidj.player.custom_rate', '自定义倍速')"
-                @keyup.enter="applyCustomRate"
+                @keydown.enter="applyCustomRate"
               />
-              <v-btn
+              <KitButton
+                size="sm"
                 variant="tonal"
                 :title="t('aidj.player.custom_rate_hint', '任意正数，>16 为静音快进')"
                 @click="applyCustomRate"
               >
                 {{ t('aidj.player.apply', '应用') }}
-              </v-btn>
+              </KitButton>
             </div>
             <div class="text-caption text-medium-emphasis">
               {{ t('aidj.player.custom_rate_hint', '任意正数，>16 为静音快进') }}
@@ -316,15 +303,14 @@ function applyCustomRate(): void {
 
         <template v-else-if="menuStep === 'sleep'">
           <div class="menu-head d-flex align-center ga-2">
-            <v-btn
-              icon
-              size="small"
-              variant="text"
+            <KitButton
+              icon-only
+              size="sm"
+              variant="ghost"
+              icon="mdi-arrow-left"
               :title="t('aidj.sessions.back', '返回')"
               @click="menuStep = 'main'"
-            >
-              <v-icon size="18">mdi-arrow-left</v-icon>
-            </v-btn>
+            />
             <span class="text-body-2 font-weight-medium">{{ submenuTitle('sleep') }}</span>
           </div>
           <div class="menu-scroll pa-2 d-flex flex-column ga-2">
@@ -332,50 +318,48 @@ function applyCustomRate(): void {
               {{ tt('aidj.player.sleep_remaining', { t: formatSleep(sleepRemainMs) }, '剩余 {t}') }}
             </div>
             <div class="menu-grid">
-              <v-btn
+              <KitButton
                 v-for="m in sleepItems"
                 :key="m"
+                size="sm"
                 variant="tonal"
                 class="menu-grid-item"
                 @click="emit('setSleep', m)"
               >
                 {{ m }}
-              </v-btn>
+              </KitButton>
             </div>
-            <v-btn
-              variant="text"
-              color="error"
+            <KitButton
+              size="sm"
+              variant="ghost"
               :disabled="sleepRemainMs == null"
               @click="emit('setSleep', 0)"
             >
               {{ t('aidj.player.sleep_off', '取消定时') }}
-            </v-btn>
+            </KitButton>
           </div>
         </template>
 
         <template v-else-if="menuStep === 'eq'">
           <div class="menu-head d-flex align-center ga-2">
-            <v-btn
-              icon
-              size="small"
-              variant="text"
+            <KitButton
+              icon-only
+              size="sm"
+              variant="ghost"
+              icon="mdi-arrow-left"
               :title="t('aidj.sessions.back', '返回')"
               @click="menuStep = 'main'"
-            >
-              <v-icon size="18">mdi-arrow-left</v-icon>
-            </v-btn>
+            />
             <span class="text-body-2 font-weight-medium">{{ submenuTitle('eq') }}</span>
-            <v-spacer />
-            <v-btn
-              icon
-              size="small"
-              variant="text"
-              color="primary"
+            <span class="flex-grow-1" />
+            <KitButton
+              icon-only
+              size="sm"
+              variant="ghost"
+              icon="mdi-plus"
               :title="t('aidj.player.eq_new', '新建 EQ')"
               @click="emit('openEqEditor', null)"
-            >
-              <v-icon size="18">mdi-plus</v-icon>
-            </v-btn>
+            />
           </div>
           <div class="menu-scroll">
             <div
@@ -389,26 +373,23 @@ function applyCustomRate(): void {
               <span class="text-body-2 text-truncate flex-grow-1">{{
                 p.builtin ? t(`aidj.player.eq_${p.id}`, p.name) : p.name
               }}</span>
-              <v-btn
-                icon
-                size="small"
-                variant="text"
+              <KitButton
+                icon-only
+                size="sm"
+                variant="ghost"
+                icon="mdi-pencil"
                 :title="t('aidj.player.eq_edit', '编辑')"
                 @click.stop="emit('openEqEditor', p)"
-              >
-                <v-icon size="16">mdi-pencil</v-icon>
-              </v-btn>
-              <v-btn
+              />
+              <KitButton
                 v-if="!p.builtin"
-                icon
-                size="small"
-                variant="text"
-                color="error"
+                icon-only
+                size="sm"
+                variant="ghost"
+                icon="mdi-trash-can-outline"
                 :title="t('aidj.player.eq_delete', '删除')"
                 @click.stop="emit('deleteEqProfile', p.id)"
-              >
-                <v-icon size="16">mdi-trash-can-outline</v-icon>
-              </v-btn>
+              />
             </div>
             <div v-if="eqProfiles.length === 0" class="menu-empty text-body-2">
               {{ t('aidj.player.eq_empty', '暂无 EQ，点击 + 新建') }}
@@ -418,15 +399,14 @@ function applyCustomRate(): void {
 
         <template v-else-if="menuStep === 'remote'">
           <div class="menu-head d-flex align-center ga-2">
-            <v-btn
-              icon
-              size="small"
-              variant="text"
+            <KitButton
+              icon-only
+              size="sm"
+              variant="ghost"
+              icon="mdi-arrow-left"
               :title="t('aidj.sessions.back', '返回')"
               @click="menuStep = 'main'"
-            >
-              <v-icon size="18">mdi-arrow-left</v-icon>
-            </v-btn>
+            />
             <span class="text-body-2 font-weight-medium">{{ submenuTitle('remote') }}</span>
           </div>
           <div class="menu-scroll pa-2 d-flex flex-column ga-2">
@@ -438,12 +418,9 @@ function applyCustomRate(): void {
                 )
               }}
             </div>
-            <v-btn
-              variant="tonal"
-              :color="webRemoteRunning ? 'error' : 'primary'"
-              :prepend-icon="
-                webRemoteRunning ? 'mdi-stop-circle-outline' : 'mdi-play-circle-outline'
-              "
+            <KitButton
+              :variant="webRemoteRunning ? 'danger' : 'tonal'"
+              :icon="webRemoteRunning ? 'mdi-stop-circle-outline' : 'mdi-play-circle-outline'"
               @click="emit('toggleWebRemote')"
             >
               {{
@@ -451,7 +428,7 @@ function applyCustomRate(): void {
                   ? t('aidj.player.web_remote_stop', '停止遥控服务器')
                   : t('aidj.player.web_remote_start', '启动遥控服务器')
               }}
-            </v-btn>
+            </KitButton>
             <div v-if="webRemoteRunning" class="text-body-2">
               <a
                 :href="`http://localhost:${webRemotePort}`"

@@ -22,6 +22,7 @@ import {
   type LyricLine
 } from './parser/lrcParser'
 import { shouldResumeFollow, FOLLOW_SETTLE_MS, FOLLOW_IDLE_RESUME_MS } from './lyrics-follow'
+import { KitButton, KitChip, KitEmpty, KitProgress, KitSelect } from '@ui/kit'
 
 defineOptions({ name: 'cockpit-aidj-lyrics' })
 
@@ -925,7 +926,7 @@ defineExpose({ toMarkdown })
 
     <!-- header: track + player + controls -->
     <template v-if="cfg.show_header !== false">
-      <div class="lyrics-header">
+      <div class="lyrics-header kit-surface">
         <div class="lyrics-cover">
           <img v-if="coverUrl" :src="coverUrl" class="lyrics-cover-img" alt="" />
           <v-icon v-else size="40">mdi-music-note-eighth</v-icon>
@@ -936,18 +937,27 @@ defineExpose({ toMarkdown })
             <span class="lyrics-track-name">{{
               hasTrack ? state.track : t('aidj.lyrics_page.waiting', 'Waiting to play…')
             }}</span>
-            <v-chip size="small" :color="statusColor" variant="tonal" class="lyrics-chip">
+            <KitChip
+              size="inline"
+              :tone="
+                statusColor === 'success'
+                  ? 'success'
+                  : statusColor === 'warning'
+                    ? 'warning'
+                    : 'neutral'
+              "
+              class="lyrics-chip"
+            >
               {{ statusText }}
-            </v-chip>
-            <v-chip
+            </KitChip>
+            <KitChip
               v-if="lyricSource"
-              size="small"
-              variant="flat"
-              color="primary"
+              size="inline"
+              tone="primary"
               class="lyrics-chip lyrics-source-chip"
             >
               {{ lyricSourceLabel }}
-            </v-chip>
+            </KitChip>
           </div>
           <div v-if="state.artist || state.album" class="lyrics-track-sub">
             {{ [state.artist, state.album].filter(Boolean).join(' · ') }}
@@ -963,62 +973,67 @@ defineExpose({ toMarkdown })
         </div>
 
         <div class="lyrics-controls">
-          <v-select
+          <KitSelect
             v-if="backendMode === 'dbus'"
-            v-model="selectedPlayer"
+            :model-value="selectedPlayer"
             :items="playerItems"
             :label="t('aidj.lyrics_page.player', 'Player')"
-            density="compact"
-            variant="outlined"
-            hide-details
-            :loading="playerBusy"
+            size="sm"
+            :disabled="playerBusy"
             class="lyrics-player-select"
-            @update:model-value="selectPlayer"
+            @update:model-value="selectPlayer(String($event ?? ''))"
           />
           <div class="d-flex align-center ga-1">
             <v-tooltip :text="t('aidj.lyrics_page.prev', 'Previous')" location="top">
               <template #activator="{ props }">
-                <v-btn
-                  v-bind="props"
-                  variant="text"
-                  icon="mdi-skip-previous"
-                  size="small"
-                  @click="control('prev')"
-                />
+                <span v-bind="props">
+                  <KitButton
+                    variant="ghost"
+                    icon="mdi-skip-previous"
+                    icon-only
+                    size="sm"
+                    @click="control('prev')"
+                  />
+                </span>
               </template>
             </v-tooltip>
             <v-tooltip :text="t('aidj.lyrics_page.play', 'Play / Pause')" location="top">
               <template #activator="{ props }">
-                <v-btn
-                  v-bind="props"
-                  variant="tonal"
-                  color="primary"
-                  :icon="playing ? 'mdi-pause' : 'mdi-play'"
-                  size="small"
-                  @click="control('toggle')"
-                />
+                <span v-bind="props">
+                  <KitButton
+                    variant="tonal"
+                    :icon="playing ? 'mdi-pause' : 'mdi-play'"
+                    icon-only
+                    size="sm"
+                    @click="control('toggle')"
+                  />
+                </span>
               </template>
             </v-tooltip>
             <v-tooltip :text="t('aidj.lyrics_page.next', 'Next')" location="top">
               <template #activator="{ props }">
-                <v-btn
-                  v-bind="props"
-                  variant="text"
-                  icon="mdi-skip-next"
-                  size="small"
-                  @click="control('next')"
-                />
+                <span v-bind="props">
+                  <KitButton
+                    variant="ghost"
+                    icon="mdi-skip-next"
+                    icon-only
+                    size="sm"
+                    @click="control('next')"
+                  />
+                </span>
               </template>
             </v-tooltip>
             <v-tooltip :text="t('aidj.lyrics_page.stop', 'Stop')" location="top">
               <template #activator="{ props }">
-                <v-btn
-                  v-bind="props"
-                  variant="text"
-                  icon="mdi-stop"
-                  size="small"
-                  @click="control('stop')"
-                />
+                <span v-bind="props">
+                  <KitButton
+                    variant="ghost"
+                    icon="mdi-stop"
+                    icon-only
+                    size="sm"
+                    @click="control('stop')"
+                  />
+                </span>
               </template>
             </v-tooltip>
             <v-tooltip
@@ -1027,14 +1042,16 @@ defineExpose({ toMarkdown })
               location="top"
             >
               <template #activator="{ props }">
-                <v-btn
-                  v-bind="props"
-                  variant="text"
-                  :color="lyricsOpen ? 'primary' : undefined"
-                  :icon="lyricsOpen ? 'mdi-music-note-plus' : 'mdi-music-note-outline'"
-                  size="small"
-                  @click="toggleLyricsWindow"
-                />
+                <span v-bind="props">
+                  <KitButton
+                    variant="ghost"
+                    :active="lyricsOpen"
+                    :icon="lyricsOpen ? 'mdi-music-note-plus' : 'mdi-music-note-outline'"
+                    icon-only
+                    size="sm"
+                    @click="toggleLyricsWindow"
+                  />
+                </span>
               </template>
             </v-tooltip>
           </div>
@@ -1043,13 +1060,7 @@ defineExpose({ toMarkdown })
 
       <!-- progress -->
       <div class="lyrics-progress">
-        <v-progress-linear
-          :model-value="progressPct"
-          color="primary"
-          rounded
-          height="4"
-          class="flex-grow-1"
-        />
+        <KitProgress :value="progressPct" :height="4" class="flex-grow-1" />
         <span class="lyrics-time">{{ fmtTime(positionMs) }} / {{ fmtTime(durationMs) }}</span>
       </div>
     </template>
@@ -1111,24 +1122,24 @@ defineExpose({ toMarkdown })
             <img v-if="coverUrl" :src="coverUrl" class="lyrics-mv-stopped-img" alt="" />
             <v-icon v-else size="64">mdi-video-outline</v-icon>
             <div class="lyrics-mv-stopped-overlay">
-              <v-btn
-                variant="flat"
-                color="primary"
+              <KitButton
+                variant="primary"
                 icon="mdi-play"
-                size="large"
+                icon-only
+                size="lg"
                 class="lyrics-mv-play-fab"
               />
             </div>
           </div>
         </div>
-        <v-empty-state
+        <KitEmpty
           v-else
           icon="mdi-music-note-off-outline"
           :title="t('aidj.lyrics_page.noLyric', 'No lyrics')"
           :text="t('aidj.lyrics_page.noLyricHint', 'This track has no stored LRC lyric yet.')"
         />
       </template>
-      <v-empty-state
+      <KitEmpty
         v-else
         icon="mdi-music-note-off-outline"
         :title="t('aidj.lyrics_page.noTrack', 'Nothing playing')"

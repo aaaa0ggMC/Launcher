@@ -2,6 +2,7 @@
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 import { translate, translateTemplate } from '../../../main/ui/i18n'
+import { KitButton, KitEmpty, KitSelect, KitTextField, KitTitle } from '@ui/kit'
 
 defineOptions({ name: 'cockpit-aidj-listening-stats' })
 
@@ -450,7 +451,10 @@ function jump(): void {
   void reload(new Date(y, mo, 1).getTime())
 }
 
-function onGranChange(): void {
+function onGranChange(val?: unknown): void {
+  if (val === 'day' || val === 'month' || val === 'year') {
+    gran.value = val
+  }
   localStorage.setItem(GRAN_KEY, gran.value)
   void reload()
 }
@@ -481,31 +485,26 @@ watch(periods, () => {
 <template>
   <div class="stats-shell d-flex flex-column">
     <!-- 顶栏：返回 + 粒度 + 时间起点 + 快速跳转（窄屏 flex-wrap 换行不挤压） -->
-    <div class="stats-topbar d-flex align-center ga-3">
-      <v-btn
-        icon
-        variant="text"
-        size="small"
+    <div class="stats-topbar kit-surface d-flex align-center ga-3">
+      <KitButton
+        icon-only
+        variant="ghost"
+        size="sm"
+        icon="mdi-arrow-left"
         :title="t('aidj.stats.close', '关闭')"
         @click="emit('close')"
-      >
-        <v-icon size="20">mdi-arrow-left</v-icon>
-      </v-btn>
+      />
 
-      <span class="text-subtitle-1 font-weight-medium">{{
-        t('aidj.stats.title', '听歌时长统计')
-      }}</span>
+      <KitTitle level="sub">{{ t('aidj.stats.title', '听歌时长统计') }}</KitTitle>
 
-      <v-select
-        v-model="gran"
+      <KitSelect
+        size="sm"
+        :model-value="gran"
         :items="[
           { title: t('aidj.stats.gran_day', '日（每天 24h 分布）'), value: 'day' },
           { title: t('aidj.stats.gran_month', '月（天分布）'), value: 'month' },
           { title: t('aidj.stats.gran_year', '年（月分布）'), value: 'year' }
         ]"
-        density="compact"
-        variant="outlined"
-        hide-details
         class="stats-gran"
         @update:model-value="onGranChange"
       />
@@ -517,20 +516,22 @@ watch(periods, () => {
         <span class="text-caption font-weight-medium tabular-nums">{{ anchorLabel || '…' }}</span>
       </div>
 
-      <v-spacer />
+      <span class="flex-grow-1" />
 
       <div class="d-flex align-center ga-2 flex-wrap">
-        <v-text-field
+        <KitTextField
           v-model="jumpInput"
-          density="compact"
-          variant="outlined"
-          hide-details
+          size="sm"
           :placeholder="t('aidj.stats.jump_placeholder', 'YYYY-MM')"
           class="stats-jump"
           @keydown="onKeydown"
         />
-        <v-btn variant="tonal" @click="jump">{{ t('aidj.stats.jump', '跳转') }}</v-btn>
-        <v-btn variant="text" @click="reload()">{{ t('aidj.stats.today', '回到当前') }}</v-btn>
+        <KitButton size="sm" variant="tonal" @click="jump">{{
+          t('aidj.stats.jump', '跳转')
+        }}</KitButton>
+        <KitButton size="sm" variant="ghost" @click="reload()">{{
+          t('aidj.stats.today', '回到当前')
+        }}</KitButton>
       </div>
     </div>
 
@@ -578,9 +579,13 @@ watch(periods, () => {
       <div v-if="loading" class="stats-loading text-caption text-medium-emphasis pa-3">
         {{ t('aidj.stats.loading', '加载中…') }}
       </div>
-      <div v-else-if="!periods.length" class="stats-empty text-caption text-medium-emphasis pa-6">
-        {{ t('aidj.stats.empty', '暂无数据') }}
-      </div>
+      <KitEmpty
+        v-else-if="!periods.length"
+        icon="mdi-chart-box-outline"
+        :title="t('aidj.stats.empty', '暂无数据')"
+        compact
+        class="my-6"
+      />
       <div v-else-if="atLatest" class="stats-end-hint text-caption text-medium-emphasis pa-3">
         {{ t('aidj.stats.at_latest', '已到当前') }}
       </div>

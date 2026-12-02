@@ -8,9 +8,11 @@ import {
   nextTick,
   onMounted,
   onActivated,
-  onDeactivated
+  onDeactivated,
+  onUnmounted
 } from 'vue'
 import { translate } from '../../main/ui/i18n'
+import { KitButton, KitChip, KitEmpty, KitModal, KitTextField } from '@ui/kit'
 import { useNavStack } from '../../main/ui/back-nav'
 import ChatView from './components/ChatView.vue'
 import { vLongPress, type LongPressPoint } from '../../main/ui/directives/long-press'
@@ -121,13 +123,26 @@ const titleInput = ref('')
 const genTitleBusy = ref(false)
 const snackOpen = ref(false)
 const snackText = ref('')
-const snackColor = ref('success')
+const snackColor = ref<'success' | 'error' | 'warning' | 'info'>('success')
+let snackTimer: ReturnType<typeof setTimeout> | null = null
 
-function showSnack(text: string, color = 'success'): void {
+function showSnack(
+  text: string,
+  color: 'success' | 'error' | 'warning' | 'info' = 'success'
+): void {
+  if (snackTimer) clearTimeout(snackTimer)
   snackText.value = text
   snackColor.value = color
   snackOpen.value = true
+  snackTimer = setTimeout(() => {
+    snackOpen.value = false
+    snackTimer = null
+  }, 2600)
 }
+
+onUnmounted(() => {
+  if (snackTimer) clearTimeout(snackTimer)
+})
 
 const filteredSessions = computed(() => {
   const q = search.value.trim().toLowerCase()
@@ -640,7 +655,7 @@ function onBack(): boolean {
 
       <div ref="pageMenuRef" class="page-menu" :class="{ 'is-open': menuOpen }" @click.stop>
         <button
-          class="page-menu-handle"
+          class="page-menu-handle kit-surface"
           :aria-label="t('aidj.subpage.menu', '页面菜单')"
           :title="t('aidj.subpage.menu', '页面菜单')"
           @click="toggleMenu"
@@ -651,7 +666,7 @@ function onBack(): boolean {
         <Transition name="menu-pop">
           <div
             v-if="menuOpen"
-            class="page-menu-pop"
+            class="page-menu-pop kit-popover"
             :class="{
               'is-wide': menuStep === 'freq' || menuStep === 'models',
               'is-extra-wide': menuStep === 'slots' || menuStep === 'bili'
@@ -716,39 +731,35 @@ function onBack(): boolean {
 
             <template v-else-if="menuStep === 'sessions'">
               <div class="sessions-head d-flex align-center ga-2">
-                <v-btn
-                  icon
-                  size="small"
-                  variant="text"
+                <KitButton
+                  icon-only
+                  size="sm"
+                  variant="ghost"
+                  icon="mdi-arrow-left"
                   :title="t('aidj.sessions.back', '返回')"
                   @click="menuStep = 'main'"
-                >
-                  <v-icon size="18">mdi-arrow-left</v-icon>
-                </v-btn>
+                />
                 <span class="text-body-2 font-weight-medium">{{
                   t('aidj.subpage.sessions', 'Chat Sessions')
                 }}</span>
-                <v-spacer />
-                <v-btn
-                  icon
-                  size="small"
-                  variant="text"
+                <span class="flex-grow-1" />
+                <KitButton
+                  icon-only
+                  size="sm"
+                  variant="ghost"
+                  icon="mdi-refresh"
                   :loading="sessionsLoading"
                   :title="t('aidj.sessions.refresh', '刷新')"
                   @click="refreshSessions"
-                >
-                  <v-icon size="18">mdi-refresh</v-icon>
-                </v-btn>
+                />
               </div>
 
               <div class="px-1 pt-1">
-                <v-text-field
+                <KitTextField
                   v-model="search"
-                  density="compact"
-                  variant="outlined"
-                  hide-details
+                  size="sm"
                   :placeholder="t('aidj.sessions.search', '搜索会话…')"
-                  prepend-inner-icon="mdi-magnify"
+                  prefix-icon="mdi-magnify"
                   clearable
                 />
               </div>
@@ -757,15 +768,16 @@ function onBack(): boolean {
                 <span class="text-caption text-medium-emphasis">{{
                   t('aidj.sessions.count', '会话')
                 }}</span>
-                <v-chip size="x-small" variant="flat">{{ filteredSessions.length }}</v-chip>
+                <KitChip size="inline">{{ filteredSessions.length }}</KitChip>
               </div>
 
               <div class="sessions-scroll">
-                <v-empty-state
+                <KitEmpty
                   v-if="!sessionsLoading && filteredSessions.length === 0"
                   icon="mdi-account-search-outline"
                   :title="t('aidj.sessions.empty', '没有会话')"
                   :text="t('aidj.sessions.empty_hint', '在 Chat 中对话后会在这里出现')"
+                  compact
                 />
                 <div v-else class="px-1 pb-1">
                   <template v-for="g in sessionGroups" :key="g.label">
@@ -794,17 +806,16 @@ function onBack(): boolean {
                         <div class="session-title text-truncate">{{ s.title }}</div>
                         <div class="session-meta">{{ s.messageCount ?? 0 }} 条</div>
                       </div>
-                      <v-btn
-                        icon
-                        size="small"
-                        variant="text"
+                      <KitButton
+                        icon-only
+                        size="sm"
+                        variant="ghost"
+                        icon="mdi-dots-vertical"
                         class="session-more-btn flex-shrink-0"
                         :aria-label="t('aidj.sessions.more', '会话操作')"
                         :title="t('aidj.sessions.more', '会话操作')"
                         @click.stop="openSessionCtxAt($event, s)"
-                      >
-                        <v-icon size="18">mdi-dots-vertical</v-icon>
-                      </v-btn>
+                      />
                     </div>
                   </template>
                 </div>
@@ -813,15 +824,14 @@ function onBack(): boolean {
 
             <template v-else-if="menuStep === 'models'">
               <div class="sessions-head d-flex align-center ga-2">
-                <v-btn
-                  icon
-                  size="small"
-                  variant="text"
+                <KitButton
+                  icon-only
+                  size="sm"
+                  variant="ghost"
+                  icon="mdi-arrow-left"
                   :title="t('aidj.sessions.back', '返回')"
                   @click="menuStep = 'main'"
-                >
-                  <v-icon size="18">mdi-arrow-left</v-icon>
-                </v-btn>
+                />
                 <span class="text-body-2 font-weight-medium">{{
                   t('aidj.subpage.models', '模型细则')
                 }}</span>
@@ -833,15 +843,14 @@ function onBack(): boolean {
 
             <template v-else-if="menuStep === 'freq'">
               <div class="sessions-head d-flex align-center ga-2">
-                <v-btn
-                  icon
-                  size="small"
-                  variant="text"
+                <KitButton
+                  icon-only
+                  size="sm"
+                  variant="ghost"
+                  icon="mdi-arrow-left"
                   :title="t('aidj.sessions.back', '返回')"
                   @click="menuStep = 'main'"
-                >
-                  <v-icon size="18">mdi-arrow-left</v-icon>
-                </v-btn>
+                />
                 <span class="text-body-2 font-weight-medium">{{
                   t('aidj.subpage.freq', '歌曲频率')
                 }}</span>
@@ -865,7 +874,7 @@ function onBack(): boolean {
       <Transition name="ctx">
         <div
           v-if="ctxMenuOpen && ctxTarget"
-          class="aidj-session-ctx"
+          class="aidj-session-ctx kit-popover"
           :style="{ left: ctxPos.x + 'px', top: ctxPos.y + 'px' }"
           @click.stop
         >
@@ -904,33 +913,33 @@ function onBack(): boolean {
       </Transition>
     </Teleport>
 
-    <v-dialog v-model="titleDialogOpen" width="440">
-      <v-card>
-        <v-card-title>{{ t('aidj.sessions.set_title_dialog_title', '设置标题') }}</v-card-title>
-        <v-card-text>
-          <v-text-field
-            v-model="titleInput"
-            :label="t('aidj.sessions.title_placeholder', '输入会话标题…')"
-            variant="outlined"
-            density="compact"
-            hide-details
-            autofocus
-            @keyup.enter="saveTitle"
-          />
-        </v-card-text>
-        <v-card-actions class="px-4 pb-4 pt-2">
-          <v-spacer />
-          <v-btn variant="text" @click="titleDialogOpen = false">{{
-            t('aidj.cancel', '取消')
-          }}</v-btn>
-          <v-btn color="primary" @click="saveTitle">{{ t('aidj.sessions.save', '保存') }}</v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+    <KitModal
+      v-model="titleDialogOpen"
+      :title="t('aidj.sessions.set_title_dialog_title', '设置标题')"
+      :max-width="440"
+    >
+      <KitTextField
+        v-model="titleInput"
+        size="sm"
+        :label="t('aidj.sessions.title_placeholder', '输入会话标题…')"
+        autofocus
+        @keydown.enter="saveTitle"
+      />
+      <template #footer>
+        <KitButton variant="ghost" @click="titleDialogOpen = false">{{
+          t('aidj.cancel', '取消')
+        }}</KitButton>
+        <KitButton variant="primary" @click="saveTitle">{{
+          t('aidj.sessions.save', '保存')
+        }}</KitButton>
+      </template>
+    </KitModal>
 
-    <v-snackbar v-model="snackOpen" :color="snackColor" location="top" timeout="2500">
-      {{ snackText }}
-    </v-snackbar>
+    <Teleport to="body">
+      <div v-if="snackOpen" class="aidj-view-toast kit-surface" :data-tone="snackColor">
+        {{ snackText }}
+      </div>
+    </Teleport>
   </div>
 </template>
 
@@ -1184,5 +1193,23 @@ function onBack(): boolean {
 }
 .ctx-leave-to {
   opacity: 0;
+}
+.aidj-view-toast {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9500;
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  box-shadow: var(--kit-shadow-md);
+}
+.aidj-view-toast[data-tone='error'] {
+  color: rgb(var(--v-theme-error));
+}
+.aidj-view-toast[data-tone='warning'] {
+  color: rgb(var(--v-theme-warning));
 }
 </style>

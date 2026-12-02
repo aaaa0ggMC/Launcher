@@ -19,6 +19,19 @@ import {
   type TagVocab
 } from '../sanitize/vocab'
 
+import {
+  KitAlert,
+  KitButton,
+  KitCheckbox,
+  KitChip,
+  KitProgress,
+  KitSection,
+  KitSwitch,
+  KitTabs,
+  KitTextarea,
+  KitTextField
+} from '@ui/kit'
+
 defineOptions({ name: 'AidjSanitizeView' })
 const emit = defineEmits<{ close: [] }>()
 
@@ -79,6 +92,23 @@ const requirement = ref('')
 const fillUnknown = ref(true)
 const songsPerCall = ref(1)
 const error = ref('')
+
+function toggleSanitizeField(f: SanitizeField, on: boolean): void {
+  if (on) {
+    if (!fields.value.includes(f)) fields.value = [...fields.value, f]
+  } else {
+    fields.value = fields.value.filter((x) => x !== f)
+  }
+}
+
+function setSanitizeTab(val: string): void {
+  tab.value = val as SanitizeField
+}
+
+function onSongsPerCallInput(val: string): void {
+  const n = Number(val)
+  songsPerCall.value = Number.isFinite(n) ? n : 1
+}
 
 /** The VocabAgent background job (survives leaving the page; reattached on open). */
 const proposeTask = ref<BtTaskInfo | null>(null)
@@ -482,17 +512,16 @@ function fmtDate(ms: number): string {
 
 <template>
   <div class="san-shell d-flex flex-column">
-    <div class="san-topbar d-flex align-center ga-3">
-      <v-btn
-        icon
-        variant="text"
-        size="small"
+    <div class="san-topbar kit-surface d-flex align-center ga-3">
+      <KitButton
+        icon-only
+        variant="ghost"
+        size="sm"
+        icon="mdi-arrow-left"
         :title="t('aidj.sanitize.close', '关闭')"
         :aria-label="t('aidj.sanitize.close', '关闭')"
         @click="emit('close')"
-      >
-        <v-icon size="20">mdi-arrow-left</v-icon>
-      </v-btn>
+      />
       <span class="text-subtitle-1 font-weight-medium">{{
         t('aidj.sanitize.title', '标签整理')
       }}</span>
@@ -506,41 +535,31 @@ function fmtDate(ms: number): string {
 
     <div class="san-scroll">
       <div class="san-body d-flex flex-column ga-4 pa-4">
-        <v-alert
-          v-if="error"
-          type="error"
-          variant="tonal"
-          closable
-          class="san-pre"
-          @click:close="error = ''"
-        >
+        <KitAlert v-if="error" tone="error" closable class="san-pre" @close="error = ''">
           {{ error }}
-        </v-alert>
+        </KitAlert>
 
         <!-- 1. 要求 -->
-        <section class="san-card pa-4">
-          <div class="text-subtitle-2 mb-1">1 · {{ t('aidj.sanitize.step1', '要求') }}</div>
-          <div class="text-caption text-medium-emphasis mb-3">
-            {{
-              t(
-                'aidj.sanitize.step1_hint',
-                '选择要整理的字段，写下额外要求（默认使用英文）。VocabAgent 会把每个字段的词云合并成规范词表。'
-              )
-            }}
-          </div>
-          <div class="d-flex flex-wrap ga-2 mb-3">
-            <v-checkbox
+        <KitSection
+          variant="card"
+          :title="`1 · ${t('aidj.sanitize.step1', '要求')}`"
+          :hint="
+            t(
+              'aidj.sanitize.step1_hint',
+              '选择要整理的字段，写下额外要求（默认使用英文）。VocabAgent 会把每个字段的词云合并成规范词表。'
+            )
+          "
+        >
+          <div class="d-flex flex-wrap ga-3 mb-3">
+            <KitCheckbox
               v-for="f in SANITIZE_FIELDS"
               :key="f"
-              v-model="fields"
-              :value="f"
+              :model-value="fields.includes(f)"
               :label="`${fieldLabel(f)}（${clouds?.[f]?.length ?? '…'}）`"
-              hide-details
-              density="compact"
-              class="flex-grow-0"
+              @update:model-value="toggleSanitizeField(f, $event)"
             />
           </div>
-          <v-textarea
+          <KitTextarea
             v-model="requirement"
             :label="t('aidj.sanitize.requirement', '额外要求')"
             :placeholder="
@@ -549,19 +568,15 @@ function fmtDate(ms: number): string {
                 '例如：使用中文；情绪控制在 30 个以内；保留 city pop'
               )
             "
-            rows="2"
-            auto-grow
-            hide-details
-            variant="outlined"
+            :rows="2"
             class="mb-3"
           />
           <div class="d-flex align-center flex-wrap ga-3">
-            <v-btn
-              color="primary"
-              variant="flat"
+            <KitButton
+              variant="primary"
+              icon="mdi-auto-fix"
               :loading="proposing"
               :disabled="!fields.length || running"
-              prepend-icon="mdi-auto-fix"
               @click="propose"
             >
               {{
@@ -569,14 +584,16 @@ function fmtDate(ms: number): string {
                   ? t('aidj.sanitize.repropose', '重新生成规范词表')
                   : t('aidj.sanitize.propose', '生成规范词表')
               }}
-            </v-btn>
+            </KitButton>
             <v-menu v-if="archived.length && !proposing" location="bottom start">
               <template #activator="{ props: menuProps }">
-                <v-btn v-bind="menuProps" variant="text" prepend-icon="mdi-history">
-                  {{ tv('aidj.sanitize.archived', { n: archived.length }, '历史草稿（{n}）') }}
-                </v-btn>
+                <span v-bind="menuProps">
+                  <KitButton variant="ghost" icon="mdi-history">
+                    {{ tv('aidj.sanitize.archived', { n: archived.length }, '历史草稿（{n}）') }}
+                  </KitButton>
+                </span>
               </template>
-              <v-list density="comfortable" class="san-archived">
+              <v-list density="comfortable" class="san-archived kit-popover">
                 <v-list-subheader>{{
                   t('aidj.sanitize.archived_hint', '恢复为当前草稿（当前草稿会先存档）')
                 }}</v-list-subheader>
@@ -588,15 +605,9 @@ function fmtDate(ms: number): string {
                 />
               </v-list>
             </v-menu>
-            <v-btn
-              v-if="proposing"
-              color="error"
-              variant="tonal"
-              prepend-icon="mdi-stop"
-              @click="stopPropose"
-            >
+            <KitButton v-if="proposing" variant="danger" icon="mdi-stop" @click="stopPropose">
               {{ t('aidj.sanitize.stop', '停止') }}
-            </v-btn>
+            </KitButton>
             <span v-if="proposing" class="text-caption text-medium-emphasis">
               {{
                 t(
@@ -625,22 +636,26 @@ function fmtDate(ms: number): string {
               <span class="text-caption text-medium-emphasis">{{ progressText(f) }}</span>
             </div>
           </div>
-        </section>
+        </KitSection>
 
         <!-- 2. 审核 -->
-        <section v-if="draft && draftFields.length" class="san-card pa-4">
-          <div class="text-subtitle-2 mb-1">2 · {{ t('aidj.sanitize.step2', '审核') }}</div>
-          <div class="text-caption text-medium-emphasis mb-3">
-            {{
-              t(
-                'aidj.sanitize.step2_hint',
-                '执行时，每首歌的这些字段都会按映射改写成规范标签，不在词表里的标签不会保留；只有带「未映射」旧标签的歌才交给 SanitizeAgent。点右侧编辑映射、删除或新增规范标签，或写意见让 VocabAgent 重做这个字段。修改自动保存。'
-              )
-            }}
-          </div>
-          <v-tabs v-model="tab" density="comfortable" class="mb-3">
-            <v-tab v-for="f in draftFields" :key="f" :value="f">{{ fieldLabel(f) }}</v-tab>
-          </v-tabs>
+        <KitSection
+          v-if="draft && draftFields.length"
+          variant="card"
+          :title="`2 · ${t('aidj.sanitize.step2', '审核')}`"
+          :hint="
+            t(
+              'aidj.sanitize.step2_hint',
+              '执行时，每首歌的这些字段都会按映射改写成规范标签，不在词表里的标签不会保留；只有带「未映射」旧标签的歌才交给 SanitizeAgent。点右侧编辑映射、删除或新增规范标签，或写意见让 VocabAgent 重做这个字段。修改自动保存。'
+            )
+          "
+        >
+          <KitTabs
+            :model-value="tab"
+            :items="draftFields.map((f) => ({ key: f, label: fieldLabel(f) }))"
+            class="mb-3"
+            @update:model-value="setSanitizeTab"
+          />
 
           <template v-if="fv">
             <div class="text-body-2 mb-2">{{ fieldSummary }}</div>
@@ -657,46 +672,47 @@ function fmtDate(ms: number): string {
               {{ t('aidj.sanitize.canonical', '规范标签') }}
             </div>
             <div class="d-flex flex-wrap align-center ga-2 mb-3">
-              <v-chip
+              <KitChip
                 v-for="c in fv.canonical"
                 :key="c"
+                size="inline"
                 closable
-                variant="tonal"
-                :close-label="t('aidj.sanitize.remove_tag', '删除该规范标签')"
-                @click:close="removeCanonical(c)"
+                @close="removeCanonical(c)"
               >
                 {{ c }}
-              </v-chip>
-              <v-text-field
-                v-model="newTag"
-                :placeholder="t('aidj.sanitize.add_tag', '新增规范标签')"
-                density="compact"
-                variant="outlined"
-                hide-details
-                class="san-add"
-                append-inner-icon="mdi-plus"
-                @click:append-inner="addCanonical"
-                @keydown.enter="addCanonical"
-              />
+              </KitChip>
+              <div class="d-flex align-center ga-1 san-add-wrap">
+                <KitTextField
+                  v-model="newTag"
+                  size="sm"
+                  :placeholder="t('aidj.sanitize.add_tag', '新增规范标签')"
+                  class="san-add"
+                  @keydown.enter="addCanonical"
+                />
+                <KitButton
+                  icon-only
+                  size="sm"
+                  variant="tonal"
+                  icon="mdi-plus"
+                  :title="t('aidj.sanitize.add_tag', '新增规范标签')"
+                  @click="addCanonical"
+                />
+              </div>
             </div>
 
             <div class="d-flex align-center flex-wrap ga-3 mb-2">
-              <v-text-field
+              <KitTextField
                 v-model="search"
+                size="sm"
+                prefix-icon="mdi-magnify"
                 :placeholder="t('aidj.sanitize.search', '搜索标签')"
-                prepend-inner-icon="mdi-magnify"
-                density="compact"
-                variant="outlined"
-                hide-details
                 clearable
                 class="san-search"
               />
-              <v-switch
+              <KitSwitch
                 v-model="onlyChanged"
-                color="primary"
+                size="sm"
                 :label="t('aidj.sanitize.only_changed', '只看有变动的')"
-                hide-details
-                density="compact"
               />
             </div>
 
@@ -714,17 +730,16 @@ function fmtDate(ms: number): string {
                       {{ t('aidj.sanitize.dropped', '删除') }}
                     </span>
                     <span v-for="x in r.targets ?? []" :key="x" class="san-badge">{{ x }}</span>
-                    <v-spacer />
-                    <v-btn
-                      icon
-                      size="small"
-                      variant="text"
+                    <span class="flex-grow-1" />
+                    <KitButton
+                      icon-only
+                      size="sm"
+                      variant="ghost"
+                      icon="mdi-pencil-outline"
                       :title="t('aidj.sanitize.edit', '编辑映射')"
                       :aria-label="`${t('aidj.sanitize.edit', '编辑映射')}: ${r.tag}`"
                       @click="editing = r.tag"
-                    >
-                      <v-icon size="16">mdi-pencil-outline</v-icon>
-                    </v-btn>
+                    />
                   </template>
                   <template v-else>
                     <v-select
@@ -738,23 +753,23 @@ function fmtDate(ms: number): string {
                       hide-details
                       :placeholder="t('aidj.sanitize.dropped', '删除')"
                       class="san-edit"
+                      :menu-props="{ contentClass: 'kit-popover' }"
                       @update:model-value="(v: string[]) => setTargets(r.tag, v)"
                     />
-                    <v-btn
-                      icon
-                      size="small"
-                      variant="text"
+                    <KitButton
+                      icon-only
+                      size="sm"
+                      variant="ghost"
+                      icon="mdi-check"
                       :title="t('aidj.sanitize.done', '完成')"
                       :aria-label="t('aidj.sanitize.done', '完成')"
                       @click="editing = null"
-                    >
-                      <v-icon size="16">mdi-check</v-icon>
-                    </v-btn>
+                    />
                   </template>
                 </div>
               </div>
               <div v-if="filteredRows.length > showLimit" class="d-flex justify-center py-2">
-                <v-btn variant="text" @click="showLimit += 200">
+                <KitButton size="sm" variant="ghost" @click="showLimit += 200">
                   {{
                     tv(
                       'aidj.sanitize.more',
@@ -762,12 +777,12 @@ function fmtDate(ms: number): string {
                       '再显示更多（还有 {n} 个）'
                     )
                   }}
-                </v-btn>
+                </KitButton>
               </div>
             </div>
 
             <div class="d-flex align-end flex-wrap ga-3 mt-4">
-              <v-textarea
+              <KitTextarea
                 v-model="feedback"
                 :label="t('aidj.sanitize.feedback', '对这个字段的意见')"
                 :placeholder="
@@ -776,48 +791,42 @@ function fmtDate(ms: number): string {
                     '例如：合并得再激进一点；不要把 lo-fi 并进 electronic'
                   )
                 "
-                rows="1"
-                auto-grow
-                hide-details
-                density="compact"
-                variant="outlined"
+                :rows="1"
                 class="flex-grow-1 san-feedback"
               />
-              <v-btn
+              <KitButton
                 variant="tonal"
+                icon="mdi-refresh"
                 :loading="redoing"
                 :disabled="!feedback.trim() || running"
-                prepend-icon="mdi-refresh"
                 @click="redoField"
               >
                 {{ t('aidj.sanitize.redo', '按意见重做此字段') }}
-              </v-btn>
+              </KitButton>
             </div>
           </template>
-        </section>
+        </KitSection>
 
         <!-- 3. 执行 -->
-        <section v-if="draft && draftFields.length" class="san-card pa-4">
-          <div class="text-subtitle-2 mb-1">3 · {{ t('aidj.sanitize.step3', '执行') }}</div>
-          <div class="text-caption text-medium-emphasis mb-3">
-            {{
-              t(
-                'aidj.sanitize.step3_hint',
-                '能按映射直接处理的歌由代码完成；其余交给 SanitizeAgent（原始元数据 + 歌词）。结果写入新槽位，在下方切换后才生效。'
-              )
-            }}
-          </div>
+        <KitSection
+          v-if="draft && draftFields.length"
+          variant="card"
+          :title="`3 · ${t('aidj.sanitize.step3', '执行')}`"
+          :hint="
+            t(
+              'aidj.sanitize.step3_hint',
+              '能按映射直接处理的歌由代码完成；其余交给 SanitizeAgent（原始元数据 + 歌词）。结果写入新槽位，在下方切换后才生效。'
+            )
+          "
+        >
           <div class="san-options d-flex flex-column mb-4">
             <div class="san-option d-flex align-center ga-3">
               <span class="text-body-2 flex-grow-1">{{
                 t('aidj.sanitize.fill_unknown', '尝试补全未知语言（信息不足时仍保留 unknown）')
               }}</span>
-              <v-switch
+              <KitSwitch
                 v-model="fillUnknown"
-                color="primary"
-                hide-details
-                density="compact"
-                class="flex-grow-0"
+                size="sm"
                 :aria-label="t('aidj.sanitize.fill_unknown', '尝试补全未知语言')"
                 @update:model-value="est = null"
               />
@@ -826,42 +835,37 @@ function fmtDate(ms: number): string {
               <span class="text-body-2 flex-grow-1">{{
                 t('aidj.sanitize.per_call', 'SanitizeAgent 每次处理几首')
               }}</span>
-              <v-text-field
-                v-model.number="songsPerCall"
-                type="number"
-                min="1"
-                max="20"
-                single-line
-                density="compact"
-                variant="outlined"
-                hide-details
+              <KitTextField
+                :model-value="songsPerCall"
+                numeric
+                size="sm"
                 class="san-percall flex-grow-0"
                 :aria-label="t('aidj.sanitize.per_call', 'SanitizeAgent 每次处理几首')"
+                @update:model-value="onSongsPerCallInput"
               />
             </div>
           </div>
           <div class="d-flex align-center flex-wrap ga-3">
-            <v-btn
+            <KitButton
               variant="tonal"
+              icon="mdi-calculator"
               :loading="estimating"
-              prepend-icon="mdi-calculator"
               @click="doEstimate"
             >
               {{ t('aidj.sanitize.estimate', '预估') }}
-            </v-btn>
-            <v-btn
+            </KitButton>
+            <KitButton
               v-if="!running"
-              color="primary"
-              variant="flat"
+              variant="primary"
+              icon="mdi-play"
               :disabled="!est"
-              prepend-icon="mdi-play"
               @click="start"
             >
               {{ t('aidj.sanitize.start', '开始整理（后台）') }}
-            </v-btn>
-            <v-btn v-else color="error" variant="tonal" prepend-icon="mdi-stop" @click="stop">
+            </KitButton>
+            <KitButton v-else variant="danger" icon="mdi-stop" @click="stop">
               {{ t('aidj.sanitize.stop', '停止') }}
-            </v-btn>
+            </KitButton>
           </div>
 
           <div v-if="est" class="mt-3 d-flex flex-column ga-1">
@@ -902,35 +906,29 @@ function fmtDate(ms: number): string {
                     ? t('aidj.sanitize.finished', '已完成')
                     : t('aidj.sanitize.ended', '已结束')
               }}</span>
-              <v-spacer />
+              <span class="flex-grow-1" />
               <span class="text-caption text-medium-emphasis">{{ task.progress ?? 0 }}%</span>
             </div>
-            <v-progress-linear
-              :model-value="task.progress ?? 0"
+            <KitProgress
+              :value="task.progress ?? 0"
               :indeterminate="running && task.progress == null"
-              color="primary"
-              rounded
-              height="6"
             />
           </div>
-        </section>
+        </KitSection>
 
         <!-- 4. 记录 -->
-        <section class="san-card pa-4">
-          <div class="d-flex align-center ga-2 mb-3">
-            <span class="text-subtitle-2">{{ t('aidj.sanitize.runs', '整理记录') }}</span>
-            <v-spacer />
-            <v-btn
-              icon
-              size="small"
-              variant="text"
+        <KitSection variant="card" :title="t('aidj.sanitize.runs', '整理记录')">
+          <template #actions>
+            <KitButton
+              icon-only
+              size="sm"
+              variant="ghost"
+              icon="mdi-refresh"
               :title="t('aidj.sanitize.refresh', '刷新')"
               :aria-label="t('aidj.sanitize.refresh', '刷新')"
               @click="refreshRuns"
-            >
-              <v-icon size="18">mdi-refresh</v-icon>
-            </v-btn>
-          </div>
+            />
+          </template>
           <div v-if="!runs.length" class="text-caption text-medium-emphasis">
             {{ t('aidj.sanitize.no_runs', '还没有整理记录') }}
           </div>
@@ -975,28 +973,27 @@ function fmtDate(ms: number): string {
               </template>
             </div>
             <div class="d-flex flex-wrap ga-2 mt-2">
-              <v-btn
+              <KitButton
                 v-if="!r.active"
-                color="primary"
                 variant="tonal"
+                icon="mdi-swap-horizontal"
                 :loading="switching === r.id"
-                prepend-icon="mdi-swap-horizontal"
                 @click="switchTo(r, 'sanitized')"
               >
                 {{ t('aidj.sanitize.use', '使用整理后的元数据') }}
-              </v-btn>
-              <v-btn
+              </KitButton>
+              <KitButton
                 v-else
-                variant="tonal"
+                variant="secondary"
+                icon="mdi-undo"
                 :loading="switching === r.id"
-                prepend-icon="mdi-undo"
                 @click="switchTo(r, 'original')"
               >
                 {{ t('aidj.sanitize.revert', '切回之前的元数据') }}
-              </v-btn>
+              </KitButton>
             </div>
           </div>
-        </section>
+        </KitSection>
       </div>
     </div>
   </div>

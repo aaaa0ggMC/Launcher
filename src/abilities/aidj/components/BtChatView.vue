@@ -16,6 +16,7 @@ import {
 } from './workflow-view'
 import UsageBreakdownView from './UsageBreakdown.vue'
 import { mergeUsage, type UsageBreakdown } from '../loop/usage'
+import { KitButton, KitCard, KitChip, KitDivider, KitModal, KitSelect, KitTextarea } from '@ui/kit'
 
 defineOptions({ name: 'AidjBtChatView' })
 
@@ -364,39 +365,30 @@ watch(
     <div class="chat-toolbar d-flex align-center flex-wrap ga-2 px-4 py-3">
       <v-icon size="16" color="primary">mdi-radio-tower</v-icon>
       <span class="text-body-2 font-weight-medium">{{ t('aidj.btchat.title', '持续模式') }}</span>
-      <v-spacer />
-      <v-select
+      <span class="flex-grow-1" />
+      <KitSelect
         v-if="mode === 'dbus'"
+        size="sm"
         :model-value="targetPlayer"
         :items="[
           { title: t('aidj.current_active', '当前激活'), value: '__auto__' },
           ...players.map((p) => ({ title: shortPlayer(p), value: p }))
         ]"
-        density="compact"
-        variant="outlined"
-        hide-details
         class="chat-player-select"
         :placeholder="t('aidj.btchat.target', '发送目标')"
-        @update:model-value="selectTarget"
+        @update:model-value="selectTarget(String($event ?? '__auto__'))"
       />
-      <v-chip v-else density="default" variant="flat" class="chat-player-chip">
-        <v-icon start size="14">mdi-music</v-icon>
-        <span>{{ t('aidj.player_mode.web', '内置播放器') }}</span>
-      </v-chip>
-      <v-chip
-        v-if="thinking"
-        density="default"
-        variant="flat"
-        color="primary"
-        class="thinking-chip"
-      >
+      <KitChip v-else size="input" icon="mdi-music" class="chat-player-chip">
+        {{ t('aidj.player_mode.web', '内置播放器') }}
+      </KitChip>
+      <KitChip v-if="thinking" size="input" tone="primary" class="thinking-chip">
         <v-progress-circular indeterminate size="12" width="2" />
         <span class="ml-1">{{ t('aidj.heading', 'AI DJ') }}</span>
         <span v-if="agentStep" class="ml-1">· {{ agentStep }}</span>
-      </v-chip>
+      </KitChip>
     </div>
 
-    <v-divider />
+    <KitDivider />
 
     <div ref="scrollEl" class="chat-scroll flex-grow-1 overflow-y-auto px-4 py-3">
       <div class="d-flex flex-column ga-3">
@@ -445,17 +437,17 @@ watch(
                     : t('aidj.playlist_title', '推荐歌单')
                 }}
               </span>
-              <v-btn
+              <KitButton
                 v-if="!it.history"
-                variant="text"
-                color="primary"
+                size="sm"
+                variant="ghost"
+                icon="mdi-refresh"
                 @click="resendPlaylist(it.songs ?? [])"
               >
-                <v-icon start>mdi-refresh</v-icon>
                 {{ t('aidj.btchat.resend', '重新发送') }}
-              </v-btn>
+              </KitButton>
             </div>
-            <v-card variant="tonal" rounded="lg" class="playlist-card w-100 mt-1">
+            <KitCard variant="subtle" padding="sm" class="playlist-card w-100 mt-1">
               <div class="song-grid">
                 <div
                   v-for="(song, si) in it.songs"
@@ -472,7 +464,7 @@ watch(
                   <span class="text-body-2 text-truncate" :title="song.name">{{ song.name }}</span>
                 </div>
               </div>
-            </v-card>
+            </KitCard>
           </div>
         </template>
 
@@ -485,10 +477,9 @@ watch(
     <div class="aidj-status-bar">
       <v-tooltip location="top" :open-delay="150">
         <template #activator="{ props: tip }">
-          <v-chip
+          <KitChip
             v-bind="tip"
-            variant="flat"
-            density="default"
+            size="inline"
             class="status-chip"
             :aria-label="t('aidj.chat.title_tokens_total', '累计所有请求的 tokens 总和')"
           >
@@ -496,69 +487,61 @@ watch(
             ><span class="status-value">{{
               formatTokens(liveStatus.usage.prompt + liveStatus.usage.completion)
             }}</span>
-          </v-chip>
+          </KitChip>
         </template>
         <UsageBreakdownView :usage="liveStatus.usage" />
       </v-tooltip>
-      <v-chip
-        variant="flat"
-        density="default"
+      <KitChip
+        size="inline"
         class="status-chip"
         :title="t('aidj.chat.title_context', '单次请求的上下文输入 tokens')"
       >
         <span class="status-label">Context</span
         ><span class="status-value">{{ formatTokens(liveStatus.context) }}</span>
-      </v-chip>
-      <v-chip
-        variant="flat"
-        density="default"
+      </KitChip>
+      <KitChip
+        size="inline"
         class="status-chip"
         :title="t('aidj.chat.title_output_tokens', '单次请求的输出 tokens')"
       >
         <span class="status-label">Completion</span
         ><span class="status-value">{{ formatTokens(liveStatus.completion) }}</span>
-      </v-chip>
-      <v-chip
-        variant="flat"
-        density="default"
+      </KitChip>
+      <KitChip
+        size="inline"
+        interactive
         class="status-chip clickable"
         :title="t('aidj.chat.title_clear_memory', '点击清空已播记忆')"
         @click="memoryConfirm = true"
       >
         <span class="status-label">Memory</span
         ><span class="status-value">{{ chatStatus.memory.toLocaleString() }}</span>
-      </v-chip>
+      </KitChip>
     </div>
 
-    <v-divider />
+    <KitDivider />
 
     <div class="chat-composer d-flex align-end ga-2 px-4 py-4">
-      <v-textarea
+      <KitTextarea
         v-model="inputText"
-        rows="1"
-        :max-rows="3"
-        auto-grow
-        no-resize
+        :rows="1"
+        resize="none"
         :placeholder="t('aidj.btchat.message_placeholder', '输入消息…')"
         :title="
           t('aidj.btchat.input_placeholder', '输入消息，回车发送 (/discard_follows 丢弃后续待播)')
         "
-        hide-details
-        variant="outlined"
         class="chat-input"
         @keydown="onKeydown"
       />
-      <v-btn
-        color="primary"
-        variant="elevated"
+      <KitButton
+        variant="primary"
+        icon="mdi-send"
         :disabled="!inputText.trim()"
         class="flex-shrink-0"
-        density="default"
         @click="send"
       >
-        <v-icon start>mdi-send</v-icon>
         {{ t('aidj.send', '发送') }}
-      </v-btn>
+      </KitButton>
     </div>
 
     <ContextMenu
@@ -571,27 +554,25 @@ watch(
       @revert="doRevert"
     />
 
-    <v-dialog v-model="memoryConfirm" max-width="400">
-      <v-card>
-        <v-card-title class="text-body-1 font-weight-medium">{{
-          t('aidj.clear_memory_title', '清空已播记忆')
-        }}</v-card-title>
-        <v-card-text class="text-body-2">
-          {{
-            t('aidj.btchat.clear_memory_text', '清空后 AI 将不再记住已推荐过的歌曲，可能重复推荐。')
-          }}
-        </v-card-text>
-        <v-card-actions class="px-4 pb-4 pt-0 ga-2">
-          <v-spacer />
-          <v-btn variant="text" @click="memoryConfirm = false">{{
-            t('aidj.cancel', '取消')
-          }}</v-btn>
-          <v-btn variant="tonal" color="primary" @click="clearMemory">{{
-            t('aidj.btchat.confirm_clear', '确认清空')
-          }}</v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+    <KitModal
+      v-model="memoryConfirm"
+      :title="t('aidj.clear_memory_title', '清空已播记忆')"
+      :max-width="400"
+    >
+      <div class="text-body-2">
+        {{
+          t('aidj.btchat.clear_memory_text', '清空后 AI 将不再记住已推荐过的歌曲，可能重复推荐。')
+        }}
+      </div>
+      <template #footer>
+        <KitButton variant="ghost" @click="memoryConfirm = false">{{
+          t('aidj.cancel', '取消')
+        }}</KitButton>
+        <KitButton variant="tonal" @click="clearMemory">{{
+          t('aidj.btchat.confirm_clear', '确认清空')
+        }}</KitButton>
+      </template>
+    </KitModal>
   </div>
 </template>
 
@@ -747,7 +728,7 @@ watch(
   padding: 4px 8px;
 }
 @container bt-chat (max-width: 480px) {
-  .chat-toolbar > .v-spacer {
+  .chat-toolbar > .flex-grow-1 {
     display: none;
   }
   .chat-player-select {
@@ -764,12 +745,9 @@ watch(
   .status-chip {
     max-width: 100%;
   }
-  .chat-composer .v-btn {
+  .chat-composer :deep(.kit-btn) {
     min-width: 48px;
     padding-inline: 12px;
-  }
-  .chat-composer .v-btn :deep(.v-icon--start) {
-    display: none;
   }
 }
 </style>

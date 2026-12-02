@@ -2,6 +2,7 @@
 import { ref, computed, onMounted, onUnmounted, inject, type Ref } from 'vue'
 import { translate, translateTemplate } from '../../../main/ui/i18n'
 import type { MetadataSlotInfo, MetadataSlotEntry } from '../services/metadata-slots'
+import { KitAlert, KitButton, KitChip, KitEmpty, KitModal, KitTextField } from '@ui/kit'
 
 const emit = defineEmits<{
   (e: 'back'): void
@@ -34,16 +35,29 @@ const deleteDialogOpen = ref(false)
 const slotToDelete = ref<MetadataSlotInfo | null>(null)
 const deleteBusy = ref(false)
 
-// Snackbar
+// Toast feedback
 const snackOpen = ref(false)
 const snackText = ref('')
-const snackColor = ref('success')
+const snackColor = ref<'success' | 'error' | 'warning' | 'info'>('success')
+let snackTimer: ReturnType<typeof setTimeout> | null = null
 
-function showSnack(text: string, color = 'success'): void {
+function showSnack(
+  text: string,
+  color: 'success' | 'error' | 'warning' | 'info' = 'success'
+): void {
+  if (snackTimer) clearTimeout(snackTimer)
   snackText.value = text
   snackColor.value = color
   snackOpen.value = true
+  snackTimer = setTimeout(() => {
+    snackOpen.value = false
+    snackTimer = null
+  }, 2200)
 }
+
+onUnmounted(() => {
+  if (snackTimer) clearTimeout(snackTimer)
+})
 
 async function loadSlots(): Promise<void> {
   loading.value = true
@@ -347,51 +361,51 @@ onUnmounted(() => {
     <template v-if="viewMode === 'list'">
       <!-- Header -->
       <div class="slots-head d-flex align-center ga-2 pb-3">
-        <v-btn
-          icon
-          size="small"
-          variant="text"
+        <KitButton
+          icon-only
+          size="sm"
+          variant="ghost"
+          icon="mdi-arrow-left"
           :title="t('aidj.sessions.back', '返回')"
           @click="emit('back')"
-        >
-          <v-icon size="18">mdi-arrow-left</v-icon>
-        </v-btn>
+        />
         <span class="slots-title text-body-2 font-weight-medium">
           {{ t('aidj.slots.title', '元数据槽位 (Metadata Slots)') }}
         </span>
-        <v-chip size="small" color="primary" variant="flat" class="ml-1 active-chip slots-count">
+        <KitChip size="inline" tone="primary" class="ml-1 active-chip slots-count">
           {{
             t('aidj.slots.active_count', '生效: {n} 首').replace('{n}', String(totalActiveSongs))
           }}
-        </v-chip>
-        <v-spacer class="slots-spacer" />
-        <v-btn
+        </KitChip>
+        <span class="slots-spacer flex-grow-1" />
+        <KitButton
+          size="sm"
           variant="tonal"
-          prepend-icon="mdi-plus"
+          icon="mdi-plus"
           class="create-btn"
           @click="createDialogOpen = true"
         >
           {{ t('aidj.slots.create', '新建合集') }}
-        </v-btn>
-        <v-btn
-          icon
-          size="small"
-          variant="text"
+        </KitButton>
+        <KitButton
+          icon-only
+          size="sm"
+          variant="ghost"
+          icon="mdi-refresh"
           :loading="loading"
           class="slots-refresh"
           :title="t('aidj.sessions.refresh', '刷新')"
           @click="loadSlots"
-        >
-          <v-icon size="18">mdi-refresh</v-icon>
-        </v-btn>
+        />
       </div>
 
       <!-- Slots List -->
       <div class="slots-scroll">
-        <v-empty-state
+        <KitEmpty
           v-if="!loading && slots.length === 0"
           icon="mdi-database-outline"
           :title="t('aidj.slots.empty', '暂无元数据槽位')"
+          compact
           class="my-4"
         />
         <div v-else class="d-flex flex-column ga-2 pb-2">
@@ -423,24 +437,18 @@ onUnmounted(() => {
             <div class="slot-info flex-grow-1 min-w-0">
               <div class="d-flex align-center ga-2 flex-wrap">
                 <span class="slot-name text-truncate font-weight-medium">{{ s.name }}</span>
-                <v-chip
-                  v-if="s.isWriteTarget"
-                  size="x-small"
-                  color="success"
-                  variant="flat"
-                  class="tag-chip"
-                >
+                <KitChip v-if="s.isWriteTarget" size="inline" tone="success" class="tag-chip">
                   {{ t('aidj.slots.write_target', '写入目标') }}
-                </v-chip>
-                <v-chip
+                </KitChip>
+                <KitChip
                   v-else-if="s.isBiliDefault"
-                  size="x-small"
-                  color="info"
-                  variant="outlined"
+                  size="inline"
+                  tone="info"
+                  variant="outline"
                   class="tag-chip"
                 >
                   {{ t('aidj.slots.bili_target', 'B站默认') }}
-                </v-chip>
+                </KitChip>
               </div>
               <div class="slot-meta text-caption text-medium-emphasis mt-1">
                 {{
@@ -456,44 +464,43 @@ onUnmounted(() => {
 
             <!-- Actions Group -->
             <div class="slot-actions d-flex align-center ga-1" @click.stop>
-              <v-btn
+              <KitButton
                 v-if="!s.isWriteTarget"
-                variant="text"
-                prepend-icon="mdi-pencil-box-outline"
+                size="sm"
+                variant="ghost"
+                icon="mdi-pencil-box-outline"
                 class="target-btn"
                 @click="handleSetWriteTarget(s, $event)"
               >
                 {{ t('aidj.slots.set_write', '设为写入') }}
-              </v-btn>
-              <v-btn
+              </KitButton>
+              <KitButton
                 v-if="!s.isBiliDefault"
-                variant="text"
-                prepend-icon="mdi-video-box"
+                size="sm"
+                variant="ghost"
+                icon="mdi-video-box"
                 class="target-btn"
                 @click="handleSetBiliDefault(s, $event)"
               >
                 {{ t('aidj.slots.set_bili_default', '设为B站默认') }}
-              </v-btn>
-              <v-btn
-                icon
-                size="small"
-                variant="text"
+              </KitButton>
+              <KitButton
+                icon-only
+                size="sm"
+                variant="ghost"
+                icon="mdi-chevron-right"
                 :title="t('aidj.slots.view_items', '查看条目')"
                 @click="openDetail(s)"
-              >
-                <v-icon size="18">mdi-chevron-right</v-icon>
-              </v-btn>
-              <v-btn
+              />
+              <KitButton
                 v-if="!s.isDefault"
-                icon
-                size="small"
-                variant="text"
-                color="error"
+                icon-only
+                size="sm"
+                variant="ghost"
+                icon="mdi-trash-can-outline"
                 :title="t('aidj.slots.delete', '删除槽位')"
                 @click="openDeleteDialog(s, $event)"
-              >
-                <v-icon size="16">mdi-trash-can-outline</v-icon>
-              </v-btn>
+              />
             </div>
           </div>
         </div>
@@ -504,38 +511,40 @@ onUnmounted(() => {
     <template v-else-if="viewMode === 'detail' && selectedSlot">
       <!-- Detail Head -->
       <div class="slots-head slots-head--detail d-flex align-center ga-2 pb-2">
-        <v-btn
-          icon
-          size="small"
-          variant="text"
+        <KitButton
+          icon-only
+          size="sm"
+          variant="ghost"
+          icon="mdi-arrow-left"
           :title="t('aidj.sessions.back', '返回列表')"
           @click="backToList"
-        >
-          <v-icon size="18">mdi-arrow-left</v-icon>
-        </v-btn>
+        />
         <span class="slots-title text-body-2 font-weight-medium text-truncate">
           {{ selectedSlot.name }}
         </span>
-        <v-chip size="small" variant="flat" color="primary" class="active-chip">
+        <KitChip size="inline" tone="primary" class="active-chip">
           {{ `${selectedSlot.selectedCount} / ${selectedSlot.totalCount} 首` }}
-        </v-chip>
-        <v-spacer />
-        <v-btn variant="text" class="bulk-btn" @click="handleToggleAllEntries(true)">
+        </KitChip>
+        <span class="slots-spacer flex-grow-1" />
+        <KitButton size="sm" variant="ghost" class="bulk-btn" @click="handleToggleAllEntries(true)">
           {{ t('aidj.slots.select_all', '全选') }}
-        </v-btn>
-        <v-btn variant="text" class="bulk-btn" @click="handleToggleAllEntries(false)">
+        </KitButton>
+        <KitButton
+          size="sm"
+          variant="ghost"
+          class="bulk-btn"
+          @click="handleToggleAllEntries(false)"
+        >
           {{ t('aidj.slots.deselect_all', '全不选') }}
-        </v-btn>
+        </KitButton>
       </div>
 
       <!-- Search Filter -->
       <div class="px-1 pb-3">
-        <v-text-field
+        <KitTextField
           v-model="searchFilter"
-          density="compact"
-          variant="outlined"
-          hide-details
-          prepend-inner-icon="mdi-magnify"
+          size="sm"
+          prefix-icon="mdi-magnify"
           :placeholder="t('aidj.slots.search_placeholder', '搜索歌曲名、流派、情绪、乐评…')"
           clearable
         />
@@ -546,10 +555,11 @@ onUnmounted(() => {
         <div v-if="entriesLoading" class="d-flex justify-center py-8">
           <v-progress-circular indeterminate color="primary" size="28" />
         </div>
-        <v-empty-state
+        <KitEmpty
           v-else-if="filteredEntries.length === 0"
           icon="mdi-music-note-off"
           :title="t('aidj.slots.no_entries', '未找到匹配的歌曲条目')"
+          compact
           class="my-4"
         />
         <v-virtual-scroll
@@ -593,24 +603,17 @@ onUnmounted(() => {
                   {{ item.name }}
                 </div>
                 <div class="d-flex align-center ga-1 mt-1 flex-wrap">
-                  <v-chip
-                    v-if="item.metadata.genre"
-                    size="x-small"
-                    variant="tonal"
-                    color="secondary"
-                    class="meta-chip"
-                  >
+                  <KitChip v-if="item.metadata.genre" size="inline" tone="info" class="meta-chip">
                     {{
                       Array.isArray(item.metadata.genre)
                         ? item.metadata.genre.join('/')
                         : item.metadata.genre
                     }}
-                  </v-chip>
-                  <v-chip
+                  </KitChip>
+                  <KitChip
                     v-if="item.metadata.emotion"
-                    size="x-small"
-                    variant="tonal"
-                    color="primary"
+                    size="inline"
+                    tone="primary"
                     class="meta-chip"
                   >
                     {{
@@ -618,7 +621,7 @@ onUnmounted(() => {
                         ? item.metadata.emotion.join('/')
                         : item.metadata.emotion
                     }}
-                  </v-chip>
+                  </KitChip>
                   <span
                     v-if="item.metadata.review"
                     class="text-caption text-medium-emphasis text-truncate flex-grow-1"
@@ -634,83 +637,77 @@ onUnmounted(() => {
     </template>
 
     <!-- Create Slot Dialog -->
-    <v-dialog v-model="createDialogOpen" max-width="400">
-      <v-card class="pa-2">
-        <v-card-title class="text-body-1 font-weight-bold">
-          {{ t('aidj.slots.create_title', '新建元数据集合') }}
-        </v-card-title>
-        <v-card-text class="pt-2">
-          <p class="text-caption text-medium-emphasis pb-3">
-            {{
-              t(
-                'aidj.slots.create_hint',
-                '将在 ~/.config/LinuxCockpit/aidj/metadata/ 目录下创建独立的 .metadata 槽位文件。'
-              )
-            }}
-          </p>
-          <v-text-field
-            v-model="newSlotName"
-            variant="outlined"
-            density="compact"
-            autofocus
-            :placeholder="t('aidj.slots.name_placeholder', '如 AnimeOST / JPop-2024')"
-            hide-details
-            @keyup.enter="handleCreateSlot"
-          />
-        </v-card-text>
-        <v-card-actions class="px-4 pb-4 pt-0 ga-2">
-          <v-spacer />
-          <v-btn variant="text" @click="createDialogOpen = false">
-            {{ t('aidj.cancel', '取消') }}
-          </v-btn>
-          <v-btn color="primary" variant="flat" :loading="createBusy" @click="handleCreateSlot">
-            {{ t('aidj.slots.create_confirm', '创建') }}
-          </v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+    <KitModal
+      v-model="createDialogOpen"
+      :title="t('aidj.slots.create_title', '新建元数据集合')"
+      :max-width="400"
+    >
+      <p class="text-caption text-medium-emphasis pb-3">
+        {{
+          t(
+            'aidj.slots.create_hint',
+            '将在 ~/.config/LinuxCockpit/aidj/metadata/ 目录下创建独立的 .metadata 槽位文件。'
+          )
+        }}
+      </p>
+      <KitTextField
+        v-model="newSlotName"
+        size="sm"
+        autofocus
+        :placeholder="t('aidj.slots.name_placeholder', '如 AnimeOST / JPop-2024')"
+        @keydown.enter="handleCreateSlot"
+      />
+      <template #footer>
+        <KitButton variant="ghost" @click="createDialogOpen = false">
+          {{ t('aidj.cancel', '取消') }}
+        </KitButton>
+        <KitButton variant="primary" :loading="createBusy" @click="handleCreateSlot">
+          {{ t('aidj.slots.create_confirm', '创建') }}
+        </KitButton>
+      </template>
+    </KitModal>
 
     <!-- Safe Delete Confirmation Dialog -->
-    <v-dialog v-model="deleteDialogOpen" max-width="440">
-      <v-card v-if="slotToDelete" class="pa-2">
-        <v-card-title class="text-body-1 font-weight-bold d-flex align-center ga-2 text-error">
-          <v-icon size="20" color="error">mdi-alert-circle-outline</v-icon>
-          {{ t('aidj.slots.delete_dialog_title', '安全删除槽位') }}
-        </v-card-title>
-        <v-card-text class="pt-2">
-          <p class="text-body-2 font-weight-medium pb-2">
-            {{
-              t('aidj.slots.delete_confirm_msg', '确定要删除槽位「{name}」吗？').replace(
-                '{name}',
-                slotToDelete.name
-              )
-            }}
-          </p>
-          <v-alert type="info" variant="tonal" density="compact" class="text-caption mb-1">
-            {{
-              t(
-                'aidj.slots.delete_safety_note',
-                '为防止数据意外丢失，本地物理文件不会被永久擦除，而是自动重命名为 .deleted 备份保存。如需彻底删除可手动前往目录清理。'
-              )
-            }}
-          </v-alert>
-        </v-card-text>
-        <v-card-actions class="px-4 pb-4 pt-2 ga-2">
-          <v-spacer />
-          <v-btn variant="text" :disabled="deleteBusy" @click="deleteDialogOpen = false">
-            {{ t('aidj.cancel', '取消') }}
-          </v-btn>
-          <v-btn color="error" variant="flat" :loading="deleteBusy" @click="confirmDeleteSlot">
-            {{ t('aidj.slots.delete_confirm_btn', '确认删除') }}
-          </v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+    <KitModal
+      v-model="deleteDialogOpen"
+      :title="t('aidj.slots.delete_dialog_title', '安全删除槽位')"
+      icon="mdi-alert-circle-outline"
+      :max-width="440"
+    >
+      <template v-if="slotToDelete">
+        <p class="text-body-2 font-weight-medium pb-2">
+          {{
+            t('aidj.slots.delete_confirm_msg', '确定要删除槽位「{name}」吗？').replace(
+              '{name}',
+              slotToDelete.name
+            )
+          }}
+        </p>
+        <KitAlert tone="info" class="mb-1">
+          {{
+            t(
+              'aidj.slots.delete_safety_note',
+              '为防止数据意外丢失，本地物理文件不会被永久擦除，而是自动重命名为 .deleted 备份保存。如需彻底删除可手动前往目录清理。'
+            )
+          }}
+        </KitAlert>
+      </template>
+      <template #footer>
+        <KitButton variant="ghost" :disabled="deleteBusy" @click="deleteDialogOpen = false">
+          {{ t('aidj.cancel', '取消') }}
+        </KitButton>
+        <KitButton variant="danger" :loading="deleteBusy" @click="confirmDeleteSlot">
+          {{ t('aidj.slots.delete_confirm_btn', '确认删除') }}
+        </KitButton>
+      </template>
+    </KitModal>
 
-    <!-- Snackbar -->
-    <v-snackbar v-model="snackOpen" :color="snackColor" location="top" timeout="2000">
-      {{ snackText }}
-    </v-snackbar>
+    <!-- Toast -->
+    <Teleport to="body">
+      <div v-if="snackOpen" class="slots-toast kit-surface" :data-tone="snackColor">
+        {{ snackText }}
+      </div>
+    </Teleport>
   </div>
 </template>
 
@@ -904,5 +901,26 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   padding: 2px;
+}
+
+.slots-toast {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9500;
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  box-shadow: var(--kit-shadow-md);
+}
+
+.slots-toast[data-tone='error'] {
+  color: rgb(var(--v-theme-error));
+}
+
+.slots-toast[data-tone='warning'] {
+  color: rgb(var(--v-theme-warning));
 }
 </style>
