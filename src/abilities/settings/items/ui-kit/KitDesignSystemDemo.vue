@@ -88,16 +88,21 @@ const radii = [
 
     <div class="ds-split">
       <div class="ds-group">
-        <KitTitle level="sub">字号阶（Typography）</KitTitle>
+        <KitTitle level="sub">三级字号阶（Typography）</KitTitle>
         <div class="ds-type-list">
-          <KitTitle level="page">页面标题 · Page Title</KitTitle>
-          <KitTitle>分区标题 · Section Title</KitTitle>
-          <KitTitle level="sub">次级标题 · Sub Title</KitTitle>
-          <KitProse>正文段落：清晰可读的行高 1.6，适配中英文混排与长文折行。</KitProse>
-          <div class="ds-inline-row">
-            <KitCaption>辅助说明 · Caption 12px</KitCaption>
-            <KitCodeInline>--kit-radius-md</KitCodeInline>
+          <div class="ds-type-row">
+            <KitTitle>标题 · Title</KitTitle>
+            <KitCodeInline>16px / 600</KitCodeInline>
           </div>
+          <div class="ds-type-row">
+            <KitProse>正文 · Body（主体文本与表单控件默认字号）</KitProse>
+            <KitCodeInline>14px / 400</KitCodeInline>
+          </div>
+          <div class="ds-type-row">
+            <KitCaption>辅助 · Caption（次要说明、标签与提示）</KitCaption>
+            <KitCodeInline>12px / 400</KitCodeInline>
+          </div>
+          <KitCaption>标准提供以上三级；特殊大号展示字由各能力按需自由扩展。</KitCaption>
         </div>
       </div>
 
@@ -157,14 +162,15 @@ const radii = [
 .ds-type-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
-.ds-inline-row {
+.ds-type-row {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px 12px;
 }
 
 .ds-radii {

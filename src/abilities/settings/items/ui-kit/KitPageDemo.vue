@@ -47,7 +47,7 @@ function setMode(v: string | number): void {
       />
     </div>
 
-    <div class="pg-frame">
+    <div class="pg-frame" :class="{ 'pg-frame--doc': mode === 'document' }">
       <KitPage :mode="mode" :max-width="0" class="pg-inner">
         <KitSection
           variant="card"
@@ -93,7 +93,8 @@ function setMode(v: string | number): void {
 }
 
 .pg-frame {
-  height: 290px;
+  position: relative;
+  height: 300px;
   border-radius: var(--kit-radius-md);
   border: 1px solid var(--kit-border);
   background: rgba(var(--v-theme-on-surface), 0.02);
@@ -102,7 +103,13 @@ function setMode(v: string | number): void {
   flex-direction: column;
 }
 
+.pg-frame--doc {
+  overflow-y: auto;
+}
+
 .pg-inner {
-  height: 100%;
+  gap: 10px;
+  padding: 10px;
+  box-sizing: border-box;
 }
 </style>

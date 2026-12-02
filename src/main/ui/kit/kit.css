@@ -35,13 +35,18 @@
   --kit-h-md: 38px;
   --kit-h-lg: 44px;
 
-  /* ── 字号阶 ── */
-  --kit-text-xs: 0.75rem;
+  /* ── 核心三级字号阶（标题 / 正文 / 辅助，特殊展示字号由各能力按需扩展） ── */
+  --kit-text-title: 1rem;
+  --kit-text-body: 0.875rem;
+  --kit-text-caption: 0.75rem;
+
+  /* 兼容别名（映射到核心三级） */
+  --kit-text-xs: var(--kit-text-caption);
   --kit-text-sm: 0.8125rem;
-  --kit-text-base: 0.875rem;
-  --kit-text-md: 0.9375rem;
-  --kit-text-lg: 1.0625rem;
-  --kit-text-xl: 1.25rem;
+  --kit-text-base: var(--kit-text-body);
+  --kit-text-md: var(--kit-text-title);
+  --kit-text-lg: var(--kit-text-title);
+  --kit-text-xl: 1.1875rem;
 
   /* ── 表面与边框回落值（useKitSurface 运行时会按全局配置覆盖） ── */
   --kit-glass-alpha: 1;
