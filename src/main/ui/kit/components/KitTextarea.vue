@@ -3,7 +3,7 @@
  * KitTextarea —— 统一多行文本输入框。
  * 与 KitTextField 100% 共享同一凹槽表面、圆角、边框与焦点环规范。
  */
-import { computed, ref, useAttrs } from 'vue'
+import { computed, ref, useAttrs, type StyleValue } from 'vue'
 import { useKitSurface } from '../composables/useKitSurface'
 
 defineOptions({ inheritAttrs: false })
@@ -33,6 +33,9 @@ useKitSurface()
 
 const el = ref<HTMLTextAreaElement | null>(null)
 const errorText = computed(() => (typeof props.error === 'string' ? props.error : ''))
+const textareaAttrs = computed(() =>
+  Object.fromEntries(Object.entries(attrs).filter(([k]) => k !== 'class' && k !== 'style'))
+)
 
 function onInput(ev: Event): void {
   emit('update:modelValue', (ev.target as HTMLTextAreaElement).value)
@@ -45,7 +48,7 @@ defineExpose({
 </script>
 
 <template>
-  <div class="kit-ta-wrap">
+  <div class="kit-ta-wrap" :class="attrs.class" :style="attrs.style as StyleValue">
     <label v-if="label" class="kit-ta__label">{{ label }}</label>
     <textarea
       ref="el"
@@ -62,7 +65,7 @@ defineExpose({
       :disabled="disabled"
       :readonly="readonly"
       :aria-invalid="Boolean(error) || undefined"
-      v-bind="attrs"
+      v-bind="textareaAttrs"
       @input="onInput"
     />
     <span v-if="errorText" class="kit-ta__error">{{ errorText }}</span>

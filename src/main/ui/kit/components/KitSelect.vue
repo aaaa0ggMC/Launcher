@@ -6,7 +6,7 @@
  * 浮层菜单通过 Teleport + useAnchor 精准定位，支持键盘导航（↑/↓/Enter/Esc）、
  * 截断揭示（KitTruncated）与 Vuetify items / item-title / item-value 写法兼容。
  */
-import { computed, nextTick, onBeforeUnmount, ref, useAttrs, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, useAttrs, watch, type StyleValue } from 'vue'
 import { mapSelectOptions, type SelectOption } from '../composables/select-options'
 import { useAnchor } from '../composables/useAnchor'
 import { useKitSurface } from '../composables/useKitSurface'
@@ -143,7 +143,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="kit-select-wrap" :style="rootStyle">
+  <div class="kit-select-wrap" :class="attrs.class" :style="[rootStyle, attrs.style as StyleValue]">
     <label v-if="label" class="kit-select__label">{{ label }}</label>
     <button
       ref="triggerEl"

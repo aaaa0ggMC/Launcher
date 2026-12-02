@@ -5,7 +5,7 @@
  * 彻底统一视觉：sm / inline (32px)、md / input (38px)、lg (44px) 共用同一套圆角凹槽表面、
  * 边框、聚焦环与字体，不再出现 inline 裸下划线与 input Vuetify 大框的割裂。
  */
-import { computed, ref, useAttrs } from 'vue'
+import { computed, ref, useAttrs, type StyleValue } from 'vue'
 import { useKitSurface } from '../composables/useKitSurface'
 import { resolveDensity, useKitDensity } from '../layout/density'
 import type { KitAlign } from '../layout/align'
@@ -54,6 +54,10 @@ const rootStyle = computed(() => ({
   '--kit-field-align': props.align ?? 'center'
 }))
 
+const inputAttrs = computed(() =>
+  Object.fromEntries(Object.entries(attrs).filter(([k]) => k !== 'class' && k !== 'style'))
+)
+
 const errorText = computed(() => (typeof props.error === 'string' ? props.error : ''))
 
 function onInput(ev: Event): void {
@@ -74,7 +78,7 @@ defineExpose({
 </script>
 
 <template>
-  <div class="kit-field-wrap" :style="rootStyle">
+  <div class="kit-field-wrap" :class="attrs.class" :style="[rootStyle, attrs.style as StyleValue]">
     <label v-if="label" class="kit-field__label">{{ label }}</label>
     <div
       class="kit-control kit-field"
@@ -102,7 +106,7 @@ defineExpose({
         :disabled="disabled"
         :readonly="readonly"
         :aria-invalid="Boolean(error) || undefined"
-        v-bind="attrs"
+        v-bind="inputAttrs"
         @input="onInput"
       />
       <span v-if="suffix" class="kit-field__suffix">{{ suffix }}</span>

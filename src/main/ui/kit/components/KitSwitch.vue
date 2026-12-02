@@ -4,7 +4,7 @@
  *
  * 干净的胶囊轨道 + 平滑滑块 + 焦点环，彻底脱离 Vuetify 内部布局与多余底线。
  */
-import { computed, useAttrs } from 'vue'
+import { computed, useAttrs, type StyleValue } from 'vue'
 import { useKitSurface } from '../composables/useKitSurface'
 import { resolveDensity, useKitDensity } from '../layout/density'
 import type { KitAlign } from '../layout/align'
@@ -35,6 +35,10 @@ const rootStyle = computed(() => ({
   '--kit-field-align': props.align ?? 'center'
 }))
 
+const switchAttrs = computed(() =>
+  Object.fromEntries(Object.entries(attrs).filter(([k]) => k !== 'class' && k !== 'style'))
+)
+
 function toggle(): void {
   if (props.disabled) return
   emit('update:modelValue', !checked.value)
@@ -46,9 +50,10 @@ function toggle(): void {
     class="kit-control kit-switch-wrap"
     :class="[
       `kit-switch-wrap--${sizeClass}`,
-      sizeClass === 'sm' ? 'kit-control--inline' : undefined
+      sizeClass === 'sm' ? 'kit-control--inline' : undefined,
+      attrs.class
     ]"
-    :style="rootStyle"
+    :style="[rootStyle, attrs.style as StyleValue]"
   >
     <button
       type="button"
@@ -64,7 +69,7 @@ function toggle(): void {
       :aria-checked="checked"
       :aria-label="(attrs['aria-label'] as string) ?? label ?? undefined"
       :disabled="disabled"
-      v-bind="attrs"
+      v-bind="switchAttrs"
       @click="toggle"
     >
       <span class="kit-switch__thumb" />

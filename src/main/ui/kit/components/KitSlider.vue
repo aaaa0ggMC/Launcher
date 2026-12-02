@@ -6,7 +6,7 @@
  * 支持指针拖拽、点击跳转、键盘方向键、可选 thumbLabel 实时气泡与刻度，
  * 完整支持 v-model 与 @end（拖拽松手 / 键盘调节后触发），绝无多余底线。
  */
-import { computed, ref, useAttrs } from 'vue'
+import { computed, ref, useAttrs, type StyleValue } from 'vue'
 import { useKitSurface } from '../composables/useKitSurface'
 import { resolveDensity, useKitDensity } from '../layout/density'
 import type { KitAlign } from '../layout/align'
@@ -158,9 +158,10 @@ function onKeydown(ev: KeyboardEvent): void {
         'kit-control--fill': fill,
         'kit-slider--dragging': dragging,
         'kit-slider--disabled': disabled
-      }
+      },
+      attrs.class
     ]"
-    :style="rootStyle"
+    :style="[rootStyle, attrs.style as StyleValue]"
   >
     <div
       ref="trackEl"
