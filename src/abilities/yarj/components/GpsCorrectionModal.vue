@@ -6,6 +6,7 @@ import type { Ref } from 'vue'
 import { translate } from '@ui/i18n'
 import type { YarjConfig } from '../types'
 import { useYarjCompact } from '../composables/useYarjCompact'
+import { KitButton, KitCard, KitChip, KitModal, KitSelect, KitSlider } from '@ui/kit'
 
 const compact = useYarjCompact()
 
@@ -109,208 +110,152 @@ async function clearCorrection(): Promise<void> {
 </script>
 
 <template>
-  <v-dialog
+  <KitModal
     :model-value="modelValue"
-    :fullscreen="compact"
-    max-width="640"
-    scrollable
+    :title="t('yarj.build.gpsCorrectionTitle', 'GPS 漂移时空速度纠正')"
+    :subtitle="
+      t('yarj.build.gpsCorrectionSubtitle', '通过地区时序与移动速度合理性分析纠正异常漂移')
+    "
+    icon="mdi-auto-fix"
+    :max-width="compact ? undefined : 640"
     @update:model-value="emit('update:modelValue', $event)"
   >
-    <v-card class="rounded-xl border">
-      <!-- 头部 -->
-      <v-card-title class="d-flex align-center justify-space-between px-6 py-4 border-b">
-        <div class="d-flex align-center ga-3">
-          <v-icon color="primary" size="26">mdi-auto-fix</v-icon>
-          <div>
-            <div class="text-subtitle-1 font-weight-bold">
-              {{ t('yarj.build.gpsCorrectionTitle', 'GPS 漂移时空速度纠正') }}
-            </div>
-            <div class="text-caption on-surface-variant">
-              {{
-                t(
-                  'yarj.build.gpsCorrectionSubtitle',
-                  '通过地区时序与移动速度合理性分析纠正异常漂移'
-                )
-              }}
-            </div>
+    <div class="d-flex flex-column ga-5">
+      <!-- 核心说明与当前状态卡片 -->
+      <KitCard variant="subtle" padding="md">
+        <div class="d-flex align-center justify-space-between mb-2">
+          <div class="text-caption font-weight-bold text-primary d-flex align-center ga-1">
+            <v-icon size="16">mdi-information-outline</v-icon>
+            <span>{{ t('yarj.build.algoDescTitle', '分析与纠正原理') }}</span>
           </div>
+          <KitChip size="inline" :tone="correctedCount > 0 ? 'primary' : 'neutral'">
+            {{ t('yarj.build.currentCorrectedCount', '已纠正照片') }}: {{ correctedCount }}
+          </KitChip>
         </div>
-        <v-btn
-          icon="mdi-close"
-          variant="text"
-          size="small"
-          @click="emit('update:modelValue', false)"
+        <div class="text-caption on-surface-variant line-height-relaxed">
+          {{
+            t(
+              'yarj.build.algoDescContent',
+              '照片按时间轴排列，通过测算相邻照片的大圆位移与用时算出时速。若瞬间速度超出合理上限（如漂移至另一国家），系统判定为离群跳点并通过前后基准点进行时间插值平滑修复。修复写入独立字段，不覆盖数据库原始记录。'
+            )
+          }}
+        </div>
+        <div class="mt-2 text-caption font-weight-medium text-primary font-mono">
+          {{
+            t(
+              'yarj.build.priorityHint',
+              'Map 读取优先级：corrected_gps > guess_gps > gps_in_db > exif'
+            )
+          }}
+        </div>
+      </KitCard>
+
+      <!-- 目录筛选 -->
+      <div v-if="config?.galleryRoots && config.galleryRoots.length > 1">
+        <KitSelect
+          :model-value="selectedRoot"
+          :items="[
+            { title: t('yarj.build.allRoots', '全部图库目录'), value: '' },
+            ...config.galleryRoots.map((r) => ({ title: r.path, value: r.path }))
+          ]"
+          size="sm"
+          :label="t('yarj.build.targetRootLabel', '目标图库目录')"
+          @update:model-value="selectedRoot = String($event ?? '')"
         />
-      </v-card-title>
+      </div>
 
-      <!-- 内容区 -->
-      <v-card-text class="px-6 py-5 d-flex flex-column ga-5" style="max-height: 540px">
-        <!-- 核心说明与当前状态卡片 -->
-        <div class="pa-4 rounded-lg bg-surface-variant-opacity border">
-          <div class="d-flex align-center justify-space-between mb-2">
-            <div class="text-caption font-weight-bold text-primary d-flex align-center ga-1">
-              <v-icon size="16">mdi-information-outline</v-icon>
-              <span>{{ t('yarj.build.algoDescTitle', '分析与纠正原理') }}</span>
-            </div>
-            <v-chip
-              size="small"
-              :color="correctedCount > 0 ? 'secondary' : 'default'"
-              variant="tonal"
-            >
-              {{ t('yarj.build.currentCorrectedCount', '已纠正照片') }}: {{ correctedCount }}
-            </v-chip>
-          </div>
-          <div class="text-caption on-surface-variant line-height-relaxed">
-            {{
-              t(
-                'yarj.build.algoDescContent',
-                '照片按时间轴排列，通过测算相邻照片的大圆位移与用时算出时速。若瞬间速度超出合理上限（如漂移至另一国家），系统判定为离群跳点并通过前后基准点进行时间插值平滑修复。修复写入独立字段，不覆盖数据库原始记录。'
-              )
-            }}
-          </div>
-          <div class="mt-2 text-caption font-weight-medium text-primary font-mono">
-            {{
-              t(
-                'yarj.build.priorityHint',
-                'Map 读取优先级：corrected_gps > guess_gps > gps_in_db > exif'
-              )
-            }}
-          </div>
+      <!-- 速度上限预设与自定义滑块 -->
+      <div>
+        <div class="d-flex align-center justify-space-between mb-2">
+          <span class="text-caption font-weight-bold">
+            {{ t('yarj.build.maxSpeedLabel', '最大合理移动时速 (km/h)') }}
+          </span>
+          <span class="text-caption font-mono font-weight-bold text-primary">
+            {{ maxSpeedKmh }} km/h
+          </span>
         </div>
-
-        <!-- 目录筛选 -->
-        <div v-if="config?.galleryRoots && config.galleryRoots.length > 1">
-          <div class="text-caption font-weight-bold mb-2">
-            {{ t('yarj.build.targetRootLabel', '目标图库目录') }}
-          </div>
-          <v-select
-            v-model="selectedRoot"
-            :items="[
-              { title: t('yarj.build.allRoots', '全部图库目录'), value: '' },
-              ...config.galleryRoots.map((r) => ({ title: r.path, value: r.path }))
-            ]"
-            density="compact"
-            variant="outlined"
-            hide-details
-          />
+        <div class="d-flex ga-2 mb-3 flex-wrap">
+          <KitChip
+            v-for="p in speedPresets"
+            :key="p.value"
+            size="inline"
+            interactive
+            :active="maxSpeedKmh === p.value"
+            :tone="maxSpeedKmh === p.value ? 'primary' : 'neutral'"
+            :variant="maxSpeedKmh === p.value ? 'soft' : 'outline'"
+            @click="maxSpeedKmh = p.value"
+          >
+            {{ p.label }}
+          </KitChip>
         </div>
+        <KitSlider v-model="maxSpeedKmh" size="sm" :min="60" :max="1500" :step="20" />
+      </div>
 
-        <!-- 速度上限预设与自定义滑块 -->
-        <div>
-          <div class="d-flex align-center justify-space-between mb-2">
-            <span class="text-caption font-weight-bold">
-              {{ t('yarj.build.maxSpeedLabel', '最大合理移动时速 (km/h)') }}
-            </span>
-            <span class="text-caption font-mono font-weight-bold text-primary">
-              {{ maxSpeedKmh }} km/h
-            </span>
-          </div>
-          <div class="d-flex ga-2 mb-3 flex-wrap">
-            <v-chip
-              v-for="p in speedPresets"
-              :key="p.value"
-              size="small"
-              :variant="maxSpeedKmh === p.value ? 'flat' : 'outlined'"
-              :color="maxSpeedKmh === p.value ? 'primary' : undefined"
-              class="cursor-pointer"
-              @click="maxSpeedKmh = p.value"
-            >
-              {{ p.label }}
-            </v-chip>
-          </div>
-          <v-slider
-            v-model="maxSpeedKmh"
-            :min="60"
-            :max="1500"
-            :step="20"
-            color="primary"
-            hide-details
-          />
+      <!-- 最小漂移判定距离 (km) -->
+      <div>
+        <div class="d-flex align-center justify-space-between mb-1">
+          <span class="text-caption font-weight-bold">
+            {{ t('yarj.build.minDriftLabel', '最小漂移判定距离 (km)') }}
+          </span>
+          <span class="text-caption font-mono font-weight-bold text-primary">
+            {{ minDriftKm }} km
+          </span>
         </div>
-
-        <!-- 最小漂移判定距离 (km) -->
-        <div>
-          <div class="d-flex align-center justify-space-between mb-1">
-            <span class="text-caption font-weight-bold">
-              {{ t('yarj.build.minDriftLabel', '最小漂移判定距离 (km)') }}
-            </span>
-            <span class="text-caption font-mono font-weight-bold text-primary">
-              {{ minDriftKm }} km
-            </span>
-          </div>
-          <div class="text-caption on-surface-variant mb-2">
-            {{
-              t(
-                'yarj.build.minDriftHint',
-                '仅对位移偏差超过该距离的跳点执行纠正，避免误伤同城正常走动'
-              )
-            }}
-          </div>
-          <v-slider
-            v-model="minDriftKm"
-            :min="20"
-            :max="500"
-            :step="10"
-            color="primary"
-            hide-details
-          />
+        <div class="text-caption on-surface-variant mb-2">
+          {{
+            t(
+              'yarj.build.minDriftHint',
+              '仅对位移偏差超过该距离的跳点执行纠正，避免误伤同城正常走动'
+            )
+          }}
         </div>
+        <KitSlider v-model="minDriftKm" size="sm" :min="20" :max="500" :step="10" />
+      </div>
 
-        <!-- 时间窗口 (小时) -->
-        <div>
-          <div class="d-flex align-center justify-space-between mb-1">
-            <span class="text-caption font-weight-bold">
-              {{ t('yarj.build.timeGapLabel', '漂移参考时间窗口 (小时)') }}
-            </span>
-            <span class="text-caption font-mono font-weight-bold text-primary">
-              {{ maxTimeGapHours }} h
-            </span>
-          </div>
-          <div class="text-caption on-surface-variant mb-2">
-            {{ t('yarj.build.timeGapHint', '基准点与漂移点之间的最大时间跨度') }}
-          </div>
-          <v-slider
-            v-model="maxTimeGapHours"
-            :min="2"
-            :max="72"
-            :step="2"
-            color="primary"
-            hide-details
-          />
+      <!-- 时间窗口 (小时) -->
+      <div>
+        <div class="d-flex align-center justify-space-between mb-1">
+          <span class="text-caption font-weight-bold">
+            {{ t('yarj.build.timeGapLabel', '漂移参考时间窗口 (小时)') }}
+          </span>
+          <span class="text-caption font-mono font-weight-bold text-primary">
+            {{ maxTimeGapHours }} h
+          </span>
         </div>
-      </v-card-text>
+        <div class="text-caption on-surface-variant mb-2">
+          {{ t('yarj.build.timeGapHint', '基准点与漂移点之间的最大时间跨度') }}
+        </div>
+        <KitSlider v-model="maxTimeGapHours" size="sm" :min="2" :max="72" :step="2" />
+      </div>
+    </div>
 
-      <v-divider />
-
-      <!-- 操作底部栏 -->
-      <v-card-actions class="px-6 py-4 d-flex align-center justify-space-between">
-        <v-btn
-          variant="tonal"
-          color="error"
-          prepend-icon="mdi-undo-variant"
+    <template #footer>
+      <div class="d-flex align-center justify-space-between flex-wrap ga-2 w-100">
+        <KitButton
+          variant="danger"
+          icon="mdi-undo-variant"
           :disabled="correctedCount === 0 || runningBt"
           @click="clearCorrection"
         >
           {{ t('yarj.build.clearBtn', '取消/重置所有纠正') }}
-        </v-btn>
+        </KitButton>
 
         <div class="d-flex align-center ga-2">
-          <v-btn variant="text" @click="emit('update:modelValue', false)">
+          <KitButton variant="ghost" @click="emit('update:modelValue', false)">
             {{ t('yarj.drawer.cancel', '取消') }}
-          </v-btn>
-          <v-btn
-            variant="flat"
-            color="primary"
-            prepend-icon="mdi-play"
+          </KitButton>
+          <KitButton
+            variant="primary"
+            icon="mdi-play"
             :loading="runningBt"
             @click="startCorrection"
           >
             {{ t('yarj.build.startBtn', '启动后台纠正任务') }}
-          </v-btn>
+          </KitButton>
         </div>
-      </v-card-actions>
-    </v-card>
-  </v-dialog>
+      </div>
+    </template>
+  </KitModal>
 </template>
 
 <style scoped>

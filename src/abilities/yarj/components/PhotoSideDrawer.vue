@@ -4,6 +4,7 @@ defineOptions({ name: 'cockpit-yarj-photo-drawer' })
 import { ref, computed, inject, watch, nextTick } from 'vue'
 import type { Ref } from 'vue'
 import { translate } from '@ui/i18n'
+import { KitButton, KitDivider, KitSwitch, KitTextField, useKitSurface } from '@ui/kit'
 import type { Photo, GuessedGps } from '../types'
 import { filterPhotosWithQuery } from '../search-parser'
 import SearchHelpDialog from './SearchHelpDialog.vue'
@@ -33,6 +34,7 @@ const emit = defineEmits<{
 const uiLang = inject('cockpit:lang', ref('zh')) as Ref<string>
 const t = (key: string, fallback?: string): string => translate(uiLang.value, key, fallback)
 const compact = useYarjCompact()
+useKitSurface()
 const swipe = useSwipeDismiss(
   computed(() => props.open),
   () => emit('close')
@@ -159,14 +161,14 @@ function formatCoords(coords: [number, number] | null): string {
     <div
       v-if="open"
       v-privacy="'yarj.location'"
-      class="yarj-photo-drawer"
+      class="yarj-photo-drawer kit-popover"
       :class="{ 'is-compact': compact }"
       :style="swipe.style.value"
       v-on="swipe.handlers"
       @click.capture="swipe.onClickCapture"
     >
       <!-- 抽屉顶部栏 -->
-      <div class="drawer-header d-flex align-center justify-space-between px-4 py-3">
+      <div class="drawer-header kit-surface d-flex align-center justify-space-between px-4 py-3">
         <div class="d-flex align-center ga-3 min-w-0 flex-grow-1 mr-2">
           <v-icon size="22" color="primary">mdi-image-multiple</v-icon>
           <div class="min-w-0 flex-grow-1">
@@ -182,92 +184,82 @@ function formatCoords(coords: [number, number] | null): string {
         </div>
 
         <div class="d-flex align-center ga-1 flex-shrink-0">
-          <v-btn
-            v-if="photos.length > 0"
-            icon
-            size="small"
-            variant="text"
-            color="primary"
-            class="mr-1"
-            :title="
-              selectedCount > 0
-                ? t(
-                    'yarj.drawer.relocateSelectedHint',
-                    `平移所选 ${selectedCount} 张照片位置`
-                  ).replace('{n}', String(selectedCount))
-                : t(
-                    'yarj.drawer.relocateGroupHint',
-                    '整体平移这组照片的 GPS 定位（保留各照片相对间距）'
-                  )
-            "
-            @click="triggerRelocate"
-          >
-            <v-badge v-if="selectedCount > 0" :content="selectedCount" color="primary" floating>
-              <v-icon size="20">mdi-map-marker-distance</v-icon>
-            </v-badge>
-            <v-icon v-else size="20">mdi-map-marker-distance</v-icon>
-          </v-btn>
-          <v-btn
+          <div v-if="photos.length > 0" class="relocate-btn-wrap mr-1">
+            <KitButton
+              icon-only
+              size="sm"
+              variant="ghost"
+              icon="mdi-map-marker-distance"
+              :title="
+                selectedCount > 0
+                  ? t(
+                      'yarj.drawer.relocateSelectedHint',
+                      `平移所选 ${selectedCount} 张照片位置`
+                    ).replace('{n}', String(selectedCount))
+                  : t(
+                      'yarj.drawer.relocateGroupHint',
+                      '整体平移这组照片的 GPS 定位（保留各照片相对间距）'
+                    )
+              "
+              @click="triggerRelocate"
+            />
+            <span v-if="selectedCount > 0" class="relocate-badge">{{ selectedCount }}</span>
+          </div>
+          <KitButton
             v-if="photos.length > 0 && compact"
-            icon
-            size="small"
+            icon-only
+            size="sm"
             variant="tonal"
-            color="primary"
+            icon="mdi-compass-outline"
             class="mr-1"
             :title="t('yarj.exploration.title', '我的探索')"
             @click="emit('explore', filteredPhotos.length ? filteredPhotos : photos)"
-          >
-            <v-icon size="18">mdi-compass-outline</v-icon>
-          </v-btn>
-          <v-btn
+          />
+          <KitButton
             v-else-if="photos.length > 0"
             variant="tonal"
-            color="primary"
+            icon="mdi-compass-outline"
             class="mr-1"
-            prepend-icon="mdi-compass-outline"
             :title="t('yarj.drawer.exploreHint', '以当前照片开启旅途探索回放')"
             @click="emit('explore', filteredPhotos.length ? filteredPhotos : photos)"
           >
             {{ t('yarj.exploration.title', '我的探索') }}
-          </v-btn>
-          <v-btn
-            icon
-            size="small"
-            variant="text"
+          </KitButton>
+          <KitButton
+            icon-only
+            size="sm"
+            variant="ghost"
+            icon="mdi-close"
             class="close-btn"
             :title="t('yarj.drawer.close', '关闭')"
             @click="emit('close')"
-          >
-            <v-icon size="20">mdi-close</v-icon>
-          </v-btn>
+          />
         </div>
       </div>
 
-      <v-divider />
+      <KitDivider />
 
       <!-- 照片列表卡片流（过滤搜索框嵌入此文档流最顶部，随内容滚动，不占固定视口高度） -->
       <div ref="drawerBodyRef" class="drawer-body px-4 py-4" @scroll.passive="handleScroll">
         <div v-if="photos.length > 0" class="mb-4 d-flex align-center ga-2">
-          <v-text-field
+          <KitTextField
             v-model="filterQuery"
+            size="sm"
+            clearable
+            prefix-icon="mdi-filter-variant"
+            class="flex-grow-1"
             :placeholder="
               t('yarj.drawer.filterPlaceholder', '过滤当前列表照片（文件名、标签、:guess_gps…）')
             "
-            density="compact"
-            variant="outlined"
-            hide-details
-            clearable
-            prepend-inner-icon="mdi-filter-variant"
           />
-          <v-btn
-            icon
-            size="small"
-            variant="text"
+          <KitButton
+            icon-only
+            size="sm"
+            variant="ghost"
+            icon="mdi-help-circle-outline"
             :title="t('yarj.search.helpBtn', '高级搜索语法指南 (SEARCH.md)')"
             @click="searchHelpOpen = true"
-          >
-            <v-icon size="18">mdi-help-circle-outline</v-icon>
-          </v-btn>
+          />
         </div>
 
         <div v-if="!photos.length" class="text-caption on-surface-variant text-center py-10">
@@ -300,26 +292,26 @@ function formatCoords(coords: [number, number] | null): string {
 
         <!-- 滑动加载更多提示与操作 -->
         <div v-if="hasMore" class="d-flex flex-column align-center py-4 ga-2">
-          <v-btn variant="tonal" color="primary" prepend-icon="mdi-arrow-down" @click="loadMore">
+          <KitButton variant="tonal" icon="mdi-arrow-down" @click="loadMore">
             {{
               t('yarj.drawer.loadMore', '加载更多照片 ({current}/{total})')
                 .replace('{current}', String(displayedPhotos.length))
                 .replace('{total}', String(filteredPhotos.length))
             }}
-          </v-btn>
+          </KitButton>
         </div>
       </div>
 
       <!-- 抽屉底部多选控制底栏 -->
-      <v-divider />
-      <div class="drawer-footer px-4 py-2 d-flex align-center justify-space-between ga-2 flex-wrap">
+      <KitDivider />
+      <div
+        class="drawer-footer kit-surface px-4 py-2 d-flex align-center justify-space-between ga-2 flex-wrap"
+      >
         <!-- 多选开关与选中计数 -->
         <div class="d-flex align-center ga-2">
-          <v-switch
+          <KitSwitch
             v-model="isMultiSelectMode"
-            color="primary"
-            density="compact"
-            hide-details
+            size="sm"
             :label="t('yarj.drawer.multiSelect', '多选')"
           />
           <span v-if="isMultiSelectMode" class="text-caption on-surface-variant font-mono">
@@ -329,22 +321,21 @@ function formatCoords(coords: [number, number] | null): string {
 
         <!-- 多选模式下的操作按钮 -->
         <div v-if="isMultiSelectMode" class="d-flex align-center ga-2">
-          <v-btn variant="text" :disabled="!filteredPhotos.length" @click="toggleSelectAll">
+          <KitButton variant="ghost" :disabled="!filteredPhotos.length" @click="toggleSelectAll">
             {{
               isAllSelected
                 ? t('yarj.drawer.deselectAll', '全不选')
                 : t('yarj.drawer.selectAll', '全选')
             }}
-          </v-btn>
-          <v-btn
-            variant="flat"
-            color="primary"
-            prepend-icon="mdi-map-marker-distance"
+          </KitButton>
+          <KitButton
+            variant="primary"
+            icon="mdi-map-marker-distance"
             :disabled="selectedCount === 0"
             @click="triggerRelocate"
           >
             {{ t('yarj.drawer.relocateSelectedBtn', '平移所选') }}
-          </v-btn>
+          </KitButton>
         </div>
       </div>
     </div>
@@ -365,9 +356,6 @@ function formatCoords(coords: [number, number] | null): string {
   z-index: 25;
   display: flex;
   flex-direction: column;
-  background: rgba(var(--v-theme-surface), 0.9);
-  backdrop-filter: blur(24px) saturate(1.2);
-  -webkit-backdrop-filter: blur(24px) saturate(1.2);
   border: 1px solid rgba(var(--v-theme-surface-bright), 0.28);
   border-radius: 18px;
   box-shadow: 0 12px 36px rgba(0, 0, 0, 0.4);
@@ -387,14 +375,32 @@ function formatCoords(coords: [number, number] | null): string {
 }
 .drawer-header {
   flex-shrink: 0;
-  background: rgba(var(--v-theme-surface), 0.4);
+}
+
+.relocate-btn-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.relocate-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: rgb(var(--v-theme-primary));
+  color: rgb(var(--v-theme-on-primary));
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+  pointer-events: none;
 }
 
 .drawer-footer {
   flex-shrink: 0;
-  background: rgba(var(--v-theme-surface), var(--glass-a, 0.7));
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
   min-height: 52px;
 }
 

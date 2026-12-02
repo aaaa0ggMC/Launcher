@@ -2,6 +2,7 @@
 defineOptions({ name: 'cockpit-yarj-route-detail-modal' })
 
 import { ref, computed, watch } from 'vue'
+import { KitButton, KitCard, KitChip, KitDivider, KitGrid, KitModal, KitTabs } from '@ui/kit'
 import type { Route, Photo } from '../types'
 import { photoThumbUrl } from '../types'
 import { useYarjCompact } from '../composables/useYarjCompact'
@@ -27,6 +28,18 @@ const routePhotos = ref<Photo[]>([])
 const loadingPhotos = ref(false)
 const detectedOffsetSec = ref(0)
 const isLocalTime = ref(false)
+
+const routeTabs = computed(() => [
+  { key: 'overview', label: '总览指标' },
+  { key: 'splits', label: `分公里配速 (${props.route?.splits?.length || 0})` },
+  { key: 'photos', label: `随行实拍照片 (${routePhotos.value.length})` }
+])
+
+function onTabChange(val: string): void {
+  if (val === 'overview' || val === 'splits' || val === 'photos') {
+    activeTab.value = val
+  }
+}
 
 async function loadRoutePhotos(): Promise<void> {
   if (!props.route?.id) {
@@ -245,83 +258,88 @@ function handleGeotag(): void {
 </script>
 
 <template>
-  <v-dialog
+  <KitModal
     :model-value="modelValue"
-    :fullscreen="compact"
-    max-width="920"
-    scrollable
+    :max-width="920"
+    :hide-close="!route"
     @update:model-value="emit('update:modelValue', $event)"
   >
-    <v-card
+    <template v-if="route" #header>
+      <div v-privacy="'yarj.location'" class="d-flex align-center ga-3 flex-wrap">
+        <div class="route-modal-avatar">
+          <v-icon size="24" color="primary">
+            {{
+              route.activityType === 'cycling'
+                ? 'mdi-bike'
+                : route.activityType === 'running'
+                  ? 'mdi-run'
+                  : route.activityType === 'walking'
+                    ? 'mdi-walk'
+                    : route.activityType === 'hiking'
+                      ? 'mdi-hiking'
+                      : route.activityType === 'indoor'
+                        ? 'mdi-home-fitness'
+                        : 'mdi-routes'
+            }}
+          </v-icon>
+        </div>
+        <div class="min-w-0">
+          <div class="text-h6 font-weight-bold d-flex align-center flex-wrap ga-2">
+            <span>{{ route.name }}</span>
+            <KitChip size="inline" tone="primary" variant="soft" class="activity-chip">
+              {{
+                route.activityType === 'cycling'
+                  ? '户外骑行'
+                  : route.activityType === 'running'
+                    ? '户外跑步'
+                    : route.activityType === 'walking'
+                      ? '健步走'
+                      : route.activityType === 'hiking'
+                        ? '徒步登山'
+                        : route.activityType === 'indoor'
+                          ? '室内运动'
+                          : '运动轨迹'
+              }}
+            </KitChip>
+            <KitChip
+              v-if="deviceDisplay"
+              size="inline"
+              tone="info"
+              variant="soft"
+              class="device-chip"
+            >
+              <v-icon size="13" class="mr-1">{{ deviceDisplay.icon }}</v-icon>
+              {{ deviceDisplay.label }}
+            </KitChip>
+          </div>
+          <div class="text-caption text-medium-emphasis mt-1">
+            {{ formatDate(route.startTime) }}
+            <span v-if="route.endTime"> ~ {{ formatDate(route.endTime).split(' ')[1] }}</span>
+            <span v-if="route.pointCount > 0" class="ml-2">({{ route.pointCount }} 点)</span>
+          </div>
+        </div>
+      </div>
+    </template>
+
+    <div
       v-if="route"
       v-privacy="'yarj.location'"
-      rounded="xl"
       class="route-modal-card"
       :class="{ 'is-compact': compact }"
     >
-      <!-- 头部：标题与活动状态 -->
-      <v-card-title
-        class="pa-5 pb-3 d-flex align-center justify-space-between flex-wrap ga-2 border-b flex-shrink-0 route-modal-title"
-      >
-        <div class="d-flex align-center ga-3">
-          <v-avatar color="primary" size="44" variant="tonal">
-            <v-icon size="26">
-              {{
-                route.activityType === 'cycling'
-                  ? 'mdi-bike'
-                  : route.activityType === 'running'
-                    ? 'mdi-run'
-                    : route.activityType === 'walking'
-                      ? 'mdi-walk'
-                      : route.activityType === 'hiking'
-                        ? 'mdi-hiking'
-                        : route.activityType === 'indoor'
-                          ? 'mdi-home-fitness'
-                          : 'mdi-routes'
-              }}
-            </v-icon>
-          </v-avatar>
-          <div>
-            <div class="text-h6 font-weight-bold d-flex align-center flex-wrap ga-2">
-              <span>{{ route.name }}</span>
-              <v-chip variant="flat" color="primary" class="activity-chip">
-                {{
-                  route.activityType === 'cycling'
-                    ? '户外骑行'
-                    : route.activityType === 'running'
-                      ? '户外跑步'
-                      : route.activityType === 'walking'
-                        ? '健步走'
-                        : route.activityType === 'hiking'
-                          ? '徒步登山'
-                          : route.activityType === 'indoor'
-                            ? '室内运动'
-                            : '运动轨迹'
-                }}
-              </v-chip>
-              <v-chip
-                v-if="deviceDisplay"
-                variant="tonal"
-                color="info"
-                class="device-chip"
-                :prepend-icon="deviceDisplay.icon"
-              >
-                {{ deviceDisplay.label }}
-              </v-chip>
-            </div>
-            <div class="text-caption text-medium-emphasis mt-1">
-              {{ formatDate(route.startTime) }}
-              <span v-if="route.endTime"> ~ {{ formatDate(route.endTime).split(' ')[1] }}</span>
-              <span v-if="route.pointCount > 0" class="ml-2">({{ route.pointCount }} 点)</span>
-            </div>
-          </div>
-        </div>
+      <!-- 顶部操作栏 -->
+      <div class="d-flex align-center justify-space-between flex-wrap ga-2 pb-3 mb-3 border-b">
+        <KitTabs
+          :model-value="activeTab"
+          :items="routeTabs"
+          class="route-modal-tabs"
+          @update:model-value="onTabChange"
+        />
 
         <div class="d-flex align-center ga-2 flex-wrap">
-          <v-btn
-            color="primary"
-            variant="flat"
-            prepend-icon="mdi-motion-play"
+          <KitButton
+            variant="primary"
+            icon="mdi-motion-play"
             :disabled="explorationActive || route.pointCount <= 1"
             :title="
               explorationActive
@@ -333,11 +351,10 @@ function handleGeotag(): void {
             @click="handlePlay"
           >
             播放行程
-          </v-btn>
-          <v-btn
-            color="primary"
+          </KitButton>
+          <KitButton
             variant="tonal"
-            prepend-icon="mdi-crosshairs-gps"
+            icon="mdi-crosshairs-gps"
             :disabled="!route.bounds || (route.bounds[0] === 0 && route.bounds[1] === 0)"
             :title="
               !route.bounds || (route.bounds[0] === 0 && route.bounds[1] === 0)
@@ -347,38 +364,25 @@ function handleGeotag(): void {
             @click="handleFocus"
           >
             地图聚焦
-          </v-btn>
-          <v-btn
-            color="secondary"
-            variant="tonal"
-            prepend-icon="mdi-camera-timer"
+          </KitButton>
+          <KitButton
+            variant="secondary"
+            icon="mdi-camera-timer"
             :disabled="route.pointCount <= 1"
             :title="route.pointCount <= 1 ? '无连续轨迹可贴合照片' : '轨迹贴合照片'"
             @click="handleGeotag"
           >
             轨迹贴合照片
-          </v-btn>
-          <v-btn icon="mdi-close" variant="text" size="small" @click="close" />
+          </KitButton>
         </div>
-      </v-card-title>
-
-      <!-- 选项卡切换 -->
-      <v-tabs
-        v-model="activeTab"
-        color="primary"
-        class="px-5 border-b flex-shrink-0 route-modal-tabs"
-      >
-        <v-tab value="overview">总览指标</v-tab>
-        <v-tab value="splits">分公里配速 ({{ route.splits?.length || 0 }})</v-tab>
-        <v-tab value="photos">随行实拍照片 ({{ routePhotos.length }})</v-tab>
-      </v-tabs>
+      </div>
 
       <!-- 内容区 -->
-      <v-card-text class="pa-5 flex-grow-1 overflow-y-auto route-modal-body">
+      <div class="route-modal-body">
         <!-- 1. 总览指标卡片 -->
         <div v-if="activeTab === 'overview'" class="d-flex flex-column ga-4">
           <!-- 核心高光大卡片（对标 Mi Fitness 运动详情大看板） -->
-          <v-card rounded="lg" variant="tonal" class="pa-5 card-fill metric-hero-card">
+          <KitCard variant="subtle" padding="lg" class="metric-hero-card">
             <div class="d-flex justify-space-between align-baseline mb-4 flex-wrap ga-2">
               <div>
                 <div class="text-caption text-uppercase tracking-wider text-medium-emphasis mb-1">
@@ -401,116 +405,83 @@ function handleGeotag(): void {
               </div>
             </div>
 
-            <v-divider class="my-3 opacity-20" />
+            <KitDivider class="my-3" />
 
             <!-- 核心看板 (无心率/爬升时自适应 4 列网格) -->
-            <v-row dense>
-              <v-col cols="6" :sm="hasExtraStats ? 4 : 3">
-                <div class="metric-item">
-                  <div class="metric-label">总耗时</div>
-                  <div class="metric-val">{{ formatDuration(route.durationSec) }}</div>
+            <KitGrid :min-col="hasExtraStats ? 150 : 130" :stack-on-narrow="false">
+              <div class="metric-item">
+                <div class="metric-label">总耗时</div>
+                <div class="metric-val">{{ formatDuration(route.durationSec) }}</div>
+              </div>
+              <div class="metric-item">
+                <div class="metric-label">移动耗时</div>
+                <div class="metric-val">{{ formatDuration(route.movingDurationSec) }}</div>
+              </div>
+              <div class="metric-item">
+                <div class="metric-label">平均时速</div>
+                <div class="metric-val">{{ route.avgSpeedKmh }} <span class="unit">km/h</span></div>
+              </div>
+              <div class="metric-item">
+                <div class="metric-label">最高时速</div>
+                <div class="metric-val text-primary">
+                  {{ route.maxSpeedKmh }} <span class="unit">km/h</span>
                 </div>
-              </v-col>
-              <v-col cols="6" :sm="hasExtraStats ? 4 : 3">
-                <div class="metric-item">
-                  <div class="metric-label">移动耗时</div>
-                  <div class="metric-val">{{ formatDuration(route.movingDurationSec) }}</div>
-                </div>
-              </v-col>
-              <v-col cols="6" :sm="hasExtraStats ? 4 : 3">
-                <div class="metric-item">
-                  <div class="metric-label">平均时速</div>
-                  <div class="metric-val">
-                    {{ route.avgSpeedKmh }} <span class="unit">km/h</span>
-                  </div>
-                </div>
-              </v-col>
-              <v-col cols="6" :sm="hasExtraStats ? 4 : 3">
-                <div class="metric-item">
-                  <div class="metric-label">最高时速</div>
-                  <div class="metric-val text-primary">
-                    {{ route.maxSpeedKmh }} <span class="unit">km/h</span>
-                  </div>
-                </div>
-              </v-col>
-              <v-col v-if="route.avgHr && route.avgHr > 0" cols="6" sm="4">
-                <div class="metric-item">
-                  <div class="metric-label">平均心率</div>
-                  <div class="metric-val">{{ route.avgHr }} <span class="unit">bpm</span></div>
-                </div>
-              </v-col>
-              <v-col v-if="route.elevationGainM && route.elevationGainM > 0" cols="6" sm="4">
-                <div class="metric-item">
-                  <div class="metric-label">累计爬升</div>
-                  <div class="metric-val">
-                    {{ route.elevationGainM }} <span class="unit">m</span>
-                  </div>
-                </div>
-              </v-col>
-            </v-row>
-          </v-card>
+              </div>
+              <div v-if="route.avgHr && route.avgHr > 0" class="metric-item">
+                <div class="metric-label">平均心率</div>
+                <div class="metric-val">{{ route.avgHr }} <span class="unit">bpm</span></div>
+              </div>
+              <div v-if="route.elevationGainM && route.elevationGainM > 0" class="metric-item">
+                <div class="metric-label">累计爬升</div>
+                <div class="metric-val">{{ route.elevationGainM }} <span class="unit">m</span></div>
+              </div>
+            </KitGrid>
+          </KitCard>
 
           <!-- 运动动力学表现（跑步/健步走步频、步幅、步数、配速） -->
-          <v-card v-if="hasRunningMetrics" rounded="lg" variant="tonal" class="pa-4 card-fill">
+          <KitCard v-if="hasRunningMetrics" variant="subtle" padding="md">
             <div class="text-subtitle-2 font-weight-bold d-flex align-center ga-2 mb-3">
               <v-icon size="20" color="primary">mdi-shoe-sneaker</v-icon>
               <span>运动动力学表现 (Dynamics)</span>
             </div>
-            <v-row dense>
-              <v-col v-if="route.avgPaceSec" cols="6" sm="4">
-                <div class="metric-item">
-                  <div class="metric-label">平均配速</div>
-                  <div class="metric-val">
-                    {{ formatPace(route.avgPaceSec) }} <span class="unit">/km</span>
-                  </div>
+            <KitGrid :min-col="150" :stack-on-narrow="false">
+              <div v-if="route.avgPaceSec" class="metric-item">
+                <div class="metric-label">平均配速</div>
+                <div class="metric-val">
+                  {{ formatPace(route.avgPaceSec) }} <span class="unit">/km</span>
                 </div>
-              </v-col>
-              <v-col v-if="route.minPaceSec" cols="6" sm="4">
-                <div class="metric-item">
-                  <div class="metric-label">最佳配速</div>
-                  <div class="metric-val text-primary">
-                    {{ formatPace(route.minPaceSec) }} <span class="unit">/km</span>
-                  </div>
+              </div>
+              <div v-if="route.minPaceSec" class="metric-item">
+                <div class="metric-label">最佳配速</div>
+                <div class="metric-val text-primary">
+                  {{ formatPace(route.minPaceSec) }} <span class="unit">/km</span>
                 </div>
-              </v-col>
-              <v-col v-if="route.steps" cols="6" sm="4">
-                <div class="metric-item">
-                  <div class="metric-label">总步数</div>
-                  <div class="metric-val">
-                    {{ route.steps.toLocaleString() }} <span class="unit">步</span>
-                  </div>
+              </div>
+              <div v-if="route.steps" class="metric-item">
+                <div class="metric-label">总步数</div>
+                <div class="metric-val">
+                  {{ route.steps.toLocaleString() }} <span class="unit">步</span>
                 </div>
-              </v-col>
-              <v-col v-if="route.avgCadence" cols="6" sm="4">
-                <div class="metric-item">
-                  <div class="metric-label">平均步频</div>
-                  <div class="metric-val">{{ route.avgCadence }} <span class="unit">spm</span></div>
+              </div>
+              <div v-if="route.avgCadence" class="metric-item">
+                <div class="metric-label">平均步频</div>
+                <div class="metric-val">{{ route.avgCadence }} <span class="unit">spm</span></div>
+              </div>
+              <div v-if="route.maxCadence" class="metric-item">
+                <div class="metric-label">最高步频</div>
+                <div class="metric-val text-secondary">
+                  {{ route.maxCadence }} <span class="unit">spm</span>
                 </div>
-              </v-col>
-              <v-col v-if="route.maxCadence" cols="6" sm="4">
-                <div class="metric-item">
-                  <div class="metric-label">最高步频</div>
-                  <div class="metric-val text-secondary">
-                    {{ route.maxCadence }} <span class="unit">spm</span>
-                  </div>
-                </div>
-              </v-col>
-              <v-col v-if="route.avgStrideCm" cols="6" sm="4">
-                <div class="metric-item">
-                  <div class="metric-label">平均步幅</div>
-                  <div class="metric-val">{{ route.avgStrideCm }} <span class="unit">cm</span></div>
-                </div>
-              </v-col>
-            </v-row>
-          </v-card>
+              </div>
+              <div v-if="route.avgStrideCm" class="metric-item">
+                <div class="metric-label">平均步幅</div>
+                <div class="metric-val">{{ route.avgStrideCm }} <span class="unit">cm</span></div>
+              </div>
+            </KitGrid>
+          </KitCard>
 
           <!-- 心率区间分布 (Heart Rate Zones) -->
-          <v-card
-            v-if="hasHrZones"
-            rounded="lg"
-            variant="tonal"
-            class="pa-4 card-fill hr-zones-card"
-          >
+          <KitCard v-if="hasHrZones" variant="subtle" padding="md" class="hr-zones-card">
             <div class="d-flex align-center justify-space-between mb-3 flex-wrap ga-2">
               <div class="text-subtitle-2 font-weight-bold d-flex align-center ga-2">
                 <v-icon size="20" color="error">mdi-heart-pulse</v-icon>
@@ -613,50 +584,42 @@ function handleGeotag(): void {
                 </div>
               </div>
             </div>
-          </v-card>
+          </KitCard>
 
           <!-- 训练负荷与体能恢复 (Training Status) -->
-          <v-card v-if="hasTrainingMetrics" rounded="lg" variant="tonal" class="pa-4 card-fill">
+          <KitCard v-if="hasTrainingMetrics" variant="subtle" padding="md">
             <div class="text-subtitle-2 font-weight-bold d-flex align-center ga-2 mb-3">
               <v-icon size="20" color="success">mdi-lightning-bolt</v-icon>
               <span>训练负荷与体能恢复 (Training Status)</span>
             </div>
-            <v-row dense>
-              <v-col v-if="route.trainEffect != null" cols="6" sm="3">
-                <div class="metric-item">
-                  <div class="metric-label">训练效果 (TE)</div>
-                  <div class="metric-val text-success">
-                    {{ route.trainEffect }}
-                    <span class="unit ml-1">{{ getTrainingEffectText(route.trainEffect) }}</span>
-                  </div>
+            <KitGrid :min-col="140" :stack-on-narrow="false">
+              <div v-if="route.trainEffect != null" class="metric-item">
+                <div class="metric-label">训练效果 (TE)</div>
+                <div class="metric-val text-success">
+                  {{ route.trainEffect }}
+                  <span class="unit ml-1">{{ getTrainingEffectText(route.trainEffect) }}</span>
                 </div>
-              </v-col>
-              <v-col v-if="route.recoverTimeHours != null" cols="6" sm="3">
-                <div class="metric-item">
-                  <div class="metric-label">建议恢复时间</div>
-                  <div class="metric-val text-info">
-                    {{ route.recoverTimeHours }} <span class="unit">小时</span>
-                  </div>
+              </div>
+              <div v-if="route.recoverTimeHours != null" class="metric-item">
+                <div class="metric-label">建议恢复时间</div>
+                <div class="metric-val text-info">
+                  {{ route.recoverTimeHours }} <span class="unit">小时</span>
                 </div>
-              </v-col>
-              <v-col v-if="route.trainLoad != null" cols="6" sm="3">
-                <div class="metric-item">
-                  <div class="metric-label">运动负荷 (Load)</div>
-                  <div class="metric-val text-warning">
-                    {{ route.trainLoad }}
-                  </div>
+              </div>
+              <div v-if="route.trainLoad != null" class="metric-item">
+                <div class="metric-label">运动负荷 (Load)</div>
+                <div class="metric-val text-warning">
+                  {{ route.trainLoad }}
                 </div>
-              </v-col>
-              <v-col v-if="route.vo2Max != null" cols="6" sm="3">
-                <div class="metric-item">
-                  <div class="metric-label">最大摄氧量 (VO2Max)</div>
-                  <div class="metric-val text-primary">
-                    {{ route.vo2Max }} <span class="unit">ml/kg/min</span>
-                  </div>
+              </div>
+              <div v-if="route.vo2Max != null" class="metric-item">
+                <div class="metric-label">最大摄氧量 (VO2Max)</div>
+                <div class="metric-val text-primary">
+                  {{ route.vo2Max }} <span class="unit">ml/kg/min</span>
                 </div>
-              </v-col>
-            </v-row>
-          </v-card>
+              </div>
+            </KitGrid>
+          </KitCard>
 
           <!-- 传感器状态与打卡地点卡片 (仅当有数据时展示，无数据彻底隐藏) -->
           <div
@@ -669,15 +632,15 @@ function handleGeotag(): void {
             "
             class="d-flex ga-3 flex-wrap"
           >
-            <v-card
+            <KitCard
               v-if="
                 route.pointCount === 1 &&
                 route.bounds &&
                 (route.bounds[0] !== 0 || route.bounds[1] !== 0)
               "
-              rounded="lg"
-              variant="outlined"
-              class="flex-grow-1 pa-3 d-flex align-center ga-3"
+              variant="surface"
+              padding="sm"
+              class="flex-grow-1 d-flex align-center ga-3"
             >
               <v-icon color="primary">mdi-map-marker-radius</v-icon>
               <div class="text-caption">
@@ -687,13 +650,13 @@ function handleGeotag(): void {
                   (地图已标记为打卡圆点)
                 </div>
               </div>
-            </v-card>
+            </KitCard>
 
-            <v-card
+            <KitCard
               v-if="route.avgHr"
-              rounded="lg"
-              variant="outlined"
-              class="flex-grow-1 pa-3 d-flex align-center ga-3"
+              variant="surface"
+              padding="sm"
+              class="flex-grow-1 d-flex align-center ga-3"
             >
               <v-icon color="error">mdi-heart-pulse</v-icon>
               <div class="text-caption">
@@ -703,13 +666,13 @@ function handleGeotag(): void {
                   {{ route.maxHr ?? route.avgHr }} bpm)
                 </div>
               </div>
-            </v-card>
+            </KitCard>
 
-            <v-card
+            <KitCard
               v-if="route.minEle != null"
-              rounded="lg"
-              variant="outlined"
-              class="flex-grow-1 pa-3 d-flex align-center ga-3"
+              variant="surface"
+              padding="sm"
+              class="flex-grow-1 d-flex align-center ga-3"
             >
               <v-icon color="info">mdi-altimeter</v-icon>
               <div class="text-caption">
@@ -721,24 +684,23 @@ function handleGeotag(): void {
                   </span>
                 </div>
               </div>
-            </v-card>
+            </KitCard>
           </div>
 
           <!-- 随行实拍照片快速条带预览 -->
-          <v-card rounded="lg" variant="tonal" class="pa-4 card-fill">
+          <KitCard variant="subtle" padding="md">
             <div class="d-flex align-center justify-space-between mb-3">
               <div class="text-subtitle-2 font-weight-bold d-flex align-center ga-2">
                 <v-icon size="20" color="primary">mdi-camera-outline</v-icon>
                 <span>运动随行拍摄照片 ({{ routePhotos.length }})</span>
               </div>
-              <v-btn
+              <KitButton
                 v-if="routePhotos.length > 0"
-                variant="text"
-                size="small"
+                variant="ghost"
                 @click="activeTab = 'photos'"
               >
                 查看全部
-              </v-btn>
+              </KitButton>
             </div>
 
             <div v-if="routePhotos.length > 0" class="d-flex ga-2 overflow-x-auto pb-2">
@@ -755,7 +717,7 @@ function handleGeotag(): void {
             <div v-else class="text-caption text-medium-emphasis text-center py-2">
               该时间段内暂无拍摄照片，可在「足迹构建」中导入并贴合更多相册照片
             </div>
-          </v-card>
+          </KitCard>
         </div>
 
         <!-- 2. 分公里配速与柱状图 (Splits) -->
@@ -810,40 +772,40 @@ function handleGeotag(): void {
           </div>
           <div v-else class="text-center py-8 text-disabled">当前航线时间段内未发现匹配照片</div>
         </div>
-      </v-card-text>
-    </v-card>
-  </v-dialog>
+      </div>
+    </div>
+  </KitModal>
 </template>
 
 <style scoped>
 .route-modal-card {
-  max-height: 85vh;
   display: flex;
   flex-direction: column;
 }
 
 /* 窄屏全屏弹窗：撑满高度，去掉圆角 */
 .route-modal-card.is-compact {
-  max-height: none;
   height: 100%;
-  border-radius: 0 !important;
 }
 
-.route-modal-title {
-  flex-shrink: 0 !important;
+.route-modal-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: rgba(var(--v-theme-primary), 0.14);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
 }
 
-.route-modal-tabs,
-.route-modal-card :deep(.v-tabs) {
-  flex-shrink: 0 !important;
-  min-height: 48px !important;
-  height: 48px !important;
+.route-modal-tabs {
+  flex-shrink: 0;
 }
 
 .route-modal-body {
-  flex: 1 1 auto !important;
-  min-height: 0 !important;
-  overflow-y: auto !important;
+  flex: 1 1 auto;
+  min-height: 0;
+}
 }
 
 .hero-distance {

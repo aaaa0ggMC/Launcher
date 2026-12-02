@@ -1,12 +1,23 @@
 <script setup lang="ts">
 defineOptions({ name: 'cockpit-yarj-map-sources' })
 
-import { ref, computed, onMounted, inject } from 'vue'
+import { ref, computed, onMounted, onUnmounted, inject } from 'vue'
 import { useAutoSave } from '@ui/composables/autoSave'
 import AutoSaveHint from '@ui/components/AutoSaveHint.vue'
 import type { Ref } from 'vue'
 import { translate } from '@ui/i18n'
 import type { TileCacheStats, ProviderItem } from '../types'
+import {
+  KitAlert,
+  KitButton,
+  KitChip,
+  KitHint,
+  KitProgress,
+  KitSection,
+  KitSelect,
+  KitSwitch,
+  KitTextField
+} from '@ui/kit'
 
 const uiLang = inject('cockpit:lang', ref('zh')) as Ref<string>
 const t = (key: string, fallback?: string): string => translate(uiLang.value, key, fallback)
@@ -56,13 +67,23 @@ const LANGUAGE_OPTIONS = computed(() => [
 
 const snackOpen = ref(false)
 const snackText = ref('')
-const snackColor = ref('success')
+const snackColor = ref<'success' | 'error' | 'info'>('success')
+let snackTimer: ReturnType<typeof setTimeout> | null = null
 
-function showSnack(text: string, color = 'success'): void {
+function showSnack(text: string, color: 'success' | 'error' | 'info' = 'success'): void {
+  if (snackTimer) clearTimeout(snackTimer)
   snackText.value = text
   snackColor.value = color
   snackOpen.value = true
+  snackTimer = setTimeout(() => {
+    snackOpen.value = false
+    snackTimer = null
+  }, 3000)
 }
+
+onUnmounted(() => {
+  if (snackTimer) clearTimeout(snackTimer)
+})
 
 function formatBytes(bytes: number): string {
   if (!bytes || bytes <= 0) return '0 B'
@@ -230,415 +251,356 @@ defineExpose({
 <template>
   <div class="d-flex flex-column ga-4">
     <!-- 图源选择 -->
-    <v-card rounded="lg" variant="tonal" class="card-fill">
-      <v-card-title class="text-subtitle-2">{{
-        t('yarj.settings.sourceTitle', '当前地图图源')
-      }}</v-card-title>
-      <v-card-text>
-        <div class="text-caption on-surface-variant mb-3">
-          {{
-            t(
-              'yarj.settings.sourceDesc',
-              '选择应用主界面使用的底图服务，支持谷歌地图、CartoDB 极简相册风、ArcGIS 高清卫星图等。'
-            )
-          }}
-        </div>
-        <v-select
-          v-model="activeId"
-          :items="providers"
-          item-title="name"
-          item-value="id"
-          variant="outlined"
-          density="comfortable"
-          hide-details
-          class="max-w-lg mb-4"
-          @update:model-value="onProviderChange"
-        >
-          <template #item="{ props: itemProps, item }">
-            <v-list-item v-bind="itemProps">
-              <template #append>
-                <div class="d-flex align-center ga-1">
-                  <v-chip
-                    v-if="item.raw.coordSystem === 'gcj02'"
-                    size="x-small"
-                    variant="flat"
-                    color="warning"
-                  >
-                    GCJ-02
-                  </v-chip>
-                  <v-chip
-                    size="x-small"
-                    variant="tonal"
-                    :color="
-                      item.raw.category === 'google'
-                        ? 'primary'
-                        : item.raw.category === 'google-official'
-                          ? 'warning'
-                          : item.raw.category === 'amap' || item.raw.category === 'tencent'
-                            ? 'warning'
-                            : item.raw.isLocal
-                              ? 'secondary'
-                              : 'default'
-                    "
-                  >
-                    {{
-                      item.raw.category === 'google-official'
-                        ? 'TILES API'
-                        : item.raw.category.toUpperCase()
-                    }}
-                  </v-chip>
-                </div>
-              </template>
-            </v-list-item>
-          </template>
-        </v-select>
+    <KitSection
+      variant="card"
+      :title="t('yarj.settings.sourceTitle', '当前地图图源')"
+      :hint="
+        t(
+          'yarj.settings.sourceDesc',
+          '选择应用主界面使用的底图服务，支持谷歌地图、CartoDB 极简相册风、ArcGIS 高清卫星图等。'
+        )
+      "
+      class="card-fill"
+    >
+      <v-select
+        v-model="activeId"
+        :items="providers"
+        item-title="name"
+        item-value="id"
+        variant="outlined"
+        density="comfortable"
+        hide-details
+        class="max-w-lg mb-4"
+        :menu-props="{ contentClass: 'kit-popover' }"
+        @update:model-value="onProviderChange"
+      >
+        <template #item="{ props: itemProps, item }">
+          <v-list-item v-bind="itemProps">
+            <template #append>
+              <div class="d-flex align-center ga-1">
+                <KitChip v-if="item.raw.coordSystem === 'gcj02'" size="inline" tone="warning">
+                  GCJ-02
+                </KitChip>
+                <KitChip
+                  size="inline"
+                  :tone="
+                    item.raw.category === 'google'
+                      ? 'primary'
+                      : item.raw.category === 'google-official' ||
+                          item.raw.category === 'amap' ||
+                          item.raw.category === 'tencent'
+                        ? 'warning'
+                        : 'neutral'
+                  "
+                >
+                  {{
+                    item.raw.category === 'google-official'
+                      ? 'TILES API'
+                      : item.raw.category.toUpperCase()
+                  }}
+                </KitChip>
+              </div>
+            </template>
+          </v-list-item>
+        </template>
+      </v-select>
 
-        <v-alert
-          v-if="providers.find((p) => p.id === activeId)?.coordSystem === 'gcj02'"
-          type="warning"
-          variant="tonal"
-          density="comfortable"
-          icon="mdi-alert-circle-outline"
-          class="max-w-lg mb-4 text-caption"
-        >
-          {{
-            t(
-              'yarj.providers.gcj02Alert',
-              '当前图源使用高德/腾讯火星坐标系 (GCJ-02)，带有国内非线性加密偏移（约数百米）。在此图源下拾取或微调的照片 GPS 坐标已带有此偏移，主要用于与国内底图路网对齐，在国际标准 WGS-84 地图（如谷歌卫星/OSM）中可能略有偏差。'
-            )
-          }}
-        </v-alert>
+      <KitAlert
+        v-if="providers.find((p) => p.id === activeId)?.coordSystem === 'gcj02'"
+        tone="warning"
+        icon="mdi-alert-circle-outline"
+        class="max-w-lg mb-4 text-caption"
+      >
+        {{
+          t(
+            'yarj.providers.gcj02Alert',
+            '当前图源使用高德/腾讯火星坐标系 (GCJ-02)，带有国内非线性加密偏移（约数百米）。在此图源下拾取或微调的照片 GPS 坐标已带有此偏移，主要用于与国内底图路网对齐，在国际标准 WGS-84 地图（如谷歌卫星/OSM）中可能略有偏差。'
+          )
+        }}
+      </KitAlert>
 
-        <div class="text-caption font-weight-medium mb-1">
-          {{ t('yarj.settings.mapLangTitle', '地图注记语言') }}
-        </div>
-        <v-select
-          v-model="mapLanguage"
-          :items="LANGUAGE_OPTIONS"
-          item-title="title"
-          item-value="value"
-          variant="outlined"
-          density="comfortable"
-          hide-details
-          class="max-w-lg"
-          @update:model-value="onLanguageChange"
-        />
-        <div class="text-caption on-surface-variant mt-1">
-          {{
-            t(
-              'yarj.settings.mapLangHint',
-              '支持跟随 Cockpit 软件语言或指定语言；语言独立缓存，切换无需重复下载。'
-            )
-          }}
-        </div>
-      </v-card-text>
-    </v-card>
+      <KitSelect
+        :model-value="mapLanguage"
+        :items="LANGUAGE_OPTIONS"
+        size="sm"
+        :label="t('yarj.settings.mapLangTitle', '地图注记语言')"
+        class="max-w-lg"
+        @update:model-value="onLanguageChange(String($event ?? 'auto'))"
+      />
+      <KitHint class="mt-1">
+        {{
+          t(
+            'yarj.settings.mapLangHint',
+            '支持跟随 Cockpit 软件语言或指定语言；语言独立缓存，切换无需重复下载。'
+          )
+        }}
+      </KitHint>
+    </KitSection>
 
     <!-- 密钥与模版配置 -->
-    <v-card rounded="lg" variant="tonal" class="card-fill">
-      <v-card-title class="text-subtitle-2">{{
-        t('yarj.settings.keysTitle', 'API 密钥与在线模版')
-      }}</v-card-title>
-      <v-card-text>
-        <div class="d-flex flex-column ga-3">
-          <div>
-            <div class="text-caption font-weight-medium mb-1">
-              {{ t('yarj.settings.googleKey', 'Google Maps API Key') }}
-            </div>
-            <v-text-field
-              v-model="googleKey"
-              :type="showGoogleKey ? 'text' : 'password'"
-              :append-inner-icon="showGoogleKey ? 'mdi-eye-off' : 'mdi-eye'"
-              variant="outlined"
-              density="compact"
-              hide-details
-              placeholder="AIzaSy..."
-              class="max-w-lg"
-              @click:append-inner="showGoogleKey = !showGoogleKey"
-              @update:model-value="keysSave.schedule"
-              @change="saveKeys"
-            />
-            <div class="text-caption on-surface-variant mt-1">
-              {{
-                t(
-                  'yarj.settings.googleKeyHint',
-                  '用于 Google 卫星图、混合图、街道图与地形图（每月享 100,000 次免费瓦片请求）。'
-                )
-              }}
-            </div>
-          </div>
-
-          <div>
-            <div class="text-caption font-weight-medium mb-1">
-              {{ t('yarj.settings.tiandituKey', '天地图 API Key (Token)') }}
-            </div>
-            <v-text-field
-              v-model="tiandituKey"
-              type="password"
-              variant="outlined"
-              density="compact"
-              hide-details
-              placeholder="天地图服务密钥"
-              class="max-w-lg"
-              @update:model-value="keysSave.schedule"
-              @change="saveKeys"
-            />
-          </div>
-
-          <div>
-            <div class="text-caption font-weight-medium mb-1">
-              {{ t('yarj.settings.customUrl', '自定义 XYZ 瓦片 URL 模版') }}
-            </div>
-            <v-text-field
-              v-model="customUrl"
-              variant="outlined"
-              density="compact"
-              hide-details
-              placeholder="https://{s}.domain.com/{z}/{x}/{y}.png"
-              class="max-w-lg"
-              @update:model-value="keysSave.schedule"
-              @change="saveKeys"
-            />
-            <div class="text-caption on-surface-variant mt-1">
-              {{
-                t(
-                  'yarj.settings.customUrlHint',
-                  '支持占位符: {z}, {x}, {y}, {-y}, {s}, {r}, {apiKey}'
-                )
-              }}
-            </div>
-          </div>
-
-          <AutoSaveHint :status="keysSave.status.value" :error="keysSave.error.value" />
+    <KitSection
+      variant="card"
+      :title="t('yarj.settings.keysTitle', 'API 密钥与在线模版')"
+      class="card-fill"
+    >
+      <div class="d-flex flex-column ga-3">
+        <div>
+          <KitTextField
+            v-model="googleKey"
+            size="sm"
+            :label="t('yarj.settings.googleKey', 'Google Maps API Key')"
+            :type="showGoogleKey ? 'text' : 'password'"
+            placeholder="AIzaSy..."
+            class="max-w-lg"
+            @update:model-value="keysSave.schedule"
+            @change="saveKeys"
+          >
+            <template #append>
+              <KitButton
+                icon-only
+                size="sm"
+                variant="ghost"
+                :icon="showGoogleKey ? 'mdi-eye-off' : 'mdi-eye'"
+                @click="showGoogleKey = !showGoogleKey"
+              />
+            </template>
+          </KitTextField>
+          <KitHint class="mt-1">
+            {{
+              t(
+                'yarj.settings.googleKeyHint',
+                '用于 Google 卫星图、混合图、街道图与地形图（每月享 100,000 次免费瓦片请求）。'
+              )
+            }}
+          </KitHint>
         </div>
-      </v-card-text>
-    </v-card>
+
+        <KitTextField
+          v-model="tiandituKey"
+          size="sm"
+          :label="t('yarj.settings.tiandituKey', '天地图 API Key (Token)')"
+          type="password"
+          placeholder="天地图服务密钥"
+          class="max-w-lg"
+          @update:model-value="keysSave.schedule"
+          @change="saveKeys"
+        />
+
+        <div>
+          <KitTextField
+            v-model="customUrl"
+            size="sm"
+            :label="t('yarj.settings.customUrl', '自定义 XYZ 瓦片 URL 模版')"
+            placeholder="https://{s}.domain.com/{z}/{x}/{y}.png"
+            class="max-w-lg"
+            @update:model-value="keysSave.schedule"
+            @change="saveKeys"
+          />
+          <KitHint class="mt-1">
+            {{
+              t(
+                'yarj.settings.customUrlHint',
+                '支持占位符: {z}, {x}, {y}, {-y}, {s}, {r}, {apiKey}'
+              )
+            }}
+          </KitHint>
+        </div>
+
+        <AutoSaveHint :status="keysSave.status.value" :error="keysSave.error.value" />
+      </div>
+    </KitSection>
 
     <!-- 瓦片本地磁盘缓存 -->
-    <v-card rounded="lg" variant="tonal" class="card-fill">
-      <v-card-title class="text-subtitle-2">{{
-        t('yarj.settings.cacheTitle', '瓦片本地磁盘缓存')
-      }}</v-card-title>
-      <v-card-text>
-        <div class="text-caption on-surface-variant mb-3">
-          {{
-            t(
-              'yarj.settings.cacheDesc',
-              '自动缓存浏览过的在线地图切片至本地磁盘，实现离线浏览并 100% 避免重复消耗 API 免费配额。'
-            )
-          }}
-        </div>
-        <div class="d-flex align-center justify-space-between flex-wrap ga-3 mb-3">
-          <div class="d-flex align-center ga-3">
-            <v-switch
-              v-model="enableCache"
-              color="primary"
-              hide-details
-              density="compact"
-              :label="t('yarj.settings.enableCache', '启用磁盘缓存')"
-              @update:model-value="saveKeys"
-            />
-            <v-chip size="small" variant="tonal" color="primary">
-              {{ t('yarj.cache.total', '总缓存') }}:
-              {{ formatBytes(cacheStats?.totalBytes ?? 0) }} · {{ cacheStats?.tileCount ?? 0 }}
-              {{ t('yarj.maps.tiles', '瓦片') }}
-            </v-chip>
-          </div>
-          <v-btn
-            color="error"
-            variant="outlined"
-            class="px-4"
-            prepend-icon="mdi-trash-can-outline"
-            :disabled="!cacheStats?.tileCount"
-            @click="handleClearCache"
-          >
-            {{ t('yarj.settings.clearAllCacheBtn', '清空全部缓存') }}
-          </v-btn>
-        </div>
-
-        <!-- 缓存上限配额配置与占用条 -->
-        <div class="d-flex flex-column ga-2 mb-4 p-3 rounded bg-surface-subtle">
-          <div class="d-flex align-center justify-space-between flex-wrap ga-2">
-            <span class="text-caption font-weight-medium">{{
-              t('yarj.cache.quotaLabel', '缓存上限配额（超额自动按 LRU 淘汰旧瓦片）')
-            }}</span>
-            <span class="text-caption on-surface-variant">
-              {{ formatBytes(cacheStats?.totalBytes ?? 0) }} /
-              {{
-                maxCacheMb > 0
-                  ? formatBytes(maxCacheMb * 1024 * 1024)
-                  : t('yarj.cache.unlimited', '无限制')
-              }}
-            </span>
-          </div>
-
-          <v-progress-linear
-            v-if="maxCacheMb > 0"
-            :model-value="
-              Math.min(
-                100,
-                Math.round(((cacheStats?.totalBytes ?? 0) / (maxCacheMb * 1024 * 1024)) * 100)
-              )
-            "
-            :color="
-              (cacheStats?.totalBytes ?? 0) / (maxCacheMb * 1024 * 1024) > 0.9
-                ? 'warning'
-                : 'primary'
-            "
-            height="6"
-            rounded
+    <KitSection
+      variant="card"
+      :title="t('yarj.settings.cacheTitle', '瓦片本地磁盘缓存')"
+      :hint="
+        t(
+          'yarj.settings.cacheDesc',
+          '自动缓存浏览过的在线地图切片至本地磁盘，实现离线浏览并 100% 避免重复消耗 API 免费配额。'
+        )
+      "
+      class="card-fill"
+    >
+      <div class="d-flex align-center justify-space-between flex-wrap ga-3 mb-3">
+        <div class="d-flex align-center ga-3">
+          <KitSwitch
+            v-model="enableCache"
+            size="sm"
+            :label="t('yarj.settings.enableCache', '启用磁盘缓存')"
+            @update:model-value="saveKeys"
           />
-
-          <v-select
-            v-model="maxCacheMb"
-            :items="CACHE_QUOTA_OPTIONS"
-            item-title="title"
-            item-value="value"
-            variant="outlined"
-            density="comfortable"
-            hide-details
-            class="max-w-lg mt-1"
-            @update:model-value="onCacheQuotaChange"
-          />
+          <KitChip size="inline" tone="primary">
+            {{ t('yarj.cache.total', '总缓存') }}: {{ formatBytes(cacheStats?.totalBytes ?? 0) }} ·
+            {{ cacheStats?.tileCount ?? 0 }}
+            {{ t('yarj.maps.tiles', '瓦片') }}
+          </KitChip>
         </div>
-
-        <!-- 缓存分区明细 -->
-        <div
-          v-if="cacheStats && Object.keys(cacheStats.byProvider).length"
-          class="cache-partitions pt-2 border-t"
+        <KitButton
+          variant="danger"
+          size="sm"
+          icon="mdi-trash-can-outline"
+          :disabled="!cacheStats?.tileCount"
+          @click="handleClearCache"
         >
-          <div class="text-caption font-weight-medium on-surface-variant mb-2">
-            {{ t('yarj.cache.partitionsTitle', '图源缓存分区') }}
-          </div>
-          <div class="d-flex flex-column ga-2">
-            <div
-              v-for="(sub, pId) in cacheStats.byProvider"
-              :key="pId"
-              class="d-flex align-center justify-space-between ga-2 py-1 px-2 rounded bg-surface-subtle"
-            >
-              <div class="d-flex align-center ga-2 min-w-0">
-                <v-icon size="16" color="primary">mdi-folder-outline</v-icon>
-                <span class="text-caption font-weight-medium text-truncate">{{
-                  getProviderName(String(pId))
-                }}</span>
-                <span class="text-caption on-surface-variant"
-                  >({{ formatBytes(sub.bytes) }} · {{ sub.count }} 瓦片)</span
-                >
-              </div>
-              <v-btn
-                icon
-                size="x-small"
-                variant="text"
-                color="error"
-                :title="t('yarj.cache.clearThis', '清空该图源缓存')"
-                @click="handleClearProviderCache(String(pId))"
+          {{ t('yarj.settings.clearAllCacheBtn', '清空全部缓存') }}
+        </KitButton>
+      </div>
+
+      <!-- 缓存上限配额配置与占用条 -->
+      <div class="d-flex flex-column ga-2 mb-4 pa-3 rounded bg-surface-subtle">
+        <div class="d-flex align-center justify-space-between flex-wrap ga-2">
+          <span class="text-caption font-weight-medium">{{
+            t('yarj.cache.quotaLabel', '缓存上限配额（超额自动按 LRU 淘汰旧瓦片）')
+          }}</span>
+          <span class="text-caption on-surface-variant">
+            {{ formatBytes(cacheStats?.totalBytes ?? 0) }} /
+            {{
+              maxCacheMb > 0
+                ? formatBytes(maxCacheMb * 1024 * 1024)
+                : t('yarj.cache.unlimited', '无限制')
+            }}
+          </span>
+        </div>
+
+        <KitProgress
+          v-if="maxCacheMb > 0"
+          :value="
+            Math.min(
+              100,
+              Math.round(((cacheStats?.totalBytes ?? 0) / (maxCacheMb * 1024 * 1024)) * 100)
+            )
+          "
+          :tone="
+            (cacheStats?.totalBytes ?? 0) / (maxCacheMb * 1024 * 1024) > 0.9 ? 'warning' : 'primary'
+          "
+          :height="6"
+        />
+
+        <KitSelect
+          :model-value="maxCacheMb"
+          :items="CACHE_QUOTA_OPTIONS"
+          size="sm"
+          class="max-w-lg mt-1"
+          @update:model-value="onCacheQuotaChange(Number($event) || 0)"
+        />
+      </div>
+
+      <!-- 缓存分区明细 -->
+      <div
+        v-if="cacheStats && Object.keys(cacheStats.byProvider).length"
+        class="cache-partitions pt-2 border-t"
+      >
+        <div class="text-caption font-weight-medium on-surface-variant mb-2">
+          {{ t('yarj.cache.partitionsTitle', '图源缓存分区') }}
+        </div>
+        <div class="d-flex flex-column ga-2">
+          <div
+            v-for="(sub, pId) in cacheStats.byProvider"
+            :key="pId"
+            class="d-flex align-center justify-space-between ga-2 py-1 px-2 rounded bg-surface-subtle"
+          >
+            <div class="d-flex align-center ga-2 min-w-0">
+              <v-icon size="16" color="primary">mdi-folder-outline</v-icon>
+              <span class="text-caption font-weight-medium text-truncate">{{
+                getProviderName(String(pId))
+              }}</span>
+              <span class="text-caption on-surface-variant"
+                >({{ formatBytes(sub.bytes) }} · {{ sub.count }} 瓦片)</span
               >
-                <v-icon size="16">mdi-delete-outline</v-icon>
-              </v-btn>
             </div>
+            <KitButton
+              icon-only
+              size="sm"
+              variant="ghost"
+              icon="mdi-delete-outline"
+              :title="t('yarj.cache.clearThis', '清空该图源缓存')"
+              @click="handleClearProviderCache(String(pId))"
+            />
           </div>
         </div>
-      </v-card-text>
-    </v-card>
+      </div>
+    </KitSection>
 
     <!-- 本地 MBTiles 文件管理 -->
-    <v-card rounded="lg" variant="tonal" class="card-fill">
-      <v-card-title class="text-subtitle-2">{{
-        t('yarj.maps.title', '离线 MBTiles 地图')
-      }}</v-card-title>
-      <v-card-text>
-        <div class="text-caption on-surface-variant mb-3">
-          {{ t('yarj.maps.desc', '可添加离线 MBTiles 文件作为备选本地图源。') }}
+    <KitSection
+      variant="card"
+      :title="t('yarj.maps.title', '离线 MBTiles 地图')"
+      :hint="t('yarj.maps.desc', '可添加离线 MBTiles 文件作为备选本地图源。')"
+      class="card-fill"
+    >
+      <div v-if="!maps.length" class="text-caption on-surface-variant py-2">
+        {{ t('yarj.maps.unconfigured', '未添加本地 MBTiles 文件') }}
+      </div>
+
+      <div v-else class="maps-table mb-3">
+        <div
+          class="table-head text-caption font-weight-medium on-surface-variant d-flex align-center"
+        >
+          <span class="col-zoom">{{ t('yarj.maps.zoomRangeHead', '可用级别') }}</span>
+          <span class="col-file flex-grow-1">{{ t('yarj.maps.fileHead', '文件') }}</span>
+          <span class="col-default-zoom">{{ t('yarj.maps.defaultZoomHead', '默认缩放') }}</span>
+          <span class="col-actions"></span>
         </div>
 
-        <div v-if="!maps.length" class="text-caption on-surface-variant py-2">
-          {{ t('yarj.maps.unconfigured', '未添加本地 MBTiles 文件') }}
-        </div>
-
-        <div v-else class="maps-table mb-3">
-          <div
-            class="table-head text-caption font-weight-medium on-surface-variant d-flex align-center"
-          >
-            <span class="col-zoom">{{ t('yarj.maps.zoomRangeHead', '可用级别') }}</span>
-            <span class="col-file flex-grow-1">{{ t('yarj.maps.fileHead', '文件') }}</span>
-            <span class="col-default-zoom">{{ t('yarj.maps.defaultZoomHead', '默认缩放') }}</span>
-            <span class="col-actions"></span>
+        <div v-for="m in maps" :key="m.id" class="table-row d-flex align-center ga-2 py-2 border-b">
+          <div class="col-zoom">
+            <KitChip size="inline" :tone="m.error ? 'error' : 'primary'">
+              {{
+                m.error ? t('yarj.maps.error', '读取失败') : `${m.minzoom ?? 0}–${m.maxzoom ?? 14}`
+              }}
+            </KitChip>
           </div>
 
-          <div
-            v-for="m in maps"
-            :key="m.id"
-            class="table-row d-flex align-center ga-2 py-2 border-b"
-          >
-            <div class="col-zoom">
-              <v-chip size="x-small" variant="tonal" :color="m.error ? 'error' : 'primary'">
-                {{
-                  m.error
-                    ? t('yarj.maps.error', '读取失败')
-                    : `${m.minzoom ?? 0}–${m.maxzoom ?? 14}`
-                }}
-              </v-chip>
-            </div>
+          <div class="col-file flex-grow-1 min-w-0">
+            <div class="text-body-2 text-truncate" :title="m.path">{{ m.path }}</div>
+          </div>
 
-            <div class="col-file flex-grow-1 min-w-0">
-              <div class="text-body-2 text-truncate" :title="m.path">{{ m.path }}</div>
-            </div>
+          <div class="col-default-zoom d-flex align-center ga-1">
+            <KitButton
+              icon-only
+              size="sm"
+              variant="ghost"
+              icon="mdi-minus"
+              :disabled="!m.enabled || (m.defaultZoom ?? 0) <= (m.minzoom ?? 0)"
+              @click="setZoom(m, -1)"
+            />
+            <span class="zoom-value text-caption font-weight-medium">{{ m.defaultZoom }}</span>
+            <KitButton
+              icon-only
+              size="sm"
+              variant="ghost"
+              icon="mdi-plus"
+              :disabled="!m.enabled || (m.defaultZoom ?? 0) >= (m.maxzoom ?? 14)"
+              @click="setZoom(m, 1)"
+            />
+          </div>
 
-            <div class="col-default-zoom d-flex align-center ga-1">
-              <v-btn
-                icon
-                size="small"
-                variant="text"
-                :disabled="!m.enabled || (m.defaultZoom ?? 0) <= (m.minzoom ?? 0)"
-                @click="setZoom(m, -1)"
-              >
-                <v-icon size="16">mdi-minus</v-icon>
-              </v-btn>
-              <span class="zoom-value text-caption font-weight-medium">{{ m.defaultZoom }}</span>
-              <v-btn
-                icon
-                size="small"
-                variant="text"
-                :disabled="!m.enabled || (m.defaultZoom ?? 0) >= (m.maxzoom ?? 14)"
-                @click="setZoom(m, 1)"
-              >
-                <v-icon size="16">mdi-plus</v-icon>
-              </v-btn>
-            </div>
-
-            <div class="col-actions">
-              <v-btn
-                icon
-                size="small"
-                variant="text"
-                color="error"
-                :title="t('yarj.maps.remove', '移除该地图')"
-                @click="removeMap(m)"
-              >
-                <v-icon size="16">mdi-delete-outline</v-icon>
-              </v-btn>
-            </div>
+          <div class="col-actions">
+            <KitButton
+              icon-only
+              size="sm"
+              variant="ghost"
+              icon="mdi-delete-outline"
+              :title="t('yarj.maps.remove', '移除该地图')"
+              @click="removeMap(m)"
+            />
           </div>
         </div>
+      </div>
 
-        <div class="d-flex align-center ga-2">
-          <v-btn
-            color="primary"
-            variant="tonal"
-            prepend-icon="mdi-plus"
-            height="40"
-            class="px-5"
-            @click="addMap"
-          >
-            {{ t('yarj.maps.add', '添加 MBTiles 文件') }}
-          </v-btn>
-        </div>
-      </v-card-text>
-    </v-card>
+      <div class="d-flex align-center ga-2">
+        <KitButton variant="tonal" icon="mdi-plus" @click="addMap">
+          {{ t('yarj.maps.add', '添加 MBTiles 文件') }}
+        </KitButton>
+      </div>
+    </KitSection>
 
-    <v-snackbar v-model="snackOpen" :color="snackColor" location="top" timeout="3000">
-      {{ snackText }}
-    </v-snackbar>
+    <Teleport to="body">
+      <div v-if="snackOpen" class="yarj-toast kit-surface" :data-tone="snackColor">
+        {{ snackText }}
+      </div>
+    </Teleport>
   </div>
 </template>
 
@@ -689,5 +651,21 @@ defineExpose({
 
 .bg-surface-subtle {
   background: rgba(var(--v-theme-surface-bright), 0.08);
+}
+
+.yarj-toast {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9500;
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  box-shadow: var(--kit-shadow-md);
+}
+.yarj-toast[data-tone='error'] {
+  color: rgb(var(--v-theme-error));
 }
 </style>

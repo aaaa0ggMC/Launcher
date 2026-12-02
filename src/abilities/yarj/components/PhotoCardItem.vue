@@ -4,6 +4,7 @@ defineOptions({ name: 'cockpit-yarj-photo-card-item' })
 import { ref, computed, watch, inject } from 'vue'
 import type { Ref } from 'vue'
 import { translate } from '@ui/i18n'
+import { KitButton, KitCard, KitChip, KitTextField, KitTextarea } from '@ui/kit'
 import type { Photo, ReverseGeocodeResult, GuessedGps } from '../types'
 import { isVideoFile, photoThumbUrl } from '../types'
 import JsonTreeView from './JsonTreeView.vue'
@@ -38,6 +39,7 @@ const saving = ref(false)
 const geocoding = ref(false)
 const solidifying = ref(false)
 const isJsonExpanded = ref(false)
+const imgFailed = ref(false)
 
 const photoAddress = ref<string | null>(
   props.cachedAddress ||
@@ -56,6 +58,7 @@ watch(
 watch(
   () => props.photo,
   (p) => {
+    imgFailed.value = false
     if (typeof p.appendix?.formatted_address === 'string') {
       photoAddress.value = p.appendix.formatted_address
     }
@@ -264,7 +267,12 @@ function handleCardClick(): void {
 </script>
 
 <template>
-  <v-card variant="tonal" rounded="xl" class="photo-card" :class="{ 'is-selected': isSelected }">
+  <KitCard
+    variant="subtle"
+    padding="none"
+    class="photo-card"
+    :class="{ 'is-selected': isSelected }"
+  >
     <!-- 缩略图区域 -->
     <div
       class="photo-img-wrap"
@@ -297,31 +305,22 @@ function handleCardClick(): void {
         </v-icon>
       </div>
 
-      <v-img
+      <img
+        v-if="!imgFailed"
         :src="photoThumbUrl(photo.path)"
         :alt="getFileName(photo.path)"
         class="photo-img"
-        cover
-        height="200"
+        loading="lazy"
+        @error="imgFailed = true"
+      />
+      <div
+        v-else
+        class="d-flex flex-column align-center justify-center fill-height text-caption on-surface-variant ga-1"
+        style="background: rgba(0, 0, 0, 0.35)"
       >
-        <template #placeholder>
-          <div
-            class="d-flex align-center justify-center fill-height"
-            style="background: rgba(0, 0, 0, 0.25)"
-          >
-            <v-progress-circular indeterminate color="primary" size="28" width="2.5" />
-          </div>
-        </template>
-        <template #error>
-          <div
-            class="d-flex flex-column align-center justify-center fill-height text-caption on-surface-variant ga-1"
-            style="background: rgba(0, 0, 0, 0.35)"
-          >
-            <v-icon size="26" color="warning">mdi-image-broken-variant</v-icon>
-            <span>{{ t('yarj.drawer.loadFailed', '加载失败') }}</span>
-          </div>
-        </template>
-      </v-img>
+        <v-icon size="26" color="warning">mdi-image-broken-variant</v-icon>
+        <span>{{ t('yarj.drawer.loadFailed', '加载失败') }}</span>
+      </div>
       <div class="photo-img-badge text-caption d-flex align-center ga-1">
         <v-icon v-if="isVideoFile(photo.path)" size="14" color="white">mdi-video</v-icon>
         <span>{{
@@ -336,7 +335,7 @@ function handleCardClick(): void {
     </div>
 
     <!-- 照片信息与标签 -->
-    <v-card-text class="pa-4 pb-2">
+    <div class="pa-4 pb-2">
       <div class="d-flex align-center justify-space-between mb-2">
         <div
           class="text-body-2 font-weight-bold text-truncate flex-grow-1 mr-3 cursor-pointer"
@@ -366,14 +365,14 @@ function handleCardClick(): void {
             <v-icon size="16" color="secondary">mdi-auto-fix</v-icon>
             <span>{{ t('yarj.correct.badge', 'GPS 已纠正') }}</span>
           </div>
-          <v-chip
+          <KitChip
             v-if="photo.gps_corrected.drift_distance_km"
-            size="x-small"
-            color="secondary"
-            variant="tonal"
+            size="inline"
+            tone="neutral"
+            variant="soft"
           >
             偏移 {{ photo.gps_corrected.drift_distance_km }} km
-          </v-chip>
+          </KitChip>
         </div>
         <div class="text-caption on-surface-variant mb-1 line-height-tight">
           {{ photo.gps_corrected.reason }}
@@ -382,16 +381,14 @@ function handleCardClick(): void {
           <div class="font-mono text-caption text-truncate on-surface-variant">
             {{ photo.gps_corrected.lat.toFixed(4) }}°, {{ photo.gps_corrected.lon.toFixed(4) }}°
           </div>
-          <v-btn
-            icon
-            size="small"
-            variant="text"
-            color="secondary"
+          <KitButton
+            icon-only
+            size="sm"
+            variant="ghost"
+            icon="mdi-crosshairs-gps"
             :title="t('yarj.drawer.locate', '定位到地图中心')"
             @click.stop="emit('locate', [photo.gps_corrected.lon, photo.gps_corrected.lat])"
-          >
-            <v-icon size="18">mdi-crosshairs-gps</v-icon>
-          </v-btn>
+          />
         </div>
       </div>
 
@@ -405,33 +402,31 @@ function handleCardClick(): void {
             <v-icon size="16" color="warning">mdi-map-marker-question-outline</v-icon>
             <span>{{ t('yarj.guess.badge', '大致 GPS 猜测') }}</span>
           </div>
-          <v-chip size="x-small" color="warning" variant="tonal">
+          <KitChip size="inline" tone="warning" variant="soft">
             {{ (guessedGps.distanceM / 1000).toFixed(1) }} km
-          </v-chip>
+          </KitChip>
         </div>
         <div class="d-flex align-center justify-space-between ga-2 mt-2">
           <div class="font-mono text-caption text-truncate on-surface-variant">
             {{ guessedGps.lat.toFixed(4) }}, {{ guessedGps.lon.toFixed(4) }}
           </div>
           <div class="d-flex align-center ga-1 flex-shrink-0">
-            <v-btn
+            <KitButton
               variant="tonal"
-              color="warning"
-              prepend-icon="mdi-check-decagram"
+              icon="mdi-check-decagram"
               :loading="solidifying"
               @click.stop="solidifyGps"
             >
               {{ t('yarj.guess.solidify', '固化此位置') }}
-            </v-btn>
-            <v-btn
-              icon
-              size="small"
-              variant="text"
+            </KitButton>
+            <KitButton
+              icon-only
+              size="sm"
+              variant="ghost"
+              icon="mdi-crosshairs-gps"
               :title="t('yarj.drawer.locate', '定位到地图中心')"
               @click.stop="emit('locate', [guessedGps.lon, guessedGps.lat])"
-            >
-              <v-icon size="18">mdi-crosshairs-gps</v-icon>
-            </v-btn>
+            />
           </div>
         </div>
       </div>
@@ -444,142 +439,132 @@ function handleCardClick(): void {
 
       <!-- 标签展示 -->
       <div v-if="!isEditing" class="d-flex flex-wrap align-center ga-2 mb-2">
-        <v-chip
+        <KitChip
           v-for="tag in photoTags"
           :key="tag"
-          variant="tonal"
-          color="primary"
+          size="inline"
+          tone="primary"
+          variant="soft"
           class="photo-chip"
         >
           {{ tag }}
-        </v-chip>
-        <v-chip
+        </KitChip>
+        <KitChip
           v-if="!photoTags.length && !photoComment"
-          variant="outlined"
-          class="on-surface-variant cursor-pointer photo-chip"
+          size="inline"
+          tone="neutral"
+          variant="outline"
+          interactive
+          class="on-surface-variant photo-chip"
           @click="startEdit"
         >
           <v-icon size="14" class="mr-1">mdi-plus</v-icon>
           {{ t('yarj.drawer.addTag', '添加标签/备注') }}
-        </v-chip>
+        </KitChip>
       </div>
 
       <!-- 内联编辑表单（支持编辑标签、备注、GPS 经纬度） -->
       <div v-if="isEditing" class="edit-form mb-2 d-flex flex-column ga-3 pt-1">
         <div class="d-flex ga-3">
-          <v-text-field
+          <KitTextField
             v-model="editingLat"
+            size="sm"
             :label="t('yarj.lightbox.latLabel', '纬度 (Lat)')"
-            density="compact"
-            variant="outlined"
-            hide-details
+            class="flex-grow-1"
           />
-          <v-text-field
+          <KitTextField
             v-model="editingLon"
+            size="sm"
             :label="t('yarj.lightbox.lonLabel', '经度 (Lon)')"
-            density="compact"
-            variant="outlined"
-            hide-details
+            class="flex-grow-1"
           />
         </div>
-        <v-btn
-          variant="outlined"
-          prepend-icon="mdi-crosshairs-gps"
+        <KitButton
+          variant="secondary"
+          icon="mdi-crosshairs-gps"
           class="on-surface-variant"
           @click="emit('pick-gps', photo)"
         >
           {{ t('yarj.drawer.pickOnMap', '在地图上点击拾取坐标') }}
-        </v-btn>
-        <v-text-field
+        </KitButton>
+        <KitTextField
           v-model="editingTags"
+          size="sm"
           :label="t('yarj.drawer.tagsLabel', '标签（逗号或空格分隔）')"
-          density="compact"
-          variant="outlined"
-          hide-details
-          autofocus
           @keydown.enter="saveEdit"
           @keydown.esc="cancelEdit"
         />
-        <v-textarea
+        <KitTextarea
           v-model="editingComment"
           :label="t('yarj.drawer.commentLabel', '备注 / 旅途记录')"
-          density="compact"
-          variant="outlined"
-          rows="2"
-          hide-details
-          no-resize
+          :rows="2"
+          resize="none"
           @keydown.esc="cancelEdit"
         />
         <div class="d-flex align-center justify-end ga-2 pt-2">
-          <v-btn variant="text" @click="cancelEdit">
+          <KitButton variant="ghost" @click="cancelEdit">
             {{ t('yarj.drawer.cancel', '取消') }}
-          </v-btn>
-          <v-btn color="primary" variant="flat" :loading="saving" @click="saveEdit">
+          </KitButton>
+          <KitButton variant="primary" :loading="saving" @click="saveEdit">
             {{ t('yarj.drawer.save', '保存') }}
-          </v-btn>
+          </KitButton>
         </div>
       </div>
 
       <!-- 完整元数据 (JSON 树) -->
-      <v-expand-transition>
-        <div v-if="isJsonExpanded" class="mt-3">
-          <JsonTreeView
-            :data="photo"
-            root-name="photo"
-            :editable="isEditing"
-            @save="onSaveJsonTree"
-          />
-        </div>
-      </v-expand-transition>
-    </v-card-text>
+      <div v-if="isJsonExpanded" class="mt-3">
+        <JsonTreeView
+          :data="photo"
+          root-name="photo"
+          :editable="isEditing"
+          @save="onSaveJsonTree"
+        />
+      </div>
+    </div>
 
     <!-- 底部操作区 -->
-    <v-card-actions class="px-4 pb-3 pt-1 ga-2 d-flex align-center flex-wrap">
+    <div class="px-4 pb-3 pt-1 ga-2 d-flex align-center justify-space-between flex-wrap">
       <div class="d-flex align-center ga-1">
-        <v-btn
-          icon
-          size="small"
-          variant="text"
+        <KitButton
+          icon-only
+          size="sm"
+          variant="ghost"
+          icon="mdi-pencil-outline"
           :title="t('yarj.drawer.edit', '编辑坐标、标签与备注')"
           @click="startEdit"
-        >
-          <v-icon size="18">mdi-pencil-outline</v-icon>
-        </v-btn>
-        <v-btn
-          icon
-          size="small"
-          variant="text"
-          :color="isJsonExpanded ? 'primary' : undefined"
+        />
+        <KitButton
+          icon-only
+          size="sm"
+          :variant="isJsonExpanded ? 'tonal' : 'ghost'"
+          icon="mdi-code-json"
           :title="t('yarj.lightbox.metadataTree', '查看完整数据库元数据 (JSON)')"
           @click="isJsonExpanded = !isJsonExpanded"
-        >
-          <v-icon size="18">mdi-code-json</v-icon>
-        </v-btn>
-        <v-btn
+        />
+        <KitButton
           v-if="photo.gps_lat != null && photo.gps_lon != null"
-          icon
-          size="small"
-          variant="text"
+          icon-only
+          size="sm"
+          variant="ghost"
+          icon="mdi-map-marker-radius"
           :loading="geocoding"
           :title="t('yarj.lightbox.reverseGeocode', '解析详细地名地址')"
           @click="triggerReverseGeocode"
-        >
-          <v-icon size="18">mdi-map-marker-radius</v-icon>
-        </v-btn>
-        <v-btn
-          icon
-          size="small"
-          variant="text"
+        />
+        <KitButton
+          icon-only
+          size="sm"
+          variant="ghost"
+          icon="mdi-map-marker-plus-outline"
           :title="t('yarj.drawer.changeGps', '在地图上点击拾取/更改坐标')"
           @click="emit('pick-gps', photo)"
-        >
-          <v-icon size="18">mdi-map-marker-plus-outline</v-icon>
-        </v-btn>
-        <v-btn
+        />
+        <KitButton
           v-if="(photo.gps_lon != null && photo.gps_lat != null) || guessedGps"
-          icon
-          size="small"
-          variant="text"
+          icon-only
+          size="sm"
+          variant="ghost"
+          icon="mdi-crosshairs-gps"
           :title="t('yarj.drawer.locate', '定位到地图中心')"
           @click="
             emit(
@@ -589,27 +574,22 @@ function handleCardClick(): void {
                 : [guessedGps!.lon, guessedGps!.lat]
             )
           "
-        >
-          <v-icon size="18">mdi-crosshairs-gps</v-icon>
-        </v-btn>
-        <v-btn
-          icon
-          size="small"
-          variant="text"
+        />
+        <KitButton
+          icon-only
+          size="sm"
+          variant="ghost"
+          icon="mdi-content-copy"
           :title="t('yarj.drawer.copyPath', '复制文件路径')"
           @click="copyPath"
-        >
-          <v-icon size="18">mdi-content-copy</v-icon>
-        </v-btn>
+        />
       </div>
 
-      <v-spacer />
-
-      <v-btn variant="text" prepend-icon="mdi-folder-open-outline" @click="openInFolder">
+      <KitButton variant="ghost" icon="mdi-folder-open-outline" @click="openInFolder">
         {{ t('yarj.drawer.showInFolder', '在文件夹中显示') }}
-      </v-btn>
-    </v-card-actions>
-  </v-card>
+      </KitButton>
+    </div>
+  </KitCard>
 </template>
 
 <style scoped>

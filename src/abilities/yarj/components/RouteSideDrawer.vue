@@ -2,6 +2,7 @@
 defineOptions({ name: 'cockpit-yarj-route-side-drawer' })
 
 import { ref, computed } from 'vue'
+import { KitButton, KitCard, KitChip, KitTextField, useKitSurface } from '@ui/kit'
 import type { Route } from '../types'
 import { isRouteIntersectingCircle } from '../route-parser'
 import { useYarjCompact } from '../composables/useYarjCompact'
@@ -22,6 +23,7 @@ const emit = defineEmits<{
 }>()
 
 const compact = useYarjCompact()
+useKitSurface()
 const swipe = useSwipeDismiss(
   computed(() => props.modelValue),
   () => emit('update:modelValue', false)
@@ -29,6 +31,14 @@ const swipe = useSwipeDismiss(
 
 const searchQuery = ref('')
 const selectedActivity = ref<string>('all')
+
+const activityFilters = [
+  { value: 'all', label: '全部' },
+  { value: 'cycling', label: '骑行' },
+  { value: 'running', label: '跑步' },
+  { value: 'walking', label: '健步' },
+  { value: 'hiking', label: '徒步' }
+]
 
 function formatDuration(sec: number): string {
   if (!sec || sec < 0) return '00:00'
@@ -112,7 +122,7 @@ function onRouteClick(route: Route): void {
     <div
       v-if="modelValue"
       v-privacy="'yarj.location'"
-      class="yarj-route-drawer"
+      class="yarj-route-drawer kit-popover"
       :class="{ 'is-compact': compact }"
       :style="swipe.style.value"
       v-on="swipe.handlers"
@@ -123,51 +133,49 @@ function onRouteClick(route: Route): void {
         <div class="d-flex align-center ga-2">
           <v-icon color="primary" size="24">mdi-routes</v-icon>
           <span class="text-subtitle-1 font-weight-bold">运动轨迹航线</span>
-          <v-chip size="small" variant="tonal" color="primary" class="font-weight-medium">
+          <KitChip size="inline" tone="primary" variant="soft" class="font-weight-medium">
             {{ filteredRoutes.length }} / {{ routes.length }}
-          </v-chip>
+          </KitChip>
         </div>
-        <v-btn icon="mdi-close" variant="text" size="small" @click="close" />
+        <KitButton icon-only size="sm" variant="ghost" icon="mdi-close" @click="close" />
       </div>
 
       <!-- 搜索与空间筛选 -->
       <div class="px-4 py-3 border-b flex-shrink-0">
-        <v-text-field
+        <KitTextField
           v-model="searchQuery"
-          placeholder="搜索航线名称或 :gps(经度, 纬度, 距离km)"
-          prepend-inner-icon="mdi-magnify"
-          density="compact"
-          variant="outlined"
-          hide-details
+          size="sm"
           clearable
+          prefix-icon="mdi-magnify"
+          placeholder="搜索航线名称或 :gps(经度, 纬度, 距离km)"
           class="mb-2"
         />
 
         <div class="d-flex align-center justify-space-between flex-wrap ga-1">
-          <v-chip-group
-            v-model="selectedActivity"
-            mandatory
-            filter
-            variant="tonal"
-            density="compact"
-          >
-            <v-chip value="all">全部</v-chip>
-            <v-chip value="cycling">骑行</v-chip>
-            <v-chip value="running">跑步</v-chip>
-            <v-chip value="walking">健步</v-chip>
-            <v-chip value="hiking">徒步</v-chip>
-          </v-chip-group>
+          <div class="d-flex ga-1 flex-wrap">
+            <KitChip
+              v-for="act in activityFilters"
+              :key="act.value"
+              size="inline"
+              interactive
+              :active="selectedActivity === act.value"
+              :tone="selectedActivity === act.value ? 'primary' : 'neutral'"
+              :variant="selectedActivity === act.value ? 'soft' : 'outline'"
+              @click="selectedActivity = act.value"
+            >
+              {{ act.label }}
+            </KitChip>
+          </div>
 
           <!-- 若有当前聚焦航线，提示重置聚焦 -->
-          <v-btn
+          <KitButton
             v-if="activeRouteId"
-            variant="text"
-            color="warning"
-            prepend-icon="mdi-eye-off-outline"
+            variant="ghost"
+            icon="mdi-eye-off-outline"
             @click="emit('toggleActive', '')"
           >
             显示全部航线
-          </v-btn>
+          </KitButton>
         </div>
       </div>
 
@@ -180,18 +188,18 @@ function onRouteClick(route: Route): void {
         </div>
 
         <div v-else class="d-flex flex-column ga-3">
-          <v-card
+          <KitCard
             v-for="route in filteredRoutes"
             :key="route.id"
-            rounded="lg"
-            variant="tonal"
+            variant="subtle"
+            padding="sm"
             :class="[
               'route-card cursor-pointer flex-shrink-0',
               { 'route-card-active': activeRouteId === route.id }
             ]"
             @click="onRouteClick(route)"
           >
-            <div class="pa-3">
+            <div>
               <div class="d-flex align-center justify-space-between mb-2">
                 <div class="d-flex align-center ga-2 min-w-0">
                   <v-icon
@@ -227,36 +235,33 @@ function onRouteClick(route: Route): void {
 
                 <div class="d-flex align-center ga-1 flex-shrink-0">
                   <!-- 独立聚焦开关（降低其他路线存在感，防止光污染） -->
-                  <v-btn
-                    icon
-                    size="small"
-                    variant="text"
-                    :color="activeRouteId === route.id ? 'primary' : 'default'"
+                  <KitButton
+                    icon-only
+                    size="sm"
+                    :variant="activeRouteId === route.id ? 'tonal' : 'ghost'"
+                    :icon="activeRouteId === route.id ? 'mdi-lightbulb' : 'mdi-lightbulb-outline'"
                     :title="
                       activeRouteId === route.id ? '取消单独高亮' : '高亮此航线并暗化其余航线'
                     "
                     @click.stop="emit('toggleActive', activeRouteId === route.id ? '' : route.id)"
-                  >
-                    <v-icon size="18">{{
-                      activeRouteId === route.id ? 'mdi-lightbulb' : 'mdi-lightbulb-outline'
-                    }}</v-icon>
-                  </v-btn>
+                  />
 
                   <!-- 详情看板 -->
-                  <v-btn
+                  <KitButton
+                    icon-only
+                    size="sm"
+                    variant="ghost"
                     icon="mdi-chart-box-outline"
-                    size="small"
-                    variant="text"
                     title="查看完整运动数据看板"
                     @click.stop="emit('openDetail', route)"
                   />
 
                   <!-- 从库中移除此记录 -->
-                  <v-btn
+                  <KitButton
+                    icon-only
+                    size="sm"
+                    variant="danger"
                     icon="mdi-delete-outline"
-                    size="small"
-                    variant="text"
-                    color="error"
                     title="从数据库移除此航线记录"
                     @click.stop="emit('deleteRoute', route)"
                   />
@@ -327,7 +332,7 @@ function onRouteClick(route: Route): void {
                 </div>
               </div>
             </div>
-          </v-card>
+          </KitCard>
         </div>
       </div>
     </div>
@@ -345,9 +350,6 @@ function onRouteClick(route: Route): void {
   z-index: 25;
   display: flex;
   flex-direction: column;
-  background: rgba(var(--v-theme-surface), 0.9);
-  backdrop-filter: blur(24px) saturate(1.2);
-  -webkit-backdrop-filter: blur(24px) saturate(1.2);
   border: 1px solid rgba(var(--v-theme-surface-bright), 0.28);
   border-radius: 18px;
   box-shadow: 0 12px 36px rgba(0, 0, 0, 0.4);

@@ -7,6 +7,7 @@ defineOptions({ name: 'cockpit-yarj-photo-lightbox' })
 import { ref, computed, watch, onBeforeUnmount, inject } from 'vue'
 import type { Ref } from 'vue'
 import { translate } from '@ui/i18n'
+import { KitButton, KitChip, useKitSurface } from '@ui/kit'
 import type { Photo, GuessedGps } from '../types'
 import { isVideoFile, photoThumbUrl } from '../types'
 import PhotoLightboxInfoPanel from './PhotoLightboxInfoPanel.vue'
@@ -31,6 +32,7 @@ const uiLang = inject('cockpit:lang', ref('zh')) as Ref<string>
 const t = (key: string, fallback?: string): string => translate(uiLang.value, key, fallback)
 
 const compact = useYarjCompact()
+useKitSurface()
 const currentIndex = ref(props.initialIndex ?? 0)
 // 窄屏下信息面板是盖在照片上的底部面板，默认收起
 const showInfo = ref(!compact.value)
@@ -327,25 +329,25 @@ onBeforeUnmount(() => {
     <div v-if="open && currentPhoto" class="yarj-lightbox-overlay" @click.self="emit('close')">
       <!-- 顶部快捷控制条 -->
       <div
-        class="lightbox-topbar d-flex align-center justify-space-between"
+        class="lightbox-topbar kit-surface d-flex align-center justify-space-between"
         :class="compact ? 'px-3 py-2' : 'px-5 py-3'"
       >
         <div
           class="d-flex align-center min-w-0 flex-grow-1"
           :class="compact ? 'ga-2 mr-2' : 'ga-3 mr-4'"
         >
-          <v-btn
+          <KitButton
             v-if="!compact"
             variant="tonal"
-            prepend-icon="mdi-arrow-left"
+            icon="mdi-arrow-left"
             :title="t('yarj.lightbox.back', '返回地图 (Esc)')"
             @click="emit('close')"
           >
             {{ t('yarj.lightbox.back', '返回地图') }}
-          </v-btn>
-          <v-chip v-if="!compact" variant="tonal" color="primary" class="photo-top-chip">
+          </KitButton>
+          <KitChip v-if="!compact" size="inline" tone="primary" class="photo-top-chip">
             {{ currentIndex + 1 }} / {{ photos.length }}
-          </v-chip>
+          </KitChip>
           <span class="text-body-2 font-weight-bold text-truncate" :title="currentPhoto.path">
             {{ currentPhoto.path.split('/').pop() }}
           </span>
@@ -353,84 +355,74 @@ onBeforeUnmount(() => {
 
         <div class="d-flex align-center flex-shrink-0" :class="compact ? 'ga-1' : 'ga-2'">
           <!-- 窄屏：放大缩小靠双指 / 双击，旋转只留顺时针，「在文件夹中打开」在手机上没有意义 -->
-          <v-btn
+          <KitButton
             v-if="!compact"
-            icon
-            size="small"
-            variant="text"
+            icon-only
+            size="sm"
+            variant="ghost"
+            icon="mdi-magnify-plus-outline"
             :title="t('yarj.lightbox.zoomIn', '放大 (+)')"
             @click="zoomIn"
-          >
-            <v-icon size="20">mdi-magnify-plus-outline</v-icon>
-          </v-btn>
-          <v-btn
+          />
+          <KitButton
             v-if="!compact"
-            icon
-            size="small"
-            variant="text"
+            icon-only
+            size="sm"
+            variant="ghost"
+            icon="mdi-magnify-minus-outline"
             :title="t('yarj.lightbox.zoomOut', '缩小 (-)')"
             @click="zoomOut"
-          >
-            <v-icon size="20">mdi-magnify-minus-outline</v-icon>
-          </v-btn>
-          <v-btn
-            icon
-            size="small"
-            variant="text"
+          />
+          <KitButton
+            icon-only
+            size="sm"
+            variant="ghost"
+            icon="mdi-fit-to-screen-outline"
             :title="t('yarj.lightbox.reset', '复位 (0)')"
             @click="resetTransform"
-          >
-            <v-icon size="20">mdi-fit-to-screen-outline</v-icon>
-          </v-btn>
-          <v-btn
+          />
+          <KitButton
             v-if="!compact"
-            icon
-            size="small"
-            variant="text"
+            icon-only
+            size="sm"
+            variant="ghost"
+            icon="mdi-rotate-left"
             :title="t('yarj.lightbox.rotateLeft', '逆时针旋转 (Shift+R)')"
             @click="rotateCounterClockwise"
-          >
-            <v-icon size="20">mdi-rotate-left</v-icon>
-          </v-btn>
-          <v-btn
-            icon
-            size="small"
-            variant="text"
+          />
+          <KitButton
+            icon-only
+            size="sm"
+            variant="ghost"
+            icon="mdi-rotate-right"
             :title="t('yarj.lightbox.rotate', '顺时针旋转 (R)')"
             @click="rotateClockwise"
-          >
-            <v-icon size="20">mdi-rotate-right</v-icon>
-          </v-btn>
-          <v-btn
-            icon
-            size="small"
-            variant="text"
-            :color="showInfo ? 'primary' : 'default'"
+          />
+          <KitButton
+            icon-only
+            size="sm"
+            :variant="showInfo ? 'tonal' : 'ghost'"
+            icon="mdi-information-outline"
             :title="t('yarj.lightbox.toggleInfo', '详细信息 (I)')"
             @click="showInfo = !showInfo"
-          >
-            <v-icon size="20">mdi-information-outline</v-icon>
-          </v-btn>
-          <v-btn
+          />
+          <KitButton
             v-if="!compact"
-            icon
-            size="small"
-            variant="text"
+            icon-only
+            size="sm"
+            variant="ghost"
+            icon="mdi-folder-open-outline"
             :title="t('yarj.lightbox.showInFolder', '在文件夹中打开')"
             @click="openInFolder(currentPhoto.path)"
-          >
-            <v-icon size="20">mdi-folder-open-outline</v-icon>
-          </v-btn>
-          <v-btn
-            icon
-            size="small"
-            variant="text"
-            color="error"
+          />
+          <KitButton
+            icon-only
+            size="sm"
+            variant="danger"
+            icon="mdi-close"
             :title="t('yarj.drawer.close', '关闭 (Esc)')"
             @click="emit('close')"
-          >
-            <v-icon size="22">mdi-close</v-icon>
-          </v-btn>
+          />
         </div>
       </div>
 
@@ -482,7 +474,10 @@ onBeforeUnmount(() => {
               @click.stop
               @dblclick.stop
             />
-            <div v-if="videoPlayError" class="video-error-fallback pa-6 text-center rounded-2xl">
+            <div
+              v-if="videoPlayError"
+              class="video-error-fallback kit-popover pa-6 text-center rounded-2xl"
+            >
               <v-icon size="48" color="warning" class="mb-3">mdi-alert-circle-outline</v-icon>
               <div class="text-h6 font-weight-bold mb-1">
                 {{ t('yarj.lightbox.videoDecodeFailed', '内嵌播放器无法直接播放此视频') }}
@@ -496,21 +491,20 @@ onBeforeUnmount(() => {
                 }}
               </div>
               <div class="d-flex ga-3 justify-center">
-                <v-btn
-                  variant="flat"
-                  color="primary"
-                  prepend-icon="mdi-play-circle"
+                <KitButton
+                  variant="primary"
+                  icon="mdi-play-circle"
                   @click="openExternalVideo(currentPhoto.path)"
                 >
                   {{ t('yarj.lightbox.openExternalPlayer', '在系统播放器中打开') }}
-                </v-btn>
-                <v-btn
+                </KitButton>
+                <KitButton
                   variant="tonal"
-                  prepend-icon="mdi-folder-open-outline"
+                  icon="mdi-folder-open-outline"
                   @click="openInFolder(currentPhoto.path)"
                 >
                   {{ t('yarj.lightbox.showInFolder', '在文件夹中打开') }}
-                </v-btn>
+                </KitButton>
               </div>
             </div>
           </div>
@@ -529,11 +523,15 @@ onBeforeUnmount(() => {
           />
 
           <!-- 画面下方悬浮居中切换控制条（上一张 / 计数 / 下一张） -->
-          <div v-if="photos.length > 1 && !(compact && showInfo)" class="lightbox-bottom-nav">
-            <v-btn
+          <div
+            v-if="photos.length > 1 && !(compact && showInfo)"
+            class="lightbox-bottom-nav kit-popover"
+          >
+            <KitButton
               variant="tonal"
+              icon-only
+              size="sm"
               icon="mdi-chevron-left"
-              size="small"
               class="bottom-nav-btn"
               :title="t('yarj.lightbox.prev', '上一张 (←)')"
               @pointerdown.stop
@@ -544,10 +542,11 @@ onBeforeUnmount(() => {
             <div class="bottom-nav-counter px-3 font-mono text-caption font-weight-bold">
               {{ currentIndex + 1 }} / {{ photos.length }}
             </div>
-            <v-btn
+            <KitButton
               variant="tonal"
+              icon-only
+              size="sm"
               icon="mdi-chevron-right"
-              size="small"
               class="bottom-nav-btn"
               :title="t('yarj.lightbox.next', '下一张 (→)')"
               @pointerdown.stop
@@ -592,8 +591,6 @@ onBeforeUnmount(() => {
 
 .lightbox-topbar {
   flex-shrink: 0;
-  background: rgba(var(--v-theme-surface), var(--glass-a, 0.6));
-  backdrop-filter: blur(16px);
   border-bottom: 1px solid rgba(var(--v-theme-surface-bright), 0.2);
   z-index: 10;
 }
@@ -673,9 +670,6 @@ onBeforeUnmount(() => {
 }
 
 .video-error-fallback {
-  background: rgba(var(--v-theme-surface), var(--glass-a, 0.88));
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
   border: 1px solid rgba(var(--v-theme-warning), 0.3);
   max-width: 440px;
   box-shadow: 0 16px 48px rgba(0, 0, 0, 0.6);
@@ -691,9 +685,6 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 8px;
   padding: 6px 14px;
-  background: rgba(var(--v-theme-surface), var(--glass-a, 0.85));
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
   border: 1px solid rgba(var(--v-theme-surface-bright), 0.3);
   border-radius: 28px;
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);

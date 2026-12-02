@@ -2,10 +2,12 @@
 defineOptions({ name: 'cockpit-yarj-route-playback-bar' })
 
 import { ref } from 'vue'
+import { KitButton, KitChip, KitSlider, useKitSurface } from '@ui/kit'
 import type { Route, RouteSplit } from '../types'
 import { useYarjCompact } from '../composables/useYarjCompact'
 
 const compact = useYarjCompact()
+useKitSurface()
 
 const props = withDefaults(
   defineProps<{
@@ -82,12 +84,12 @@ function cycleOtherRoutesMode(): void {
     class="yarj-route-playback-bar"
     :class="{ 'has-drawer-open': photosDrawerOpen, 'is-compact': compact }"
   >
-    <div class="playback-card d-flex flex-column ga-3">
+    <div class="playback-card kit-popover d-flex flex-column ga-3">
       <!-- 1. 顶部行：航线标题、实时运动指标与右侧动作 -->
       <div class="d-flex align-center justify-space-between ga-3 flex-wrap">
         <div class="d-flex align-center ga-2 min-w-0 flex-grow-1 playback-title">
-          <v-avatar color="primary" size="32" variant="tonal" class="flex-shrink-0">
-            <v-icon size="18">
+          <div class="playback-avatar flex-shrink-0">
+            <v-icon size="18" color="primary">
               {{
                 route.activityType === 'cycling'
                   ? 'mdi-bike'
@@ -100,132 +102,120 @@ function cycleOtherRoutesMode(): void {
                         : 'mdi-motion-play'
               }}
             </v-icon>
-          </v-avatar>
+          </div>
 
           <span class="text-subtitle-1 font-weight-bold text-truncate">{{ route.name }}</span>
 
           <!-- 实时速度 -->
-          <v-chip
+          <KitChip
             v-if="currentSpeedKmh != null && currentSpeedKmh > 0"
-            size="small"
-            color="primary"
-            variant="tonal"
+            size="inline"
+            tone="primary"
+            variant="soft"
             class="font-mono font-weight-medium"
           >
-            <v-icon start size="14">mdi-speedometer</v-icon>
+            <v-icon size="14" class="mr-1">mdi-speedometer</v-icon>
             {{ currentSpeedKmh.toFixed(1) }} km/h
-          </v-chip>
+          </KitChip>
 
           <!-- 实时海拔 -->
-          <v-chip
+          <KitChip
             v-if="currentEleM != null"
-            size="small"
-            variant="tonal"
+            size="inline"
+            tone="neutral"
+            variant="soft"
             class="font-mono font-weight-medium"
           >
-            <v-icon start size="14">mdi-elevation-rise</v-icon>
+            <v-icon size="14" class="mr-1">mdi-elevation-rise</v-icon>
             {{ currentEleM.toFixed(0) }} m
-          </v-chip>
+          </KitChip>
 
           <!-- 实时心率 -->
-          <v-chip
+          <KitChip
             v-if="currentHr != null && currentHr > 0"
-            size="small"
-            color="error"
-            variant="tonal"
+            size="inline"
+            tone="error"
+            variant="soft"
             class="font-mono font-weight-medium"
           >
-            <v-icon start size="14">mdi-heart-pulse</v-icon>
+            <v-icon size="14" class="mr-1">mdi-heart-pulse</v-icon>
             {{ currentHr }} bpm
-          </v-chip>
+          </KitChip>
         </div>
 
         <!-- 右侧动作组 -->
         <div class="d-flex align-center ga-2 flex-shrink-0 playback-actions">
           <!-- 周围时刻图片侧栏切换开关（窄屏只留图标 + 角标） -->
-          <v-btn
-            v-if="compact"
-            :color="photosDrawerOpen ? 'primary' : undefined"
-            :variant="photosDrawerOpen ? 'flat' : 'tonal'"
-            size="small"
-            icon
-            title="周围时刻照片"
-            @click="emit('togglePhotosDrawer')"
-          >
-            <v-badge
-              v-if="currentPhotosCount > 0"
-              color="primary"
-              :content="currentPhotosCount"
-              floating
-            >
-              <v-icon size="18">mdi-camera-timer</v-icon>
-            </v-badge>
-            <v-icon v-else size="18">mdi-camera-timer</v-icon>
-          </v-btn>
-          <v-btn
+          <div v-if="compact" class="photos-btn-wrap">
+            <KitButton
+              :variant="photosDrawerOpen ? 'primary' : 'tonal'"
+              icon-only
+              size="sm"
+              icon="mdi-camera-timer"
+              title="周围时刻照片"
+              @click="emit('togglePhotosDrawer')"
+            />
+            <span v-if="currentPhotosCount > 0" class="photos-badge">{{ currentPhotosCount }}</span>
+          </div>
+          <KitButton
             v-else
-            :color="photosDrawerOpen ? 'primary' : undefined"
-            :variant="photosDrawerOpen ? 'flat' : 'tonal'"
-            prepend-icon="mdi-camera-timer"
-            class="font-weight-medium px-3"
+            :variant="photosDrawerOpen ? 'primary' : 'tonal'"
+            icon="mdi-camera-timer"
+            class="font-weight-medium"
             @click="emit('togglePhotosDrawer')"
           >
             周围时刻照片
-            <v-badge
-              v-if="currentPhotosCount > 0"
-              inline
-              color="primary"
-              :content="currentPhotosCount"
-              class="ml-1"
-            />
-          </v-btn>
+            <span v-if="currentPhotosCount > 0" class="photos-inline-badge ml-1">{{
+              currentPhotosCount
+            }}</span>
+          </KitButton>
 
           <!-- 视角锁定与跟随 (自动跟随 / 手动档自由视角) -->
-          <v-btn
-            :variant="followCamera ? 'flat' : 'tonal'"
-            :color="followCamera ? 'primary' : undefined"
-            size="small"
-            icon
+          <KitButton
+            :variant="followCamera ? 'primary' : 'tonal'"
+            icon-only
+            size="sm"
+            :icon="followCamera ? 'mdi-crosshairs-gps' : 'mdi-pan'"
             :title="
               followCamera
                 ? '当前：自动跟随（点击切换手动自由视角）'
                 : '当前：手动档/自由视角（点击恢复自动跟随）'
             "
             @click="toggleFollowCamera"
-          >
-            <v-icon size="18">{{ followCamera ? 'mdi-crosshairs-gps' : 'mdi-pan' }}</v-icon>
-          </v-btn>
+          />
 
           <!-- 当前完整路线全貌显隐切换 -->
-          <v-btn
-            :variant="showFullRoute ? 'flat' : 'tonal'"
-            :color="showFullRoute ? 'primary' : undefined"
-            size="small"
-            icon
+          <KitButton
+            :variant="showFullRoute ? 'primary' : 'tonal'"
+            icon-only
+            size="sm"
+            :icon="showFullRoute ? 'mdi-routes' : 'mdi-map-marker-path'"
             :title="
               showFullRoute
                 ? '当前完整路线：已显示（点击在播放时隐藏全貌，仅随行渐进）'
                 : '当前完整路线：已隐藏（点击在播放时显示路线全貌）'
             "
             @click="emit('update:showFullRoute', !showFullRoute)"
-          >
-            <v-icon size="18">
-              {{ showFullRoute ? 'mdi-routes' : 'mdi-map-marker-path' }}
-            </v-icon>
-          </v-btn>
+          />
 
           <!-- 其他航线显隐/淡化切换 -->
-          <v-btn
-            :variant="otherRoutesMode !== 'show' ? 'flat' : 'tonal'"
-            :color="
+          <KitButton
+            :variant="
               otherRoutesMode === 'hide'
                 ? 'primary'
                 : otherRoutesMode === 'dim'
                   ? 'secondary'
-                  : undefined
+                  : 'tonal'
             "
-            size="small"
-            icon
+            icon-only
+            size="sm"
+            :icon="
+              otherRoutesMode === 'hide'
+                ? 'mdi-eye-off-outline'
+                : otherRoutesMode === 'dim'
+                  ? 'mdi-opacity'
+                  : 'mdi-eye-outline'
+            "
             :title="
               otherRoutesMode === 'hide'
                 ? '其他航线：已完全隐藏（点击切换为淡化显示）'
@@ -234,23 +224,14 @@ function cycleOtherRoutesMode(): void {
                   : '其他航线：正常显示（点击切换为完全隐藏）'
             "
             @click="cycleOtherRoutesMode"
-          >
-            <v-icon size="18">
-              {{
-                otherRoutesMode === 'hide'
-                  ? 'mdi-eye-off-outline'
-                  : otherRoutesMode === 'dim'
-                    ? 'mdi-opacity'
-                    : 'mdi-eye-outline'
-              }}
-            </v-icon>
-          </v-btn>
+          />
 
           <!-- 退出播放模式 -->
-          <v-btn
-            variant="text"
+          <KitButton
+            variant="ghost"
+            icon-only
+            size="sm"
             icon="mdi-close"
-            size="small"
             title="退出行程播放"
             @click="emit('close')"
           />
@@ -271,15 +252,12 @@ function cycleOtherRoutesMode(): void {
         </div>
 
         <div class="slider-wrap">
-          <v-slider
+          <KitSlider
             :model-value="progress * 100"
+            size="sm"
             :min="0"
             :max="100"
             :step="0.05"
-            color="primary"
-            track-color="surface-variant"
-            hide-details
-            density="compact"
             @update:model-value="onSliderChange"
           />
         </div>
@@ -289,20 +267,16 @@ function cycleOtherRoutesMode(): void {
       <div class="d-flex align-center justify-space-between ga-2 flex-wrap">
         <!-- 左侧：播放/暂停与微调跳转 -->
         <div class="d-flex align-center ga-2 flex-wrap">
-          <v-btn
-            color="primary"
-            variant="flat"
-            icon
-            size="default"
-            class="elevation-2"
+          <KitButton
+            variant="primary"
+            icon-only
+            :icon="isPlaying ? 'mdi-pause' : 'mdi-play'"
             @click="emit('togglePlay')"
-          >
-            <v-icon size="24">{{ isPlaying ? 'mdi-pause' : 'mdi-play' }}</v-icon>
-          </v-btn>
+          />
 
           <!-- 时间颗粒度跳转按钮组 -->
           <div class="d-flex align-center ml-1 flex-wrap" :class="compact ? 'ga-1' : 'ga-2'">
-            <v-btn
+            <KitButton
               variant="tonal"
               class="font-mono"
               :class="{ 'compact-jump': compact }"
@@ -310,8 +284,8 @@ function cycleOtherRoutesMode(): void {
               @click="emit('jumpTime', -300)"
             >
               -5m
-            </v-btn>
-            <v-btn
+            </KitButton>
+            <KitButton
               variant="tonal"
               class="font-mono"
               :class="{ 'compact-jump': compact }"
@@ -319,8 +293,8 @@ function cycleOtherRoutesMode(): void {
               @click="emit('jumpTime', -60)"
             >
               -1m
-            </v-btn>
-            <v-btn
+            </KitButton>
+            <KitButton
               variant="tonal"
               class="font-mono"
               :class="{ 'compact-jump': compact }"
@@ -328,8 +302,8 @@ function cycleOtherRoutesMode(): void {
               @click="emit('jumpTime', 60)"
             >
               +1m
-            </v-btn>
-            <v-btn
+            </KitButton>
+            <KitButton
               variant="tonal"
               class="font-mono"
               :class="{ 'compact-jump': compact }"
@@ -337,84 +311,71 @@ function cycleOtherRoutesMode(): void {
               @click="emit('jumpTime', 300)"
             >
               +5m
-            </v-btn>
+            </KitButton>
           </div>
 
           <!-- 分公里阶段跳转 (Splits Jump) -->
-          <v-menu
-            v-if="splits && splits.length > 0"
-            v-model="splitsMenuOpen"
-            location="top start"
-            offset="8"
-          >
-            <template #activator="{ props: menuProps }">
-              <v-btn
-                v-if="compact"
-                v-bind="menuProps"
-                variant="tonal"
-                icon
-                size="small"
-                title="分公里里程"
-              >
-                <v-icon size="18">mdi-map-marker-path</v-icon>
-              </v-btn>
-              <v-btn
-                v-else
-                v-bind="menuProps"
-                variant="tonal"
-                prepend-icon="mdi-map-marker-path"
-                class="ml-1"
-              >
-                分公里里程
-              </v-btn>
-            </template>
-            <v-card
-              class="pa-2 rounded-xl elevation-6"
-              min-width="200"
-              max-height="260"
-              style="
-                background: rgba(var(--v-theme-surface), 0.95);
-                backdrop-filter: blur(20px);
-                overflow-y: auto;
-              "
+          <div v-if="splits && splits.length > 0" class="splits-menu-wrap">
+            <KitButton
+              v-if="compact"
+              variant="tonal"
+              icon-only
+              size="sm"
+              icon="mdi-map-marker-path"
+              title="分公里里程"
+              @click="splitsMenuOpen = !splitsMenuOpen"
+            />
+            <KitButton
+              v-else
+              variant="tonal"
+              icon="mdi-map-marker-path"
+              class="ml-1"
+              @click="splitsMenuOpen = !splitsMenuOpen"
             >
+              分公里里程
+            </KitButton>
+            <div v-if="splitsMenuOpen" class="splits-popover kit-popover pa-2 rounded-xl">
               <div class="text-caption text-medium-emphasis px-2 py-1 font-weight-bold">
                 跳转至指定公里里程碑：
               </div>
-              <v-list density="compact" nav class="pa-0">
-                <v-list-item v-for="s in splits" :key="s.km" rounded="lg" @click="onSelectSplit(s)">
-                  <template #prepend>
+              <div class="d-flex flex-column ga-1">
+                <button
+                  v-for="s in splits"
+                  :key="s.km"
+                  type="button"
+                  class="splits-item"
+                  @click="onSelectSplit(s)"
+                >
+                  <span class="d-flex align-center ga-2 font-weight-medium">
                     <v-icon size="16" color="primary">mdi-flag-checkered</v-icon>
-                  </template>
-                  <v-list-item-title class="font-weight-medium">
-                    第 {{ s.km }} 公里
-                  </v-list-item-title>
-                  <template #append>
-                    <span class="text-caption font-mono text-medium-emphasis">
-                      {{ s.avgSpeedKmh }} km/h
-                    </span>
-                  </template>
-                </v-list-item>
-              </v-list>
-            </v-card>
-          </v-menu>
+                    <span>第 {{ s.km }} 公里</span>
+                  </span>
+                  <span class="text-caption font-mono text-medium-emphasis">
+                    {{ s.avgSpeedKmh }} km/h
+                  </span>
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
 
         <!-- 右侧：倍速切换选择器 -->
         <div class="d-flex align-center ga-1">
           <span v-if="!compact" class="text-caption text-medium-emphasis mr-1">播放速率：</span>
           <v-icon v-else size="16" class="text-medium-emphasis mr-1">mdi-speedometer</v-icon>
-          <v-chip
+          <KitChip
             v-for="s in speedOptions"
             :key="s"
-            size="small"
-            :variant="speed === s ? 'flat' : 'tonal'"
-            :color="speed === s ? 'primary' : undefined"
-            class="font-mono cursor-pointer"
+            size="inline"
+            interactive
+            :active="speed === s"
+            :tone="speed === s ? 'primary' : 'neutral'"
+            :variant="speed === s ? 'soft' : 'outline'"
+            class="font-mono"
             @click="emit('update:speed', s)"
           >
             {{ s }}x
-          </v-chip>
+          </KitChip>
         </div>
       </div>
     </div>
@@ -479,13 +440,91 @@ function cycleOtherRoutesMode(): void {
 
 .playback-card {
   pointer-events: auto;
-  background: rgba(var(--v-theme-surface), var(--glass-a, 0.88));
-  backdrop-filter: blur(28px);
-  -webkit-backdrop-filter: blur(28px);
   border: 1px solid rgba(var(--v-theme-surface-bright), 0.25);
   border-radius: 18px;
   padding: 16px 20px;
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+}
+
+.playback-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background: rgba(var(--v-theme-primary), 0.14);
+  display: grid;
+  place-items: center;
+}
+
+.photos-btn-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.photos-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: rgb(var(--v-theme-primary));
+  color: rgb(var(--v-theme-on-primary));
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.photos-inline-badge {
+  display: inline-block;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgb(var(--v-theme-primary));
+  color: rgb(var(--v-theme-on-primary));
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+.splits-menu-wrap {
+  position: relative;
+}
+
+.splits-popover {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  min-width: 210px;
+  max-height: 260px;
+  overflow-y: auto;
+  border: 1px solid rgba(var(--v-theme-surface-bright), 0.25);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  z-index: 30;
+}
+
+.splits-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: rgb(var(--v-theme-on-surface));
+  font-size: 13px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.splits-item:hover {
+  background: rgba(var(--v-theme-primary), 0.12);
 }
 
 .compact-jump {

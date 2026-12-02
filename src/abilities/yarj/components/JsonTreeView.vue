@@ -3,6 +3,7 @@ defineOptions({ name: 'cockpit-yarj-json-tree-view' })
 
 import { ref, watch } from 'vue'
 import JsonTreeNode from './JsonTreeNode.vue'
+import { KitButton, KitTextarea } from '@ui/kit'
 
 const props = withDefaults(
   defineProps<{
@@ -127,34 +128,38 @@ function saveEditRaw(): void {
         <span class="text-caption font-weight-bold">{{ rootName }} (JSON)</span>
       </div>
       <div class="d-flex align-center ga-1">
-        <v-btn
+        <KitButton
           v-if="!isEditingRaw"
-          size="small"
-          variant="text"
+          icon-only
+          size="sm"
+          variant="ghost"
           icon="mdi-unfold-more-horizontal"
           title="全部展开"
           @click="expandAll"
         />
-        <v-btn
+        <KitButton
           v-if="!isEditingRaw"
-          size="small"
-          variant="text"
+          icon-only
+          size="sm"
+          variant="ghost"
           icon="mdi-unfold-less-horizontal"
           title="全部折叠"
           @click="collapseAll"
         />
-        <v-btn
-          size="small"
-          variant="text"
+        <KitButton
+          icon-only
+          size="sm"
+          variant="ghost"
+          :active="copied"
           :icon="copied ? 'mdi-check' : 'mdi-content-copy'"
-          :color="copied ? 'success' : undefined"
           :title="copied ? '已复制' : '复制 JSON'"
           @click="copyJson"
         />
-        <v-btn
+        <KitButton
           v-if="editable && !isEditingRaw"
-          size="small"
-          variant="text"
+          icon-only
+          size="sm"
+          variant="ghost"
           icon="mdi-pencil-outline"
           title="编辑元数据"
           @click="startEditRaw"
@@ -164,20 +169,13 @@ function saveEditRaw(): void {
 
     <!-- JSON 编辑态 -->
     <div v-if="isEditingRaw" class="d-flex flex-column ga-2">
-      <v-textarea
-        v-model="rawJsonText"
-        rows="10"
-        density="compact"
-        variant="outlined"
-        hide-details
-        class="font-mono text-caption"
-      />
+      <KitTextarea v-model="rawJsonText" :rows="10" mono />
       <div v-if="rawJsonError" class="text-caption text-error">
         {{ rawJsonError }}
       </div>
       <div class="d-flex justify-end ga-2 pt-2">
-        <v-btn variant="text" @click="cancelEditRaw">取消</v-btn>
-        <v-btn color="primary" variant="flat" @click="saveEditRaw">保存修改</v-btn>
+        <KitButton size="sm" variant="ghost" @click="cancelEditRaw">取消</KitButton>
+        <KitButton size="sm" variant="primary" @click="saveEditRaw">保存修改</KitButton>
       </div>
     </div>
 

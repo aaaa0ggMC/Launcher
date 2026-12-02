@@ -4,6 +4,7 @@ defineOptions({ name: 'cockpit-yarj-controls' })
 import { inject, ref } from 'vue'
 import type { Ref } from 'vue'
 import { translate } from '@ui/i18n'
+import { KitButton, useKitSurface } from '@ui/kit'
 import { useYarjCompact } from '../composables/useYarjCompact'
 
 defineProps<{
@@ -23,6 +24,7 @@ const emit = defineEmits<{
 const uiLang = inject('cockpit:lang', ref('zh')) as Ref<string>
 const t = (key: string, fallback?: string): string => translate(uiLang.value, key, fallback)
 const compact = useYarjCompact()
+useKitSurface()
 </script>
 
 <template>
@@ -32,10 +34,12 @@ const compact = useYarjCompact()
     class="yarj-controls"
     :class="{ 'is-compact': compact }"
   >
-    <v-btn
-      icon
-      variant="flat"
-      class="yarj-ctrl-btn"
+    <KitButton
+      icon-only
+      size="sm"
+      :variant="explorationActive ? 'tonal' : 'ghost'"
+      icon="mdi-compass"
+      class="yarj-ctrl-btn kit-popover"
       :class="{ active: explorationActive }"
       :disabled="routePlaybackActive"
       :title="
@@ -46,46 +50,43 @@ const compact = useYarjCompact()
             : t('yarj.exploration.title', '我的探索')
       "
       @click="emit('toggle-exploration')"
-    >
-      <v-icon :color="explorationActive ? 'primary' : undefined">mdi-compass</v-icon>
-    </v-btn>
-    <v-btn
-      icon
-      variant="flat"
-      class="yarj-ctrl-btn"
+    />
+    <KitButton
+      icon-only
+      size="sm"
+      variant="ghost"
+      icon="mdi-plus"
+      class="yarj-ctrl-btn kit-popover"
       :title="t('yarj.map.zoomIn', '放大')"
       @click="emit('zoom-in')"
-    >
-      <v-icon>mdi-plus</v-icon>
-    </v-btn>
-    <v-btn
-      icon
-      variant="flat"
-      class="yarj-ctrl-btn"
+    />
+    <KitButton
+      icon-only
+      size="sm"
+      variant="ghost"
+      icon="mdi-minus"
+      class="yarj-ctrl-btn kit-popover"
       :title="t('yarj.map.zoomOut', '缩小')"
       @click="emit('zoom-out')"
-    >
-      <v-icon>mdi-minus</v-icon>
-    </v-btn>
-    <v-btn
-      icon
-      variant="flat"
-      class="yarj-ctrl-btn"
+    />
+    <KitButton
+      icon-only
+      size="sm"
+      variant="ghost"
+      :icon="isGlobe ? 'mdi-earth' : 'mdi-map-outline'"
+      class="yarj-ctrl-btn kit-popover"
       :title="t('yarj.map.projection', '切换地球/平面')"
       @click="emit('toggle-projection')"
-    >
-      <v-icon v-if="isGlobe">mdi-earth</v-icon>
-      <v-icon v-else>mdi-map-outline</v-icon>
-    </v-btn>
-    <v-btn
-      icon
-      variant="flat"
-      class="yarj-ctrl-btn"
+    />
+    <KitButton
+      icon-only
+      size="sm"
+      variant="ghost"
+      icon="mdi-crosshairs-gps"
+      class="yarj-ctrl-btn kit-popover"
       :title="t('yarj.map.reset', '复位视图')"
       @click="emit('reset-view')"
-    >
-      <v-icon>mdi-crosshairs-gps</v-icon>
-    </v-btn>
+    />
   </div>
 </template>
 
@@ -109,9 +110,6 @@ const compact = useYarjCompact()
   width: 42px !important;
   height: 42px !important;
   border-radius: 12px !important;
-  background: rgba(var(--v-theme-surface), var(--glass-a, 0.65)) !important;
-  backdrop-filter: blur(16px) saturate(1.2);
-  -webkit-backdrop-filter: blur(16px) saturate(1.2);
   border: 1px solid rgba(var(--v-theme-surface-bright), 0.28);
   color: rgb(var(--v-theme-on-surface)) !important;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
@@ -119,6 +117,11 @@ const compact = useYarjCompact()
     transform 0.15s ease,
     background-color 0.15s ease,
     color 0.15s ease;
+}
+
+.yarj-ctrl-btn.active {
+  color: rgb(var(--v-theme-primary)) !important;
+  border-color: rgba(var(--v-theme-primary), 0.45);
 }
 
 .yarj-ctrl-btn:hover {

@@ -1,9 +1,10 @@
 <script setup lang="ts">
 defineOptions({ name: 'cockpit-yarj-maps' })
 
-import { ref, onMounted, inject } from 'vue'
+import { ref, onMounted, onUnmounted, inject } from 'vue'
 import type { Ref } from 'vue'
 import { translate } from '@ui/i18n'
+import { KitButton, KitChip, KitHint, KitSection, KitTextField } from '@ui/kit'
 
 const uiLang = inject('cockpit:lang', ref('zh')) as Ref<string>
 const t = (key: string, fallback?: string): string => translate(uiLang.value, key, fallback)
@@ -23,13 +24,23 @@ interface MapFileInfo {
 const maps = ref<MapFileInfo[]>([])
 const snackOpen = ref(false)
 const snackText = ref('')
-const snackColor = ref('error')
+const snackColor = ref<'error' | 'info' | 'success'>('error')
+let snackTimer: ReturnType<typeof setTimeout> | null = null
 
-function showSnack(text: string, color = 'error'): void {
+function showSnack(text: string, color: 'error' | 'info' | 'success' = 'error'): void {
+  if (snackTimer) clearTimeout(snackTimer)
   snackText.value = text
   snackColor.value = color
   snackOpen.value = true
+  snackTimer = setTimeout(() => {
+    snackOpen.value = false
+    snackTimer = null
+  }, 3500)
 }
+
+onUnmounted(() => {
+  if (snackTimer) clearTimeout(snackTimer)
+})
 
 async function refresh(): Promise<void> {
   maps.value = ((await window.cockpit.command('yarj.maps')) as MapFileInfo[]) ?? []
@@ -86,121 +97,116 @@ defineExpose({
 </script>
 
 <template>
-  <v-card rounded="lg" variant="tonal" class="card-fill">
-    <v-card-title class="text-subtitle-2">{{ t('yarj.maps.title', '地图文件') }}</v-card-title>
-    <v-card-text>
-      <div class="text-caption on-surface-variant mb-3">
-        {{
-          t(
-            'yarj.maps.desc',
-            '添加 MBTiles 地图文件（如 GlobalMap_ADM0_2.mbtiles），「缩放级别」决定打开时的默认缩放。'
-          )
-        }}
-      </div>
+  <KitSection variant="card" :title="t('yarj.maps.title', '地图文件')" class="card-fill">
+    <KitHint class="mb-3">
+      {{
+        t(
+          'yarj.maps.desc',
+          '添加 MBTiles 地图文件（如 GlobalMap_ADM0_2.mbtiles），「缩放级别」决定打开时的默认缩放。'
+        )
+      }}
+    </KitHint>
 
-      <div v-if="maps.length > 0" class="d-flex flex-column ga-2 rules-list">
-        <div v-for="(m, i) in maps" :key="m.id" class="d-flex align-center ga-2 flex-wrap map-row">
-          <!-- Zoom 范围 -->
-          <v-chip
-            variant="tonal"
-            size="small"
-            class="zoom-chip"
-            :title="
-              t('yarj.maps.zoomRange', '缩放范围 {min}–{max}')
-                .replace('{min}', String(m.minzoom ?? '?'))
-                .replace('{max}', String(m.maxzoom ?? '?'))
-            "
-          >
-            {{ m.minzoom ?? '?' }}–{{ m.maxzoom ?? '?' }}
-          </v-chip>
+    <div v-if="maps.length > 0" class="d-flex flex-column ga-2 rules-list">
+      <div v-for="(m, i) in maps" :key="m.id" class="d-flex align-center ga-2 flex-wrap map-row">
+        <!-- Zoom 范围 -->
+        <KitChip
+          size="inline"
+          class="zoom-chip"
+          :title="
+            t('yarj.maps.zoomRange', '缩放范围 {min}–{max}')
+              .replace('{min}', String(m.minzoom ?? '?'))
+              .replace('{max}', String(m.maxzoom ?? '?'))
+          "
+        >
+          {{ m.minzoom ?? '?' }}–{{ m.maxzoom ?? '?' }}
+        </KitChip>
 
-          <!-- File -->
-          <v-text-field
-            :model-value="m.path"
-            :label="t('yarj.maps.row', '地图 {n}').replace('{n}', String(i + 1))"
-            readonly
-            density="compact"
-            variant="outlined"
-            hide-details
-            class="flex-grow-1 rule-input"
-          >
-            <template #append-inner>
-              <v-btn v-if="m.error" icon variant="text" size="small" color="error" :title="m.error">
-                <v-icon>mdi-alert-circle-outline</v-icon>
-              </v-btn>
-              <v-btn
-                v-else
-                icon
-                variant="text"
-                size="small"
-                :title="t('yarj.maps.info', '地图信息')"
-                @click="
-                  showSnack(
-                    `${m.path} — ${t('yarj.maps.format', '格式')}: ${m.format ?? '?'} · ${t('yarj.maps.tiles', '瓦片数')}: ${m.tileCount ?? '?'}`,
-                    'info'
-                  )
-                "
-              >
-                <v-icon>mdi-information-outline</v-icon>
-              </v-btn>
-            </template>
-          </v-text-field>
+        <!-- File -->
+        <KitTextField
+          :model-value="m.path"
+          size="sm"
+          :label="t('yarj.maps.row', '地图 {n}').replace('{n}', String(i + 1))"
+          readonly
+          class="flex-grow-1 rule-input"
+        >
+          <template #append>
+            <KitButton
+              v-if="m.error"
+              icon-only
+              variant="ghost"
+              size="sm"
+              icon="mdi-alert-circle-outline"
+              :title="m.error"
+            />
+            <KitButton
+              v-else
+              icon-only
+              variant="ghost"
+              size="sm"
+              icon="mdi-information-outline"
+              :title="t('yarj.maps.info', '地图信息')"
+              @click="
+                showSnack(
+                  `${m.path} — ${t('yarj.maps.format', '格式')}: ${m.format ?? '?'} · ${t('yarj.maps.tiles', '瓦片数')}: ${m.tileCount ?? '?'}`,
+                  'info'
+                )
+              "
+            />
+          </template>
+        </KitTextField>
 
-          <!-- ZoomLevel −/+ 步进 -->
-          <div class="d-flex align-center ga-1 zoom-stepper">
-            <v-btn
-              icon
-              size="small"
-              variant="flat"
-              :disabled="(m.defaultZoom ?? m.minzoom ?? 0) <= (m.minzoom ?? 0)"
-              :title="t('yarj.map.zoomOut', '缩小')"
-              @click="setZoom(m, -1)"
-            >
-              <v-icon size="small">mdi-minus</v-icon>
-            </v-btn>
-            <span class="zoom-value" :title="t('yarj.maps.zoomLevel', '缩放级别')">
-              {{ m.defaultZoom ?? m.minzoom ?? 0 }}
-            </span>
-            <v-btn
-              icon
-              size="small"
-              variant="flat"
-              :disabled="(m.defaultZoom ?? m.minzoom ?? 0) >= (m.maxzoom ?? 14)"
-              :title="t('yarj.map.zoomIn', '放大')"
-              @click="setZoom(m, 1)"
-            >
-              <v-icon size="small">mdi-plus</v-icon>
-            </v-btn>
-          </div>
-
-          <v-btn
-            icon
-            size="small"
-            variant="flat"
-            color="error"
-            :title="t('yarj.maps.remove', '移除该地图')"
-            @click="removeMap(m)"
-          >
-            <v-icon size="small">mdi-close</v-icon>
-          </v-btn>
+        <!-- ZoomLevel −/+ 步进 -->
+        <div class="d-flex align-center ga-1 zoom-stepper">
+          <KitButton
+            icon-only
+            size="sm"
+            variant="ghost"
+            icon="mdi-minus"
+            :disabled="(m.defaultZoom ?? m.minzoom ?? 0) <= (m.minzoom ?? 0)"
+            :title="t('yarj.map.zoomOut', '缩小')"
+            @click="setZoom(m, -1)"
+          />
+          <span class="zoom-value" :title="t('yarj.maps.zoomLevel', '缩放级别')">
+            {{ m.defaultZoom ?? m.minzoom ?? 0 }}
+          </span>
+          <KitButton
+            icon-only
+            size="sm"
+            variant="ghost"
+            icon="mdi-plus"
+            :disabled="(m.defaultZoom ?? m.minzoom ?? 0) >= (m.maxzoom ?? 14)"
+            :title="t('yarj.map.zoomIn', '放大')"
+            @click="setZoom(m, 1)"
+          />
         </div>
-      </div>
-      <div v-else class="text-caption on-surface-variant d-flex align-center ga-2 rules-empty">
-        <span>{{ t('yarj.maps.unconfigured', '未配置地图文件') }}</span>
-      </div>
 
-      <div class="d-flex align-center ga-2 mt-2 flex-wrap">
-        <v-btn color="primary" variant="tonal" height="40" class="px-5" @click="addMap">
-          <v-icon start>mdi-map-plus</v-icon>
-          {{ t('yarj.maps.add', '添加地图文件') }}
-        </v-btn>
+        <KitButton
+          icon-only
+          size="sm"
+          variant="ghost"
+          icon="mdi-close"
+          :title="t('yarj.maps.remove', '移除该地图')"
+          @click="removeMap(m)"
+        />
       </div>
-    </v-card-text>
+    </div>
+    <div v-else class="text-caption on-surface-variant d-flex align-center ga-2 rules-empty">
+      <span>{{ t('yarj.maps.unconfigured', '未配置地图文件') }}</span>
+    </div>
 
-    <v-snackbar v-model="snackOpen" :color="snackColor" location="top" timeout="3500">
-      {{ snackText }}
-    </v-snackbar>
-  </v-card>
+    <div class="d-flex align-center ga-2 mt-2 flex-wrap">
+      <KitButton variant="tonal" icon="mdi-map-plus" @click="addMap">
+        {{ t('yarj.maps.add', '添加地图文件') }}
+      </KitButton>
+    </div>
+
+    <Teleport to="body">
+      <div v-if="snackOpen" class="yarj-toast kit-surface" :data-tone="snackColor">
+        {{ snackText }}
+      </div>
+    </Teleport>
+  </KitSection>
 </template>
 
 <style scoped>
@@ -230,5 +236,20 @@ defineExpose({
 }
 .map-row {
   padding-block: 2px;
+}
+.yarj-toast {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9500;
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  box-shadow: var(--kit-shadow-md);
+}
+.yarj-toast[data-tone='error'] {
+  color: rgb(var(--v-theme-error));
 }
 </style>

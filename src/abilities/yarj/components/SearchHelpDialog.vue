@@ -5,6 +5,7 @@ import { ref, inject } from 'vue'
 import type { Ref } from 'vue'
 import { translate } from '@ui/i18n'
 import { useYarjCompact } from '../composables/useYarjCompact'
+import { KitButton, KitModal } from '@ui/kit'
 
 const compact = useYarjCompact()
 
@@ -70,81 +71,58 @@ const cheatsheet = [
 </script>
 
 <template>
-  <v-dialog
+  <KitModal
     :model-value="modelValue"
-    :fullscreen="compact"
-    max-width="720"
-    scrollable
+    :title="t('yarj.search.helpTitle', '高级搜索语法指南 (SEARCH.md)')"
+    icon="mdi-book-search-outline"
+    :max-width="compact ? undefined : 720"
     @update:model-value="emit('update:modelValue', $event)"
   >
-    <v-card class="rounded-xl border">
-      <v-card-title class="d-flex align-center justify-space-between px-6 py-4">
-        <div class="d-flex align-center ga-2">
-          <v-icon color="primary" size="22">mdi-book-search-outline</v-icon>
-          <span class="text-subtitle-1 font-weight-bold">
-            {{ t('yarj.search.helpTitle', '高级搜索语法指南 (SEARCH.md)') }}
-          </span>
+    <div class="text-body-2 on-surface-variant mb-4">
+      {{
+        t(
+          'yarj.search.helpSummary',
+          '搜索框全面支持指令式语法与布尔组合。输入普通关键词时 100% 保持现有原汁原味检索；使用引号可划定精确词组，支持 and / or / not 及嵌套括号。'
+        )
+      }}
+    </div>
+
+    <div class="d-flex flex-column ga-5">
+      <div v-for="(sec, sIdx) in cheatsheet" :key="sIdx">
+        <div class="text-caption font-weight-bold text-primary mb-2">
+          {{ sec.category }}
         </div>
-        <v-btn
-          icon="mdi-close"
-          variant="text"
-          size="small"
-          @click="emit('update:modelValue', false)"
-        />
-      </v-card-title>
+        <v-table density="compact" class="rounded-lg border bg-surface-variant-opacity">
+          <thead>
+            <tr>
+              <th class="text-left font-mono font-weight-bold text-caption" style="width: 48%">
+                {{ t('yarj.search.thSyntax', '语法示例') }}
+              </th>
+              <th class="text-left text-caption">
+                {{ t('yarj.search.thDesc', '说明') }}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="(item, iIdx) in sec.items" :key="iIdx">
+              <td class="font-mono text-caption text-primary py-2 font-weight-medium">
+                <code>{{ item.syntax }}</code>
+              </td>
+              <td class="text-caption on-surface-variant py-2">
+                {{ item.desc }}
+              </td>
+            </tr>
+          </tbody>
+        </v-table>
+      </div>
+    </div>
 
-      <v-divider />
-
-      <v-card-text class="px-6 py-4" style="max-height: 520px">
-        <div class="text-body-2 on-surface-variant mb-4">
-          {{
-            t(
-              'yarj.search.helpSummary',
-              '搜索框全面支持指令式语法与布尔组合。输入普通关键词时 100% 保持现有原汁原味检索；使用引号可划定精确词组，支持 and / or / not 及嵌套括号。'
-            )
-          }}
-        </div>
-
-        <div class="d-flex flex-column ga-5">
-          <div v-for="(sec, sIdx) in cheatsheet" :key="sIdx">
-            <div class="text-caption font-weight-bold text-primary mb-2">
-              {{ sec.category }}
-            </div>
-            <v-table density="compact" class="rounded-lg border bg-surface-variant-opacity">
-              <thead>
-                <tr>
-                  <th class="text-left font-mono font-weight-bold text-caption" style="width: 48%">
-                    {{ t('yarj.search.thSyntax', '语法示例') }}
-                  </th>
-                  <th class="text-left text-caption">
-                    {{ t('yarj.search.thDesc', '说明') }}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="(item, iIdx) in sec.items" :key="iIdx">
-                  <td class="font-mono text-caption text-primary py-2 font-weight-medium">
-                    <code>{{ item.syntax }}</code>
-                  </td>
-                  <td class="text-caption on-surface-variant py-2">
-                    {{ item.desc }}
-                  </td>
-                </tr>
-              </tbody>
-            </v-table>
-          </div>
-        </div>
-      </v-card-text>
-
-      <v-divider />
-
-      <v-card-actions class="px-6 py-3 justify-end ga-2">
-        <v-btn variant="flat" color="primary" @click="emit('update:modelValue', false)">
-          {{ t('yarj.search.close', '明白') }}
-        </v-btn>
-      </v-card-actions>
-    </v-card>
-  </v-dialog>
+    <template #footer>
+      <KitButton variant="primary" @click="emit('update:modelValue', false)">
+        {{ t('yarj.search.close', '明白') }}
+      </KitButton>
+    </template>
+  </KitModal>
 </template>
 
 <style scoped>

@@ -2,6 +2,7 @@
 defineOptions({ name: 'cockpit-yarj-route-playback-photos-drawer' })
 
 import { computed } from 'vue'
+import { KitButton, KitChip, useKitSurface } from '@ui/kit'
 import type { Photo } from '../types'
 import { photoThumbUrl } from '../types'
 import { haversineDistM } from '../explored-area'
@@ -27,6 +28,7 @@ const emit = defineEmits<{
 }>()
 
 const compact = useYarjCompact()
+useKitSurface()
 const swipe = useSwipeDismiss(
   computed(() => props.open),
   () => emit('close')
@@ -89,7 +91,7 @@ function handlePhotoClick(p: Photo, idx: number): void {
   <Transition name="drawer-slide">
     <aside
       v-if="open"
-      class="route-playback-drawer"
+      class="route-playback-drawer kit-popover"
       :class="{ 'is-compact': compact }"
       :style="swipe.style.value"
       v-on="swipe.handlers"
@@ -101,14 +103,15 @@ function handlePhotoClick(p: Photo, idx: number): void {
           <div class="d-flex align-center ga-2">
             <v-icon color="primary" size="22">mdi-camera-timer</v-icon>
             <span class="text-subtitle-1 font-weight-bold">周围时刻照片</span>
-            <v-chip size="small" color="primary" variant="flat" class="font-weight-medium">
+            <KitChip size="inline" tone="primary" variant="soft" class="font-weight-medium">
               {{ photos.length }} 张
-            </v-chip>
+            </KitChip>
           </div>
-          <v-btn
+          <KitButton
+            icon-only
+            size="sm"
+            variant="ghost"
             icon="mdi-close"
-            variant="text"
-            size="small"
             class="text-medium-emphasis"
             @click="emit('close')"
           />
@@ -118,18 +121,19 @@ function handlePhotoClick(p: Photo, idx: number): void {
         <div class="d-flex align-center justify-space-between ga-2">
           <div class="text-caption text-medium-emphasis text-no-wrap">时间视窗：</div>
           <div class="d-flex ga-1 flex-wrap">
-            <v-chip
+            <KitChip
               v-for="preset in windowPresets"
               :key="preset.value"
-              size="small"
-              :variant="timeWindowSec === preset.value ? 'flat' : 'tonal'"
-              :color="timeWindowSec === preset.value ? 'primary' : undefined"
-              class="cursor-pointer"
+              size="inline"
+              interactive
+              :active="timeWindowSec === preset.value"
+              :tone="timeWindowSec === preset.value ? 'primary' : 'neutral'"
+              :variant="timeWindowSec === preset.value ? 'soft' : 'outline'"
               @click="emit('update:timeWindowSec', preset.value)"
             >
               {{ preset.label }}
               <template v-if="preset.value === -1"> ({{ totalPhotosCount }}) </template>
-            </v-chip>
+            </KitChip>
           </div>
         </div>
       </div>
@@ -154,20 +158,18 @@ function handlePhotoClick(p: Photo, idx: number): void {
                 <span class="text-subtitle-2 font-weight-medium font-mono text-truncate">
                   {{ formatPhotoTime(p.taken_at) }}
                 </span>
-                <v-chip
-                  size="x-small"
-                  :color="
-                    getRelativeTimeStr(p) === '当前时刻'
+                <KitChip
+                  size="inline"
+                  :tone="
+                    getRelativeTimeStr(p) === '当前时刻' || getRelativeTimeStr(p).startsWith('+')
                       ? 'primary'
-                      : getRelativeTimeStr(p).startsWith('+')
-                        ? 'secondary'
-                        : 'default'
+                      : 'neutral'
                   "
-                  variant="flat"
+                  variant="soft"
                   class="font-weight-medium"
                 >
                   {{ getRelativeTimeStr(p) }}
-                </v-chip>
+                </KitChip>
               </div>
 
               <div
@@ -201,15 +203,14 @@ function handlePhotoClick(p: Photo, idx: number): void {
                 : `随行程播放推进，周围时刻的照片将自动浮现`
             }}
           </div>
-          <v-btn
+          <KitButton
             v-if="timeWindowSec !== -1 && totalPhotosCount > 0"
             variant="tonal"
-            color="primary"
-            prepend-icon="mdi-image-multiple"
+            icon="mdi-image-multiple"
             @click="emit('update:timeWindowSec', -1)"
           >
             查看全部 {{ totalPhotosCount }} 张随行照片
-          </v-btn>
+          </KitButton>
         </div>
       </div>
     </aside>
@@ -224,9 +225,6 @@ function handlePhotoClick(p: Photo, idx: number): void {
   bottom: 120px;
   width: 360px;
   z-index: 25;
-  background: rgba(var(--v-theme-surface), 0.9);
-  backdrop-filter: blur(28px);
-  -webkit-backdrop-filter: blur(28px);
   border: 1px solid rgba(var(--v-theme-surface-bright), 0.2);
   border-radius: 20px;
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);

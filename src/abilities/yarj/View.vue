@@ -13,6 +13,7 @@ import {
 } from 'vue'
 import type { Ref } from 'vue'
 import { translate } from '@ui/i18n'
+import { KitButton, KitModal, KitProgress, useKitSurface } from '@ui/kit'
 import maplibregl from 'maplibre-gl'
 import type {
   Map as MlMap,
@@ -86,6 +87,7 @@ const t = (key: string, fallback?: string): string => translate(uiLang.value, ke
 const mapEl = ref<HTMLElement | null>(null)
 const shellEl = ref<HTMLElement | null>(null)
 const compact = provideYarjCompact(shellEl)
+useKitSurface()
 const labelsEl = ref<HTMLElement | null>(null)
 const providers = ref<ProviderItem[]>([])
 const activeProviderId = ref('google-hybrid')
@@ -286,11 +288,17 @@ const pruneRunning = ref(false)
 const snackOpen = ref(false)
 const snackText = ref('')
 const snackColor = ref('success')
+let snackTimer: number | null = null
 
 function showSnack(text: string, color = 'success'): void {
   snackText.value = text
   snackColor.value = color
   snackOpen.value = true
+  if (snackTimer !== null) window.clearTimeout(snackTimer)
+  snackTimer = window.setTimeout(() => {
+    snackOpen.value = false
+    snackTimer = null
+  }, 3000)
 }
 
 async function handleSolidifyGps(): Promise<void> {
@@ -2665,6 +2673,10 @@ onBeforeUnmount(() => {
     labelMoveRaf = null
   }
   if (viewSaveTimer) window.clearTimeout(viewSaveTimer)
+  if (snackTimer !== null) {
+    window.clearTimeout(snackTimer)
+    snackTimer = null
+  }
   if (map) {
     map.remove()
     map = null
@@ -2792,8 +2804,8 @@ async function reloadPreferences(): Promise<void> {
   <div ref="shellEl" class="yarj-shell" :class="{ 'is-compact': compact }">
     <!-- 页面进入初始化加载动画（避免黑屏/卡住） -->
     <Transition name="fade">
-      <div v-if="initializing" class="yarj-loading-overlay">
-        <div class="yarj-loading-card">
+      <div v-if="initializing" class="yarj-loading-overlay kit-surface">
+        <div class="yarj-loading-card kit-popover">
           <div class="yarj-radar-wrapper mb-5">
             <div class="radar-ping" />
             <div class="radar-circle">
@@ -2808,11 +2820,10 @@ async function reloadPreferences(): Promise<void> {
             {{ initLoadingStatus || t('yarj.loading.hint', '正在载入旅行足迹与地图资源…') }}
           </div>
 
-          <v-progress-linear
+          <KitProgress
             indeterminate
-            color="primary"
-            rounded
-            height="4"
+            tone="primary"
+            :height="4"
             style="width: 220px; max-width: 80%"
           />
         </div>
@@ -2847,14 +2858,14 @@ async function reloadPreferences(): Promise<void> {
 
     <!-- 地图错误提示条 -->
     <Transition name="fade">
-      <div v-if="mapError" class="yarj-map-error">
+      <div v-if="mapError" class="yarj-map-error kit-popover">
         <v-icon size="16" color="error">mdi-alert-circle-outline</v-icon>
         <span class="ml-1">{{ mapError }}</span>
       </div>
     </Transition>
 
     <!-- 无照片提示 -->
-    <div v-if="!photos.length && !mapError" class="yarj-no-photos">
+    <div v-if="!photos.length && !mapError" class="yarj-no-photos kit-popover">
       <template v-if="(stats?.photoCount ?? 0) > 0">
         {{
           t(
@@ -2980,48 +2991,38 @@ async function reloadPreferences(): Promise<void> {
     />
 
     <!-- 确认清理失效照片记录对话框 -->
-    <v-dialog v-model="pruneConfirmDialogOpen" max-width="480" persistent>
-      <v-card
-        class="pa-5 rounded-2xl"
-        style="background: rgba(var(--v-theme-surface), 0.95); backdrop-filter: blur(24px)"
-      >
-        <div class="d-flex align-center ga-3 mb-4">
-          <v-avatar color="warning" variant="tonal" size="44">
-            <v-icon size="24">mdi-alert-outline</v-icon>
-          </v-avatar>
-          <div>
-            <div class="text-h6 font-weight-bold">
-              {{ t('yarj.prune.dialogTitle', '清理失效照片记录') }}
-            </div>
-            <div class="text-caption on-surface-variant">
-              {{ t('yarj.prune.dialogSubtitle', '比对图库目录并移除已从磁盘删除的照片') }}
-            </div>
-          </div>
-        </div>
+    <KitModal
+      v-model="pruneConfirmDialogOpen"
+      :title="t('yarj.prune.dialogTitle', '清理失效照片记录')"
+      :subtitle="t('yarj.prune.dialogSubtitle', '比对图库目录并移除已从磁盘删除的照片')"
+      icon="mdi-alert-outline"
+      :max-width="480"
+      persistent
+    >
+      <div class="text-body-2 on-surface-variant">
+        {{
+          t(
+            'yarj.prune.dialogContent',
+            '此操作将检查所有已配置的图库目录，若发现数据库中记录的照片文件在磁盘上已不存在，将永久注销其元数据（包括该照片上手动添加的 GPS 坐标、标签与日记备注）。'
+          )
+        }}
+      </div>
 
-        <div class="text-body-2 on-surface-variant mb-5">
-          {{
-            t(
-              'yarj.prune.dialogContent',
-              '此操作将检查所有已配置的图库目录，若发现数据库中记录的照片文件在磁盘上已不存在，将永久注销其元数据（包括该照片上手动添加的 GPS 坐标、标签与日记备注）。'
-            )
-          }}
-        </div>
+      <template #footer>
+        <KitButton variant="ghost" :disabled="pruneRunning" @click="pruneConfirmDialogOpen = false">
+          {{ t('yarj.drawer.cancel', '取消') }}
+        </KitButton>
+        <KitButton variant="danger" :loading="pruneRunning" @click="executePrune">
+          {{ t('yarj.prune.confirmBtn', '确认清理') }}
+        </KitButton>
+      </template>
+    </KitModal>
 
-        <v-card-actions class="px-0 pb-0 pt-3 ga-3 justify-end d-flex border-t">
-          <v-btn variant="text" :disabled="pruneRunning" @click="pruneConfirmDialogOpen = false">
-            {{ t('yarj.drawer.cancel', '取消') }}
-          </v-btn>
-          <v-btn color="error" variant="flat" :loading="pruneRunning" @click="executePrune">
-            {{ t('yarj.prune.confirmBtn', '确认清理') }}
-          </v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
-
-    <v-snackbar v-model="snackOpen" :color="snackColor" location="top" timeout="3000">
-      {{ snackText }}
-    </v-snackbar>
+    <Transition name="fade">
+      <div v-if="snackOpen" class="yarj-toast kit-popover" :class="`yarj-toast--${snackColor}`">
+        {{ snackText }}
+      </div>
+    </Transition>
 
     <!-- 高级搜索语法帮助对话框 -->
     <SearchHelpDialog v-model="searchHelpOpen" />
@@ -3179,8 +3180,6 @@ async function reloadPreferences(): Promise<void> {
   border-radius: 8px;
   font-size: 0.85rem;
   color: rgb(var(--v-theme-error));
-  background: rgba(var(--v-theme-surface), var(--glass-a, 0.85));
-  backdrop-filter: blur(12px);
   border: 1px solid rgba(var(--v-theme-error), 0.4);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
 }
@@ -3195,10 +3194,37 @@ async function reloadPreferences(): Promise<void> {
   border-radius: 999px;
   font-size: 0.82rem;
   color: rgb(var(--v-theme-on-surface-variant));
-  background: rgba(var(--v-theme-surface), var(--glass-a, 0.7));
-  backdrop-filter: blur(12px);
   border: 1px solid rgba(var(--v-theme-surface-bright), 0.25);
   pointer-events: none;
+}
+
+.yarj-toast {
+  position: absolute;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 500;
+  border: 1px solid rgba(var(--v-theme-surface-bright), 0.3);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
+  color: rgb(var(--v-theme-on-surface));
+}
+
+.yarj-toast--error {
+  border-color: rgba(var(--v-theme-error), 0.5);
+  color: rgb(var(--v-theme-error));
+}
+
+.yarj-toast--warning {
+  border-color: rgba(var(--v-theme-warning), 0.5);
+  color: rgb(var(--v-theme-warning));
+}
+
+.yarj-toast--success {
+  border-color: rgba(var(--v-theme-primary), 0.45);
 }
 
 :deep(.yarj-popup) {
@@ -3292,9 +3318,6 @@ async function reloadPreferences(): Promise<void> {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(var(--v-theme-surface), 0.94);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
   z-index: 999;
   user-select: none;
 }
@@ -3305,7 +3328,6 @@ async function reloadPreferences(): Promise<void> {
   align-items: center;
   padding: 32px 40px;
   border-radius: 20px;
-  background: rgba(var(--v-theme-surface-bright), 0.35);
   border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.25);
 }

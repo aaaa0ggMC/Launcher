@@ -6,6 +6,17 @@ import type { Ref } from 'vue'
 import { translate } from '@ui/i18n'
 import type { PhotoFilterRule, PhotoFilterOperator } from '../types'
 import { parseValuesList } from '../photo-filter'
+import {
+  KitButton,
+  KitCard,
+  KitChip,
+  KitGrid,
+  KitHint,
+  KitSection,
+  KitSelect,
+  KitSwitch,
+  KitTextField
+} from '@ui/kit'
 
 const props = defineProps<{
   modelValue?: PhotoFilterRule[]
@@ -93,180 +104,171 @@ function toggleAiTypeInRule(rule: PhotoFilterRule, typeName: string): void {
   rule.value = JSON.stringify(currentList)
   emit('change')
 }
+
+function onOperatorChange(rule: PhotoFilterRule, val: unknown): void {
+  rule.operator = (val as PhotoFilterOperator) || 'not_in'
+  emit('change')
+}
 </script>
 
 <template>
-  <v-card rounded="lg" variant="tonal" class="card-fill">
-    <v-card-title class="text-subtitle-2 d-flex align-center justify-space-between flex-wrap ga-2">
-      <span>{{ t('yarj.prefs.filtersTitle', '照片展示高级筛选规则 (Photo Filters)') }}</span>
-      <v-btn color="primary" variant="tonal" prepend-icon="mdi-plus" @click="addFilterRule">
+  <KitSection
+    variant="card"
+    :title="t('yarj.prefs.filtersTitle', '照片展示高级筛选规则 (Photo Filters)')"
+    class="card-fill"
+  >
+    <template #actions>
+      <KitButton variant="tonal" icon="mdi-plus" @click="addFilterRule">
         {{ t('yarj.prefs.addFilter', '添加筛选条件') }}
-      </v-btn>
-    </v-card-title>
-    <v-card-text>
-      <div class="text-caption on-surface-variant mb-3">
-        {{
-          t(
-            'yarj.prefs.filtersDesc',
-            '支持类似数据库的通用字段过滤，隐藏文档、黑板或特定类型的图片，仅展示符合条件的内容'
-          )
-        }}
-      </div>
+      </KitButton>
+    </template>
+    <KitHint class="mb-3">
+      {{
+        t(
+          'yarj.prefs.filtersDesc',
+          '支持类似数据库的通用字段过滤，隐藏文档、黑板或特定类型的图片，仅展示符合条件的内容'
+        )
+      }}
+    </KitHint>
 
-      <div v-if="!modelValue?.length" class="text-center py-6 text-disabled text-body-2">
-        {{ t('yarj.prefs.noFilters', '当前未设置任何筛选规则，地图将呈现全部含定位照片。') }}
-      </div>
+    <div v-if="!modelValue?.length" class="text-center py-6 text-disabled text-body-2">
+      {{ t('yarj.prefs.noFilters', '当前未设置任何筛选规则，地图将呈现全部含定位照片。') }}
+    </div>
 
-      <div v-else class="d-flex flex-column ga-4">
-        <v-card
-          v-for="(rule, idx) in modelValue"
-          :key="rule.id || idx"
-          variant="outlined"
-          class="pa-4 rounded-lg"
-          :style="{ opacity: rule.enabled ? 1 : 0.6 }"
-        >
-          <div class="d-flex align-center justify-space-between pb-2 mb-3 border-b">
-            <div class="d-flex align-center ga-3">
-              <v-switch
-                v-model="rule.enabled"
-                color="primary"
-                density="compact"
-                hide-details
-                @update:model-value="emit('change')"
-              />
-              <span class="text-body-2 font-weight-bold">
-                {{ t('yarj.prefs.rule', '规则') }} #{{ idx + 1 }}
-              </span>
-              <v-chip
-                size="small"
-                :color="rule.enabled ? 'primary' : 'default'"
-                variant="tonal"
-                class="filter-chip"
-              >
-                {{
-                  rule.enabled
-                    ? t('yarj.prefs.enabled', '已启用')
-                    : t('yarj.prefs.disabled', '已禁用')
-                }}
-              </v-chip>
+    <div v-else class="d-flex flex-column ga-4">
+      <KitCard
+        v-for="(rule, idx) in modelValue"
+        :key="rule.id || idx"
+        variant="outlined"
+        padding="md"
+        :style="{ opacity: rule.enabled ? 1 : 0.6 }"
+      >
+        <div class="d-flex align-center justify-space-between pb-2 mb-3 border-b">
+          <div class="d-flex align-center ga-3">
+            <KitSwitch v-model="rule.enabled" size="sm" @update:model-value="emit('change')" />
+            <span class="text-body-2 font-weight-bold">
+              {{ t('yarj.prefs.rule', '规则') }} #{{ idx + 1 }}
+            </span>
+            <KitChip size="inline" :tone="rule.enabled ? 'primary' : 'neutral'" class="filter-chip">
+              {{
+                rule.enabled
+                  ? t('yarj.prefs.enabled', '已启用')
+                  : t('yarj.prefs.disabled', '已禁用')
+              }}
+            </KitChip>
+          </div>
+          <KitButton
+            icon-only
+            size="sm"
+            variant="ghost"
+            icon="mdi-delete-outline"
+            :title="t('yarj.prefs.deleteRule', '删除规则')"
+            @click="removeFilterRule(idx)"
+          />
+        </div>
+
+        <KitGrid :min-col="200">
+          <div>
+            <div class="text-caption font-weight-medium mb-1">
+              {{ t('yarj.prefs.field', '筛选字段 (Field / Metadata Key)') }}
             </div>
-            <v-btn
-              size="small"
-              variant="text"
-              color="error"
-              icon="mdi-delete-outline"
-              :title="t('yarj.prefs.deleteRule', '删除规则')"
-              @click="removeFilterRule(idx)"
+            <v-combobox
+              v-model="rule.field"
+              :items="COMMON_FIELDS"
+              item-title="title"
+              item-value="value"
+              :return-object="false"
+              density="compact"
+              variant="outlined"
+              hide-details
+              :menu-props="{ contentClass: 'kit-popover' }"
+              @update:model-value="emit('change')"
             />
           </div>
 
-          <v-row dense class="align-center">
-            <!-- 字段选择 -->
-            <v-col cols="12" md="4">
-              <div class="text-caption font-weight-medium mb-1">
-                {{ t('yarj.prefs.field', '筛选字段 (Field / Metadata Key)') }}
-              </div>
-              <v-combobox
-                v-model="rule.field"
-                :items="COMMON_FIELDS"
-                item-title="title"
-                item-value="value"
-                :return-object="false"
-                density="compact"
-                variant="outlined"
-                hide-details
-                @update:model-value="emit('change')"
-              />
-            </v-col>
-
-            <!-- 操作符选择 -->
-            <v-col cols="12" md="3">
-              <div class="text-caption font-weight-medium mb-1">
-                {{ t('yarj.prefs.operator', '运算符 (Operator)') }}
-              </div>
-              <v-select
-                v-model="rule.operator"
-                :items="OPERATORS"
-                item-title="title"
-                item-value="value"
-                density="compact"
-                variant="outlined"
-                hide-details
-                @update:model-value="emit('change')"
-              />
-            </v-col>
-
-            <!-- 目标值输入 -->
-            <v-col cols="12" md="5">
-              <div class="text-caption font-weight-medium mb-1">
-                {{ t('yarj.prefs.targetValue', '目标值 (Value / 列表)') }}
-              </div>
-              <v-text-field
-                v-model="rule.value"
-                :disabled="rule.operator === 'is_empty' || rule.operator === 'is_not_empty'"
-                density="compact"
-                variant="outlined"
-                hide-details
-                placeholder='例如: ["Document", "Blackboard"] 或逗号分隔'
-                @update:model-value="emit('change')"
-              />
-            </v-col>
-          </v-row>
-
-          <!-- 针对 AI 分类的快捷 Chip 勾选栏 -->
-          <div
-            v-if="
-              rule.field.includes('ai_generated.type') &&
-              (rule.operator === 'in' || rule.operator === 'not_in')
-            "
-            class="pt-3"
-          >
-            <div class="text-caption text-disabled mb-2">
-              {{ t('yarj.prefs.quickSelectAi', '快捷点选分类（点击添加到排除/包含集合）：') }}
+          <div>
+            <div class="text-caption font-weight-medium mb-1">
+              {{ t('yarj.prefs.operator', '运算符 (Operator)') }}
             </div>
-            <div class="d-flex flex-wrap ga-1-5">
-              <v-chip
-                v-for="typeName in AI_TYPES"
-                :key="typeName"
-                size="small"
-                :variant="
-                  parseValuesList(rule.value || '').some(
-                    (s) => s.toLowerCase() === typeName.toLowerCase()
-                  )
-                    ? 'flat'
-                    : 'outlined'
-                "
-                :color="
-                  parseValuesList(rule.value || '').some(
-                    (s) => s.toLowerCase() === typeName.toLowerCase()
-                  )
-                    ? rule.operator === 'not_in'
-                      ? 'error'
-                      : 'primary'
-                    : undefined
-                "
-                class="cursor-pointer filter-type-chip"
-                @click="toggleAiTypeInRule(rule, typeName)"
-              >
-                <v-icon
-                  v-if="
-                    parseValuesList(rule.value || '').some(
-                      (s) => s.toLowerCase() === typeName.toLowerCase()
-                    )
-                  "
-                  size="14"
-                  class="mr-1"
-                >
-                  {{ rule.operator === 'not_in' ? 'mdi-close-circle' : 'mdi-check-circle' }}
-                </v-icon>
-                {{ typeName }}
-              </v-chip>
-            </div>
+            <KitSelect
+              :model-value="rule.operator"
+              :items="OPERATORS"
+              size="sm"
+              @update:model-value="onOperatorChange(rule, $event)"
+            />
           </div>
-        </v-card>
-      </div>
-    </v-card-text>
-  </v-card>
+
+          <div>
+            <div class="text-caption font-weight-medium mb-1">
+              {{ t('yarj.prefs.targetValue', '目标值 (Value / 列表)') }}
+            </div>
+            <KitTextField
+              v-model="rule.value"
+              size="sm"
+              :disabled="rule.operator === 'is_empty' || rule.operator === 'is_not_empty'"
+              placeholder='例如: ["Document", "Blackboard"] 或逗号分隔'
+              @update:model-value="emit('change')"
+            />
+          </div>
+        </KitGrid>
+
+        <!-- 针对 AI 分类的快捷 Chip 勾选栏 -->
+        <div
+          v-if="
+            rule.field.includes('ai_generated.type') &&
+            (rule.operator === 'in' || rule.operator === 'not_in')
+          "
+          class="pt-3"
+        >
+          <div class="text-caption text-disabled mb-2">
+            {{ t('yarj.prefs.quickSelectAi', '快捷点选分类（点击添加到排除/包含集合）：') }}
+          </div>
+          <div class="d-flex flex-wrap ga-1-5">
+            <KitChip
+              v-for="typeName in AI_TYPES"
+              :key="typeName"
+              size="inline"
+              interactive
+              :active="
+                parseValuesList(rule.value || '').some(
+                  (s) => s.toLowerCase() === typeName.toLowerCase()
+                )
+              "
+              :tone="
+                parseValuesList(rule.value || '').some(
+                  (s) => s.toLowerCase() === typeName.toLowerCase()
+                )
+                  ? rule.operator === 'not_in'
+                    ? 'error'
+                    : 'primary'
+                  : 'neutral'
+              "
+              :variant="
+                parseValuesList(rule.value || '').some(
+                  (s) => s.toLowerCase() === typeName.toLowerCase()
+                )
+                  ? 'soft'
+                  : 'outline'
+              "
+              :icon="
+                parseValuesList(rule.value || '').some(
+                  (s) => s.toLowerCase() === typeName.toLowerCase()
+                )
+                  ? rule.operator === 'not_in'
+                    ? 'mdi-close-circle'
+                    : 'mdi-check-circle'
+                  : undefined
+              "
+              class="filter-type-chip"
+              @click="toggleAiTypeInRule(rule, typeName)"
+            >
+              {{ typeName }}
+            </KitChip>
+          </div>
+        </div>
+      </KitCard>
+    </div>
+  </KitSection>
 </template>
 
 <style scoped>

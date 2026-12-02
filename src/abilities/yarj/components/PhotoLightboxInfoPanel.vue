@@ -4,6 +4,7 @@ defineOptions({ name: 'cockpit-yarj-photo-lightbox-info-panel' })
 import { ref, computed, watch, inject } from 'vue'
 import type { Ref } from 'vue'
 import { translate } from '@ui/i18n'
+import { KitButton, KitChip, KitDivider, KitTextField, KitTextarea, useKitSurface } from '@ui/kit'
 import type { Photo, ReverseGeocodeResult, GuessedGps } from '../types'
 import { isVideoFile } from '../types'
 import JsonTreeView from './JsonTreeView.vue'
@@ -22,6 +23,7 @@ const emit = defineEmits<{
 
 const uiLang = inject('cockpit:lang', ref('zh')) as Ref<string>
 const t = (key: string, fallback?: string): string => translate(uiLang.value, key, fallback)
+useKitSurface()
 
 const isEditing = ref(false)
 const saving = ref(false)
@@ -271,23 +273,17 @@ defineExpose({
 </script>
 
 <template>
-  <div v-if="photo" v-privacy="'yarj.location'" class="lightbox-info-drawer">
+  <div v-if="photo" v-privacy="'yarj.location'" class="lightbox-info-drawer kit-popover">
     <div class="drawer-header d-flex align-center justify-space-between px-4 py-3">
       <span class="text-subtitle-1 font-weight-bold">{{
         t('yarj.lightbox.details', '照片详细信息')
       }}</span>
-      <v-btn
-        v-if="!isEditing"
-        variant="tonal"
-        color="primary"
-        prepend-icon="mdi-pencil"
-        @click="isEditing = true"
-      >
+      <KitButton v-if="!isEditing" variant="tonal" icon="mdi-pencil" @click="isEditing = true">
         {{ t('yarj.lightbox.editGpsTags', '编辑坐标/备注') }}
-      </v-btn>
+      </KitButton>
     </div>
 
-    <v-divider />
+    <KitDivider />
 
     <div class="drawer-scroll px-4 py-4 d-flex flex-column ga-4">
       <!-- 媒体类型 -->
@@ -332,19 +328,39 @@ defineExpose({
           {{ t('yarj.lightbox.params', '拍摄参数') }}
         </div>
         <div class="d-flex flex-wrap ga-2 text-caption">
-          <v-chip variant="tonal" class="param-chip">
+          <KitChip size="inline" tone="neutral" variant="soft" class="param-chip">
             {{ formatDate(photo.taken_at) }}
-          </v-chip>
-          <v-chip v-if="photo.exposure_time" variant="tonal" class="param-chip">
+          </KitChip>
+          <KitChip
+            v-if="photo.exposure_time"
+            size="inline"
+            tone="neutral"
+            variant="soft"
+            class="param-chip"
+          >
             {{ formatExposure(photo.exposure_time) }}
-          </v-chip>
-          <v-chip v-if="photo.f_number" variant="tonal" class="param-chip">
+          </KitChip>
+          <KitChip
+            v-if="photo.f_number"
+            size="inline"
+            tone="neutral"
+            variant="soft"
+            class="param-chip"
+          >
             f/{{ photo.f_number }}
-          </v-chip>
-          <v-chip v-if="photo.iso" variant="tonal" class="param-chip"> ISO {{ photo.iso }} </v-chip>
-          <v-chip v-if="photo.focal_length" variant="tonal" class="param-chip">
+          </KitChip>
+          <KitChip v-if="photo.iso" size="inline" tone="neutral" variant="soft" class="param-chip">
+            ISO {{ photo.iso }}
+          </KitChip>
+          <KitChip
+            v-if="photo.focal_length"
+            size="inline"
+            tone="neutral"
+            variant="soft"
+            class="param-chip"
+          >
             {{ photo.focal_length }}mm
-          </v-chip>
+          </KitChip>
         </div>
       </div>
 
@@ -354,16 +370,15 @@ defineExpose({
           <span class="text-caption font-weight-bold on-surface-variant">
             {{ t('yarj.lightbox.gpsLocation', '地理位置') }}
           </span>
-          <v-btn
+          <KitButton
             v-if="photo.gps_lat != null && photo.gps_lon != null"
-            variant="text"
-            color="primary"
-            prepend-icon="mdi-map-marker-radius"
+            variant="ghost"
+            icon="mdi-map-marker-radius"
             :loading="geocoding"
             @click="requestReverseGeocode"
           >
             {{ t('yarj.lightbox.reverseGeocode', '解析详细地址') }}
-          </v-btn>
+          </KitButton>
         </div>
 
         <!-- 智能时空速度纠正展示 -->
@@ -375,15 +390,15 @@ defineExpose({
                 {{ t('yarj.correct.badge', 'GPS 已纠正') }}
               </span>
             </div>
-            <v-chip
+            <KitChip
               v-if="photo.gps_corrected.drift_distance_km"
-              size="x-small"
-              color="secondary"
-              variant="tonal"
+              size="inline"
+              tone="neutral"
+              variant="soft"
             >
               偏移 {{ photo.gps_corrected.drift_distance_km }} km ·
               {{ photo.gps_corrected.speed_kmh }} km/h
-            </v-chip>
+            </KitChip>
           </div>
 
           <div class="text-caption on-surface-variant mb-2">
@@ -395,14 +410,13 @@ defineExpose({
           </div>
 
           <div class="d-flex ga-2 flex-wrap">
-            <v-btn
-              color="secondary"
-              variant="flat"
-              prepend-icon="mdi-crosshairs-gps"
+            <KitButton
+              variant="secondary"
+              icon="mdi-crosshairs-gps"
               @click="emit('locate', [photo.gps_corrected!.lon, photo.gps_corrected!.lat])"
             >
               {{ t('yarj.guess.locateGuess', '定位到此点') }}
-            </v-btn>
+            </KitButton>
           </div>
         </div>
 
@@ -417,14 +431,14 @@ defineExpose({
                 {{ t('yarj.guess.badge', '大致 GPS 猜测') }}
               </span>
             </div>
-            <v-chip size="x-small" color="warning" variant="tonal">
+            <KitChip size="inline" tone="warning" variant="soft">
               {{ (currentGuessedGps.distanceM / 1000).toFixed(1) }} km ·
               {{
                 currentGuessedGps.timeDiffSeconds >= 3600
                   ? `${(currentGuessedGps.timeDiffSeconds / 3600).toFixed(1)} h`
                   : `${Math.round(currentGuessedGps.timeDiffSeconds / 60)} min`
               }}
-            </v-chip>
+            </KitChip>
           </div>
 
           <div class="text-caption on-surface-variant mb-2">
@@ -453,29 +467,28 @@ defineExpose({
           </div>
 
           <div class="d-flex ga-2 flex-wrap">
-            <v-btn
-              color="warning"
-              variant="flat"
-              prepend-icon="mdi-check-decagram"
+            <KitButton
+              variant="primary"
+              icon="mdi-check-decagram"
               :loading="solidifying"
               @click="solidifyCurrentGps"
             >
               {{ t('yarj.guess.solidify', '固化此位置') }}
-            </v-btn>
-            <v-btn
-              variant="outlined"
-              prepend-icon="mdi-map-marker-plus-outline"
+            </KitButton>
+            <KitButton
+              variant="secondary"
+              icon="mdi-map-marker-plus-outline"
               @click="emit('pick-gps', photo)"
             >
               {{ t('yarj.guess.pickCorrect', '选择正确地址') }}
-            </v-btn>
-            <v-btn
-              variant="text"
-              prepend-icon="mdi-crosshairs-gps"
+            </KitButton>
+            <KitButton
+              variant="ghost"
+              icon="mdi-crosshairs-gps"
               @click="emit('locate', [currentGuessedGps.lon, currentGuessedGps.lat])"
             >
               {{ t('yarj.guess.locate', '定位猜测点') }}
-            </v-btn>
+            </KitButton>
           </div>
         </div>
 
@@ -503,36 +516,31 @@ defineExpose({
             </div>
           </div>
           <div class="d-flex justify-end mt-2">
-            <v-btn
-              variant="text"
-              color="primary"
-              prepend-icon="mdi-tag-plus"
-              @click="addAddressToTags"
-            >
+            <KitButton variant="ghost" icon="mdi-tag-plus" @click="addAddressToTags">
               {{ t('yarj.lightbox.applyAddressToTags', '加为地名标签') }}
-            </v-btn>
+            </KitButton>
           </div>
         </div>
 
         <div class="d-flex flex-column ga-2 mt-2">
-          <v-btn
+          <KitButton
             v-if="photo.gps_lon != null && photo.gps_lat != null"
-            variant="outlined"
+            variant="secondary"
             block
-            prepend-icon="mdi-crosshairs-gps"
+            icon="mdi-crosshairs-gps"
             @click="handleLocateCurrentPhoto"
           >
             {{ t('yarj.drawer.locate', '定位到地图中心') }}
-          </v-btn>
-          <v-btn
+          </KitButton>
+          <KitButton
             v-if="!currentGuessedGps"
-            variant="outlined"
+            variant="secondary"
             block
-            prepend-icon="mdi-map-marker-plus-outline"
+            icon="mdi-map-marker-plus-outline"
             @click="emit('pick-gps', photo)"
           >
             {{ t('yarj.drawer.changeGps', '在地图上点击拾取/更改坐标') }}
-          </v-btn>
+          </KitButton>
         </div>
       </div>
 
@@ -550,15 +558,16 @@ defineExpose({
           </div>
 
           <div class="d-flex flex-wrap align-center ga-2">
-            <v-chip
+            <KitChip
               v-for="tag in Array.isArray(photo.appendix?.tags) ? photo.appendix.tags : []"
               :key="String(tag)"
-              variant="tonal"
-              color="primary"
+              size="inline"
+              tone="primary"
+              variant="soft"
               class="param-chip"
             >
               {{ tag }}
-            </v-chip>
+            </KitChip>
             <span
               v-if="!Array.isArray(photo.appendix?.tags) || !photo.appendix.tags.length"
               class="text-caption on-surface-variant"
@@ -570,43 +579,34 @@ defineExpose({
 
         <!-- 编辑态 -->
         <div v-else class="d-flex flex-column ga-3">
-          <v-text-field
+          <KitTextField
             v-model="editLat"
+            size="sm"
             :label="t('yarj.lightbox.latLabel', '纬度 (Latitude, 如 35.6895)')"
-            density="compact"
-            variant="outlined"
-            hide-details
           />
-          <v-text-field
+          <KitTextField
             v-model="editLon"
+            size="sm"
             :label="t('yarj.lightbox.lonLabel', '经度 (Longitude, 如 139.6917)')"
-            density="compact"
-            variant="outlined"
-            hide-details
           />
-          <v-text-field
+          <KitTextField
             v-model="editTags"
+            size="sm"
             :label="t('yarj.drawer.tagsLabel', '标签（逗号或空格分隔）')"
-            density="compact"
-            variant="outlined"
-            hide-details
           />
-          <v-textarea
+          <KitTextarea
             v-model="editComment"
             :label="t('yarj.drawer.commentLabel', '备注 / 旅途记录')"
-            density="compact"
-            variant="outlined"
-            rows="2"
-            hide-details
-            no-resize
+            :rows="2"
+            resize="none"
           />
           <div class="d-flex align-center justify-end ga-2 pt-2">
-            <v-btn variant="text" @click="isEditing = false">
+            <KitButton variant="ghost" @click="isEditing = false">
               {{ t('yarj.drawer.cancel', '取消') }}
-            </v-btn>
-            <v-btn color="primary" variant="flat" :loading="saving" @click="saveLightboxEdit">
+            </KitButton>
+            <KitButton variant="primary" :loading="saving" @click="saveLightboxEdit">
               {{ t('yarj.drawer.save', '保存修改') }}
-            </v-btn>
+            </KitButton>
           </div>
         </div>
       </div>
@@ -623,45 +623,43 @@ defineExpose({
               {{ t('yarj.lightbox.metadataTree', '完整数据库元数据 (JSON)') }}
             </span>
           </div>
-          <v-btn
-            size="small"
-            variant="text"
+          <KitButton
+            icon-only
+            size="sm"
+            variant="ghost"
             :icon="showJsonMetadata ? 'mdi-chevron-up' : 'mdi-chevron-down'"
           />
         </div>
 
-        <v-expand-transition>
-          <div v-if="showJsonMetadata" class="pt-2">
-            <JsonTreeView
-              :data="photo"
-              root-name="photo"
-              :editable="isEditing"
-              @save="onSaveJsonTree"
-            />
-          </div>
-        </v-expand-transition>
+        <div v-if="showJsonMetadata" class="pt-2">
+          <JsonTreeView
+            :data="photo"
+            root-name="photo"
+            :editable="isEditing"
+            @save="onSaveJsonTree"
+          />
+        </div>
       </div>
 
       <!-- 外部应用打开与定位操作 -->
       <div class="info-group d-flex flex-column ga-2 mt-2">
-        <v-btn
+        <KitButton
           v-if="isVideoFile(photo.path)"
-          variant="outlined"
-          color="primary"
+          variant="secondary"
           block
-          prepend-icon="mdi-play-circle"
+          icon="mdi-play-circle"
           @click="openExternalVideo(photo.path)"
         >
           {{ t('yarj.lightbox.openExternalPlayer', '在系统播放器中打开') }}
-        </v-btn>
-        <v-btn
-          variant="outlined"
+        </KitButton>
+        <KitButton
+          variant="secondary"
           block
-          prepend-icon="mdi-folder-open-outline"
+          icon="mdi-folder-open-outline"
           @click="openInFolder(photo.path)"
         >
           {{ t('yarj.lightbox.showInFolder', '在文件夹中打开') }}
-        </v-btn>
+        </KitButton>
       </div>
     </div>
   </div>
@@ -672,9 +670,6 @@ defineExpose({
   flex-shrink: 0;
   width: 420px;
   height: 100%;
-  background: rgba(var(--v-theme-surface), 0.92);
-  backdrop-filter: blur(28px) saturate(1.2);
-  -webkit-backdrop-filter: blur(28px) saturate(1.2);
   border-left: 1px solid rgba(var(--v-theme-surface-bright), 0.28);
   display: flex;
   flex-direction: column;

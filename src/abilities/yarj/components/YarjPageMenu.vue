@@ -5,48 +5,42 @@
     :class="{ 'is-open': menuOpen, 'is-compact': compact }"
     @click.stop
   >
-    <button class="page-menu-handle" @click="toggleMenu">
+    <button class="page-menu-handle kit-surface" @click="toggleMenu">
       <v-icon size="16">{{ menuOpen ? 'mdi-chevron-up' : 'mdi-chevron-down' }}</v-icon>
     </button>
 
     <Transition name="menu-pop">
-      <div v-if="menuOpen" class="page-menu-pop">
+      <div v-if="menuOpen" class="page-menu-pop kit-popover">
         <!-- 主菜单 -->
         <template v-if="menuStep === 'main'">
           <div class="menu-item" @click="handleStartExploration">
             <v-icon size="18" color="primary">mdi-compass-outline</v-icon>
             <span>{{ t('yarj.exploration.title', '我的探索') }}</span>
-            <v-chip size="x-small" variant="tonal" color="primary" class="ml-auto">
+            <KitChip size="inline" tone="primary" variant="soft" class="ml-auto">
               {{ t('yarj.exploration.badge', '旅途漫游') }}
-            </v-chip>
+            </KitChip>
             <v-icon size="16" class="ml-1">mdi-chevron-right</v-icon>
           </div>
           <div class="menu-item" @click="menuStep = 'photo-search'">
             <v-icon size="18">mdi-image-search-outline</v-icon>
             <span>{{ t('yarj.menu.photoSearch', '照片搜索') }}</span>
-            <v-chip
+            <KitChip
               v-if="photos.length"
-              size="x-small"
-              variant="tonal"
-              color="primary"
+              size="inline"
+              tone="primary"
+              variant="soft"
               class="ml-auto"
             >
               {{ photos.length }}
-            </v-chip>
+            </KitChip>
             <v-icon size="16" class="ml-1">mdi-chevron-right</v-icon>
           </div>
           <div class="menu-item" @click="handleOpenRoutes">
             <v-icon size="18" color="cyan">mdi-map-marker-path</v-icon>
             <span>{{ t('yarj.menu.routes', '运动航线') }}</span>
-            <v-chip
-              v-if="routes.length"
-              size="x-small"
-              variant="tonal"
-              color="cyan"
-              class="ml-auto"
-            >
+            <KitChip v-if="routes.length" size="inline" tone="info" variant="soft" class="ml-auto">
               {{ routes.length }}
-            </v-chip>
+            </KitChip>
             <v-icon size="16" class="ml-1">mdi-chevron-right</v-icon>
           </div>
           <div class="menu-item" @click="menuStep = 'search'">
@@ -57,9 +51,9 @@
           <div class="menu-item" @click="openProviders">
             <v-icon size="18">mdi-map-legend</v-icon>
             <span>{{ t('yarj.menu.providers', '图源切换') }}</span>
-            <v-chip size="x-small" variant="tonal" color="primary" class="ml-auto">
+            <KitChip size="inline" tone="primary" variant="soft" class="ml-auto">
               {{ activeProviderName }}
-            </v-chip>
+            </KitChip>
             <v-icon size="16" class="ml-1">mdi-chevron-right</v-icon>
           </div>
           <div class="menu-item" @click="emit('start-scan')">
@@ -75,14 +69,14 @@
           <div class="menu-item" @click="menuStep = 'explored'">
             <v-icon size="18">mdi-map-marker-distance</v-icon>
             <span>{{ t('yarj.menu.explored', '探索区域与粒度') }}</span>
-            <v-chip size="x-small" variant="tonal" color="primary" class="ml-auto">
+            <KitChip size="inline" tone="primary" variant="soft" class="ml-auto">
               {{
                 t(
                   GRANULARITY_PRESETS[exploredGranularity]?.nameKey,
                   GRANULARITY_PRESETS[exploredGranularity]?.defaultName
                 )
               }}
-            </v-chip>
+            </KitChip>
             <v-icon size="16" class="ml-1">mdi-chevron-right</v-icon>
           </div>
           <div class="menu-item" @click="menuStep = 'layers'">
@@ -104,15 +98,14 @@
         <!-- 足迹构建菜单 -->
         <template v-else-if="menuStep === 'build'">
           <div class="sessions-head d-flex align-center ga-2">
-            <v-btn
-              icon
-              size="small"
-              variant="text"
+            <KitButton
+              icon-only
+              size="sm"
+              variant="ghost"
+              icon="mdi-arrow-left"
               :title="t('yarj.menu.back', '返回')"
               @click="menuStep = 'main'"
-            >
-              <v-icon size="18">mdi-arrow-left</v-icon>
-            </v-btn>
+            />
             <span class="text-body-2 font-weight-medium">{{
               t('yarj.menu.footprintBuild', '足迹构建')
             }}</span>
@@ -168,15 +161,14 @@
         <!-- 探索区域与粒度设置 -->
         <template v-else-if="menuStep === 'explored'">
           <div class="sessions-head d-flex align-center ga-2">
-            <v-btn
-              icon
-              size="small"
-              variant="text"
+            <KitButton
+              icon-only
+              size="sm"
+              variant="ghost"
+              icon="mdi-arrow-left"
               :title="t('yarj.menu.back', '返回')"
               @click="menuStep = 'main'"
-            >
-              <v-icon size="18">mdi-arrow-left</v-icon>
-            </v-btn>
+            />
             <span class="text-body-2 font-weight-medium">{{
               t('yarj.menu.explored', '探索区域与粒度')
             }}</span>
@@ -193,14 +185,10 @@
                   t('yarj.explored.showLayer', '显示探索区域图层')
                 }}</span>
               </div>
-              <v-switch
+              <KitSwitch
                 :model-value="showExploredLayer"
-                color="primary"
-                density="compact"
-                hide-details
-                @update:model-value="
-                  (v: boolean | null) => emit('update:showExploredLayer', v ?? true)
-                "
+                size="sm"
+                @update:model-value="emit('update:showExploredLayer', $event)"
               />
             </div>
 
@@ -245,34 +233,36 @@
         <!-- 地名搜索与跳转菜单（谷歌 Geocoding） -->
         <template v-else-if="menuStep === 'search'">
           <div class="sessions-head d-flex align-center ga-2">
-            <v-btn
-              icon
-              size="small"
-              variant="text"
+            <KitButton
+              icon-only
+              size="sm"
+              variant="ghost"
+              icon="mdi-arrow-left"
               :title="t('yarj.menu.back', '返回')"
               @click="menuStep = 'main'"
-            >
-              <v-icon size="18">mdi-arrow-left</v-icon>
-            </v-btn>
+            />
             <span class="text-body-2 font-weight-medium">{{
               t('yarj.menu.search', '地名搜索与跳转')
             }}</span>
           </div>
-          <div class="px-2 pt-1 pb-2">
-            <v-text-field
+          <div class="px-2 pt-1 pb-2 d-flex align-center ga-2">
+            <KitTextField
               v-model="geocodeQuery"
+              size="sm"
+              clearable
+              class="flex-grow-1"
               :placeholder="
                 t('yarj.geocode.placeholder', '输入城市、景点或地名（如：东京铁塔、故宫）')
               "
-              density="compact"
-              variant="outlined"
-              hide-details
-              autofocus
-              clearable
-              append-inner-icon="mdi-magnify"
-              :loading="geocodeLoading"
               @keydown.enter="searchLocation"
-              @click:append-inner="searchLocation"
+            />
+            <KitButton
+              icon-only
+              size="sm"
+              variant="tonal"
+              icon="mdi-magnify"
+              :loading="geocodeLoading"
+              @click="searchLocation"
             />
           </div>
           <div class="sessions-scroll px-1 pb-1">
@@ -297,9 +287,9 @@
                   {{ res.lat.toFixed(4) }}°, {{ res.lon.toFixed(4) }}°
                 </div>
               </div>
-              <v-chip size="x-small" variant="tonal" color="primary" class="flex-shrink-0 mt-1">
+              <KitChip size="inline" tone="primary" variant="soft" class="flex-shrink-0 mt-1">
                 {{ res.provider.toUpperCase() }}
-              </v-chip>
+              </KitChip>
             </div>
           </div>
         </template>
@@ -307,60 +297,54 @@
         <!-- 照片模糊搜索菜单 -->
         <template v-else-if="menuStep === 'photo-search'">
           <div class="sessions-head d-flex align-center ga-2">
-            <v-btn
-              icon
-              size="small"
-              variant="text"
+            <KitButton
+              icon-only
+              size="sm"
+              variant="ghost"
+              icon="mdi-arrow-left"
               :title="t('yarj.menu.back', '返回')"
               @click="menuStep = 'main'"
-            >
-              <v-icon size="18">mdi-arrow-left</v-icon>
-            </v-btn>
+            />
             <span class="text-body-2 font-weight-medium">{{
               t('yarj.menu.photoSearch', '照片搜索')
             }}</span>
-            <v-btn
-              icon
-              size="x-small"
-              variant="text"
+            <KitButton
+              icon-only
+              size="sm"
+              variant="ghost"
+              icon="mdi-help-circle-outline"
               :title="t('yarj.search.helpBtn', '高级搜索语法指南 (SEARCH.md)')"
               @click="emit('open-search-help')"
-            >
-              <v-icon size="16">mdi-help-circle-outline</v-icon>
-            </v-btn>
-            <v-chip size="x-small" variant="tonal" color="primary" class="ml-auto">
+            />
+            <KitChip size="inline" tone="primary" variant="soft" class="ml-auto">
               {{ photoSearchResults.length }}
-            </v-chip>
+            </KitChip>
           </div>
 
           <div class="px-2 pt-1 pb-2">
-            <v-text-field
+            <KitTextField
               v-model="photoSearchQuery"
+              size="sm"
+              clearable
+              prefix-icon="mdi-magnify"
               :placeholder="
                 t('yarj.photoSearch.placeholder', '输入文件名、标签、地名、相机或备注…')
               "
-              density="compact"
-              variant="outlined"
-              hide-details
-              autofocus
-              clearable
-              prepend-inner-icon="mdi-magnify"
               @keydown.enter="handleShowAllSearchResults"
             />
           </div>
 
           <div v-if="photoSearchResults.length" class="px-2 pb-2">
-            <v-btn
+            <KitButton
               variant="tonal"
-              color="primary"
               block
-              prepend-icon="mdi-page-layout-sidebar-right"
+              icon="mdi-page-layout-sidebar-right"
               @click="handleShowAllSearchResults"
             >
               {{ t('yarj.photoSearch.showInDrawer', '在右侧抽屉展示全部匹配照片') }} ({{
                 photoSearchResults.length
               }})
-            </v-btn>
+            </KitButton>
           </div>
 
           <div class="sessions-scroll px-1 pb-1">
@@ -380,21 +364,12 @@
               class="menu-item d-flex align-center ga-2"
               @click="handleSelectPhoto(p)"
             >
-              <v-img
+              <img
                 :src="photoThumbUrl(p.path)"
-                width="36"
-                height="36"
-                cover
-                class="rounded-md flex-shrink-0"
-              >
-                <template #placeholder>
-                  <div
-                    class="d-flex align-center justify-center fill-height bg-surface-variant-subtle"
-                  >
-                    <v-progress-circular indeterminate color="primary" size="14" width="1.5" />
-                  </div>
-                </template>
-              </v-img>
+                :alt="p.path"
+                class="menu-photo-thumb rounded-md flex-shrink-0"
+                loading="lazy"
+              />
               <div class="min-w-0 flex-grow-1">
                 <div class="text-caption font-weight-bold text-truncate">
                   {{ p.path.split('/').pop() }}
@@ -420,15 +395,14 @@
         <!-- 图源切换菜单 -->
         <template v-else-if="menuStep === 'providers'">
           <div class="sessions-head d-flex align-center ga-2">
-            <v-btn
-              icon
-              size="small"
-              variant="text"
+            <KitButton
+              icon-only
+              size="sm"
+              variant="ghost"
+              icon="mdi-arrow-left"
               :title="t('yarj.menu.back', '返回')"
               @click="menuStep = 'main'"
-            >
-              <v-icon size="18">mdi-arrow-left</v-icon>
-            </v-btn>
+            />
             <span class="text-body-2 font-weight-medium">{{
               t('yarj.menu.providers', '图源切换')
             }}</span>
@@ -448,31 +422,31 @@
                 p.name
               }}</span>
               <div class="d-flex align-center ga-1 flex-shrink-0">
-                <v-chip
+                <KitChip
                   v-if="p.coordSystem === 'gcj02'"
-                  size="x-small"
-                  variant="flat"
-                  color="warning"
+                  size="inline"
+                  variant="soft"
+                  tone="warning"
                 >
                   GCJ-02
-                </v-chip>
-                <v-chip
-                  size="x-small"
-                  variant="tonal"
-                  :color="
+                </KitChip>
+                <KitChip
+                  size="inline"
+                  variant="soft"
+                  :tone="
                     p.category === 'google'
                       ? 'primary'
-                      : p.category === 'google-official'
+                      : p.category === 'google-official' ||
+                          p.category === 'amap' ||
+                          p.category === 'tencent'
                         ? 'warning'
-                        : p.category === 'amap' || p.category === 'tencent'
-                          ? 'warning'
-                          : p.isLocal
-                            ? 'secondary'
-                            : 'default'
+                        : p.isLocal
+                          ? 'info'
+                          : 'neutral'
                   "
                 >
                   {{ p.category === 'google-official' ? 'TILES API' : p.category.toUpperCase() }}
-                </v-chip>
+                </KitChip>
               </div>
             </div>
           </div>
@@ -481,15 +455,14 @@
         <!-- 数据统计菜单 -->
         <template v-else-if="menuStep === 'stats'">
           <div class="sessions-head d-flex align-center ga-2">
-            <v-btn
-              icon
-              size="small"
-              variant="text"
+            <KitButton
+              icon-only
+              size="sm"
+              variant="ghost"
+              icon="mdi-arrow-left"
               :title="t('yarj.menu.back', '返回')"
               @click="menuStep = 'main'"
-            >
-              <v-icon size="18">mdi-arrow-left</v-icon>
-            </v-btn>
+            />
             <span class="text-body-2 font-weight-medium">{{
               t('yarj.menu.stats', '数据统计')
             }}</span>
@@ -532,16 +505,14 @@
               :key="r.id"
               class="scan-run-row d-flex align-center ga-2"
             >
-              <v-chip
-                size="x-small"
-                variant="tonal"
-                :color="
-                  r.status === 'done' ? 'success' : r.status === 'error' ? 'error' : 'warning'
-                "
+              <KitChip
+                size="inline"
+                variant="soft"
+                :tone="r.status === 'done' ? 'success' : r.status === 'error' ? 'error' : 'warning'"
                 class="status-chip"
               >
                 {{ formatRunStatus(r.status) }}
-              </v-chip>
+              </KitChip>
               <span class="text-caption text-truncate min-w-0 flex-grow-1" :title="r.root">
                 {{ r.root.split('/').filter(Boolean).pop() || r.root }}
               </span>
@@ -566,9 +537,9 @@
                 }}
               </span>
             </div>
-            <v-progress-linear
+            <KitProgress
               v-if="(cacheStats?.maxMb ?? 1024) > 0"
-              :model-value="
+              :value="
                 Math.min(
                   100,
                   Math.round(
@@ -577,13 +548,12 @@
                   )
                 )
               "
-              :color="
+              :tone="
                 (cacheStats?.totalBytes ?? 0) / ((cacheStats?.maxMb ?? 1024) * 1024 * 1024) > 0.9
                   ? 'warning'
                   : 'primary'
               "
-              height="4"
-              rounded
+              :height="4"
               class="mb-1"
             />
           </div>
@@ -592,43 +562,34 @@
         <!-- 图层开关菜单 -->
         <template v-else-if="menuStep === 'layers'">
           <div class="sessions-head d-flex align-center ga-2">
-            <v-btn
-              icon
-              size="small"
-              variant="text"
+            <KitButton
+              icon-only
+              size="sm"
+              variant="ghost"
+              icon="mdi-arrow-left"
               :title="t('yarj.menu.back', '返回')"
               @click="menuStep = 'main'"
-            >
-              <v-icon size="18">mdi-arrow-left</v-icon>
-            </v-btn>
+            />
             <span class="text-body-2 font-weight-medium">{{ t('yarj.menu.layers', '图层') }}</span>
           </div>
-          <div class="px-1 pt-1 d-flex flex-column ga-1">
-            <v-switch
+          <div class="px-2 pt-1 pb-1 d-flex flex-column ga-2">
+            <KitSwitch
               :model-value="showPhotosLayer"
-              color="primary"
-              hide-details
-              density="compact"
+              size="sm"
               :label="t('yarj.layers.photos', '照片点')"
-              @update:model-value="(v: boolean | null) => emit('update:showPhotosLayer', v ?? true)"
+              @update:model-value="emit('update:showPhotosLayer', $event)"
             />
-            <v-switch
+            <KitSwitch
               :model-value="showExploredLayer"
-              color="primary"
-              hide-details
-              density="compact"
+              size="sm"
               :label="t('yarj.layers.explored', '探索区域')"
-              @update:model-value="
-                (v: boolean | null) => emit('update:showExploredLayer', v ?? true)
-              "
+              @update:model-value="emit('update:showExploredLayer', $event)"
             />
-            <v-switch
+            <KitSwitch
               :model-value="showRoutesLayer"
-              color="cyan"
-              hide-details
-              density="compact"
+              size="sm"
               :label="t('yarj.layers.routes', '运动航线')"
-              @update:model-value="(v: boolean | null) => emit('update:showRoutesLayer', v ?? true)"
+              @update:model-value="emit('update:showRoutesLayer', $event)"
             />
           </div>
         </template>
@@ -641,6 +602,7 @@
 import { ref, computed, watch, onUnmounted, inject } from 'vue'
 import type { Ref } from 'vue'
 import { useI18n } from '../../../main/ui/i18n'
+import { KitButton, KitChip, KitProgress, KitSwitch, KitTextField, useKitSurface } from '@ui/kit'
 import { GRANULARITY_PRESETS, photoThumbUrl } from '../types'
 import type {
   Photo,
@@ -655,6 +617,7 @@ import { filterPhotosWithQuery } from '../search-parser'
 import { useYarjCompact } from '../composables/useYarjCompact'
 
 const compact = useYarjCompact()
+useKitSurface()
 
 const uiLang = inject('cockpit:lang', ref('zh')) as Ref<string>
 const { t } = useI18n(uiLang)
@@ -725,6 +688,7 @@ function onMenuDocClick(e: MouseEvent): void {
   const elTarget = target instanceof Element ? target : target.parentElement
   if (
     elTarget?.closest('.v-overlay') ||
+    elTarget?.closest('.kit-modal-backdrop') ||
     elTarget?.closest('.v-dialog') ||
     elTarget?.closest('.v-menu') ||
     elTarget?.closest('.v-snackbar')
@@ -914,9 +878,6 @@ defineExpose({
   border: none;
   cursor: pointer;
   color: rgb(var(--v-theme-on-surface-variant));
-  background: rgba(var(--v-theme-surface), var(--glass-a, 0.2));
-  backdrop-filter: blur(18px) saturate(1.2);
-  -webkit-backdrop-filter: blur(18px) saturate(1.2);
   border: 1px solid rgba(var(--v-theme-surface-bright), 0.28);
   border-top: none;
   border-radius: 0 0 24px 24px;
@@ -935,14 +896,18 @@ defineExpose({
 .page-menu-pop {
   margin-top: 4px;
   width: 360px;
-  background: rgba(var(--v-theme-surface), var(--glass-a, 0.75));
-  backdrop-filter: blur(20px) saturate(1.2);
-  -webkit-backdrop-filter: blur(20px) saturate(1.2);
   border: 1px solid rgba(var(--v-theme-surface-bright), 0.28);
   border-radius: 12px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
   padding: 8px;
   overflow: hidden;
+}
+
+.menu-photo-thumb {
+  width: 36px;
+  height: 36px;
+  object-fit: cover;
+  display: block;
 }
 
 .menu-item {
@@ -963,15 +928,9 @@ defineExpose({
 }
 
 /* 右侧状态 Chip 过长时截断，不挤压左边的菜单名 */
-.menu-item > .v-chip {
+.menu-item > .kit-chip {
   min-width: 0;
   flex-shrink: 1;
-}
-
-.menu-item > .v-chip :deep(.v-chip__content) {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .menu-item:hover {

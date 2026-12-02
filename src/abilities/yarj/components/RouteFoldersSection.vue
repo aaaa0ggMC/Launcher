@@ -1,10 +1,11 @@
 <script setup lang="ts">
 defineOptions({ name: 'cockpit-yarj-route-folders' })
 
-import { ref, onMounted, inject } from 'vue'
+import { ref, onMounted, onUnmounted, inject } from 'vue'
 import type { Ref } from 'vue'
 import { translate } from '@ui/i18n'
 import type { GalleryRoot, Route, YarjConfig } from '../types'
+import { KitButton, KitChip, KitDivider, KitHint, KitSection, KitTextField } from '@ui/kit'
 
 const uiLang = inject('cockpit:lang', ref('zh')) as Ref<string>
 const t = (key: string, fallback?: string): string => translate(uiLang.value, key, fallback)
@@ -15,6 +16,21 @@ const searching = ref('')
 const loading = ref(true)
 const snackbar = ref(false)
 const snackbarText = ref('')
+let snackTimer: ReturnType<typeof setTimeout> | null = null
+
+function showMsg(text: string): void {
+  if (snackTimer) clearTimeout(snackTimer)
+  snackbarText.value = text
+  snackbar.value = true
+  snackTimer = setTimeout(() => {
+    snackbar.value = false
+    snackTimer = null
+  }, 2500)
+}
+
+onUnmounted(() => {
+  if (snackTimer) clearTimeout(snackTimer)
+})
 
 async function refresh(): Promise<void> {
   loading.value = true
@@ -100,11 +116,6 @@ async function scanRoutes(): Promise<void> {
   }
 }
 
-function showMsg(text: string): void {
-  snackbarText.value = text
-  snackbar.value = true
-}
-
 defineExpose({
   toMarkdown: (): string => {
     const title = '运动航线目录'
@@ -116,125 +127,107 @@ defineExpose({
 
 <template>
   <div class="d-flex flex-column ga-4">
-    <v-card rounded="lg" variant="tonal" class="card-fill">
-      <v-card-title class="text-subtitle-2 d-flex align-center justify-space-between">
-        <span>{{ t('label.航线目录', '航线目录') }}</span>
-        <v-chip v-if="routeCount > 0" size="small" variant="flat" color="primary">
+    <KitSection variant="card" :title="t('label.航线目录', '航线目录')" class="card-fill">
+      <template #actions>
+        <KitChip v-if="routeCount > 0" size="inline" tone="primary">
           已入库 {{ routeCount }} 条轨迹
-        </v-chip>
-      </v-card-title>
-      <v-card-text>
-        <div class="text-caption on-surface-variant mb-3">
-          {{
-            t(
-              'desc.航线目录',
-              '扫描器从这些目录收集 GPX / KML 运动航线文件，绘制专属荧光路线图层并支持照片时序贴合。'
-            )
-          }}
-        </div>
+        </KitChip>
+      </template>
+      <KitHint class="mb-3">
+        {{
+          t(
+            'desc.航线目录',
+            '扫描器从这些目录收集 GPX / KML 运动航线文件，绘制专属荧光路线图层并支持照片时序贴合。'
+          )
+        }}
+      </KitHint>
 
-        <div v-if="routeRoots.length > 0" class="d-flex flex-column ga-2 rules-list">
-          <div
-            v-for="(r, i) in routeRoots"
-            :key="r.path"
-            class="d-flex align-center ga-2 flex-wrap"
-          >
-            <v-text-field
-              :model-value="r.path"
-              :label="t('yarj.gallery.row', '目录 {n}').replace('{n}', String(i + 1))"
-              readonly
-              density="compact"
-              variant="outlined"
-              hide-details
-              class="flex-grow-1 rule-input"
-            />
-            <div class="d-flex ga-1">
-              <v-btn
-                icon
-                size="small"
-                variant="flat"
-                :disabled="i === 0"
-                :title="t('yarj.gallery.moveUp', '上移')"
-                @click="moveRoot(r.path, -1)"
-              >
-                <v-icon size="small">mdi-arrow-up</v-icon>
-              </v-btn>
-              <v-btn
-                icon
-                size="small"
-                variant="flat"
-                :disabled="i === routeRoots.length - 1"
-                :title="t('yarj.gallery.moveDown', '下移')"
-                @click="moveRoot(r.path, 1)"
-              >
-                <v-icon size="small">mdi-arrow-down</v-icon>
-              </v-btn>
-              <v-btn
-                icon
-                size="small"
-                variant="flat"
-                color="error"
-                :title="t('yarj.gallery.remove', '移除该目录')"
-                @click="removeRoot(r.path)"
-              >
-                <v-icon size="small">mdi-close</v-icon>
-              </v-btn>
-            </div>
-          </div>
-        </div>
-        <div v-else class="text-caption on-surface-variant d-flex align-center ga-2 rules-empty">
-          <span>{{ t('yarj.gallery.unconfigured', '未配置') }}</span>
-        </div>
-
-        <!-- 目录添加栏 (对齐图库目录 UI 规范) -->
-        <div class="d-flex align-center ga-2 mt-2 flex-wrap">
-          <v-text-field
-            v-model="searching"
-            :placeholder="t('yarj.gallery.selectDir', '选择目录')"
-            variant="outlined"
-            density="compact"
-            hide-details
+      <div v-if="routeRoots.length > 0" class="d-flex flex-column ga-2 rules-list">
+        <div v-for="(r, i) in routeRoots" :key="r.path" class="d-flex align-center ga-2 flex-wrap">
+          <KitTextField
+            :model-value="r.path"
+            size="sm"
+            :label="t('yarj.gallery.row', '目录 {n}').replace('{n}', String(i + 1))"
+            readonly
             class="flex-grow-1 rule-input"
-            @keydown.enter="addRoot"
-          >
-            <template #append-inner>
-              <v-btn
-                icon
-                variant="text"
-                size="small"
-                :title="t('yarj.gallery.selectDir', '选择目录')"
-                @click="pickDirectory"
-              >
-                <v-icon>mdi-folder-open</v-icon>
-              </v-btn>
-            </template>
-          </v-text-field>
-          <v-btn color="primary" variant="tonal" height="40" class="px-5" @click="addRoot">
-            {{ t('yarj.gallery.add', '添加') }}
-          </v-btn>
-        </div>
-
-        <!-- 快捷动作区 -->
-        <v-divider class="my-4" />
-        <div class="d-flex flex-wrap align-center justify-space-between ga-2">
-          <div class="d-flex ga-2">
-            <v-btn color="primary" variant="tonal" prepend-icon="mdi-radar" @click="scanRoutes">
-              扫描全部目录
-            </v-btn>
-            <v-btn variant="outlined" prepend-icon="mdi-file-import" @click="importSingleFile">
-              导入单个 GPX 文件
-            </v-btn>
+          />
+          <div class="d-flex ga-1">
+            <KitButton
+              icon-only
+              size="sm"
+              variant="ghost"
+              icon="mdi-arrow-up"
+              :disabled="i === 0"
+              :title="t('yarj.gallery.moveUp', '上移')"
+              @click="moveRoot(r.path, -1)"
+            />
+            <KitButton
+              icon-only
+              size="sm"
+              variant="ghost"
+              icon="mdi-arrow-down"
+              :disabled="i === routeRoots.length - 1"
+              :title="t('yarj.gallery.moveDown', '下移')"
+              @click="moveRoot(r.path, 1)"
+            />
+            <KitButton
+              icon-only
+              size="sm"
+              variant="ghost"
+              icon="mdi-close"
+              :title="t('yarj.gallery.remove', '移除该目录')"
+              @click="removeRoot(r.path)"
+            />
           </div>
-          <v-btn variant="text" icon size="small" title="刷新" @click="refresh">
-            <v-icon size="small">mdi-refresh</v-icon>
-          </v-btn>
         </div>
-      </v-card-text>
-    </v-card>
+      </div>
+      <div v-else class="text-caption on-surface-variant d-flex align-center ga-2 rules-empty">
+        <span>{{ t('yarj.gallery.unconfigured', '未配置') }}</span>
+      </div>
 
-    <v-snackbar v-model="snackbar" timeout="2500">
-      {{ snackbarText }}
-    </v-snackbar>
+      <!-- 目录添加栏 (对齐图库目录 UI 规范) -->
+      <div class="d-flex align-center ga-2 mt-2 flex-wrap">
+        <KitTextField
+          v-model="searching"
+          size="sm"
+          :placeholder="t('yarj.gallery.selectDir', '选择目录')"
+          class="flex-grow-1 rule-input"
+          @keydown.enter="addRoot"
+        >
+          <template #append>
+            <KitButton
+              icon-only
+              variant="ghost"
+              size="sm"
+              icon="mdi-folder-open"
+              :title="t('yarj.gallery.selectDir', '选择目录')"
+              @click="pickDirectory"
+            />
+          </template>
+        </KitTextField>
+        <KitButton variant="tonal" @click="addRoot">
+          {{ t('yarj.gallery.add', '添加') }}
+        </KitButton>
+      </div>
+
+      <!-- 快捷动作区 -->
+      <KitDivider class="my-4" />
+      <div class="d-flex flex-wrap align-center justify-space-between ga-2">
+        <div class="d-flex flex-wrap ga-2">
+          <KitButton variant="tonal" icon="mdi-radar" @click="scanRoutes"> 扫描全部目录 </KitButton>
+          <KitButton variant="secondary" icon="mdi-file-import" @click="importSingleFile">
+            导入单个 GPX 文件
+          </KitButton>
+        </div>
+        <KitButton icon-only variant="ghost" icon="mdi-refresh" title="刷新" @click="refresh" />
+      </div>
+    </KitSection>
+
+    <Teleport to="body">
+      <div v-if="snackbar" class="yarj-toast kit-surface">
+        {{ snackbarText }}
+      </div>
+    </Teleport>
   </div>
 </template>
 
@@ -251,5 +244,17 @@ defineExpose({
 }
 .card-fill {
   width: 100%;
+}
+.yarj-toast {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9500;
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  box-shadow: var(--kit-shadow-md);
 }
 </style>

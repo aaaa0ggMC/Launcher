@@ -4,6 +4,7 @@ defineOptions({ name: 'cockpit-yarj-loading' })
 import { inject, ref } from 'vue'
 import type { Ref } from 'vue'
 import { translate } from '@ui/i18n'
+import { KitProgress } from '@ui/kit'
 
 const uiLang = inject('cockpit:lang', ref('zh')) as Ref<string>
 const t = (key: string, fallback?: string): string => translate(uiLang.value, key, fallback)
@@ -11,7 +12,7 @@ const t = (key: string, fallback?: string): string => translate(uiLang.value, ke
 
 <template>
   <div class="yarj-entry-loading">
-    <div class="yarj-loading-card">
+    <div class="yarj-loading-card kit-surface">
       <div class="yarj-radar-wrapper mb-5">
         <div class="radar-ping" />
         <div class="radar-circle">
@@ -26,13 +27,7 @@ const t = (key: string, fallback?: string): string => translate(uiLang.value, ke
         {{ t('yarj.loading.hint', '正在载入旅行足迹与地图资源…') }}
       </div>
 
-      <v-progress-linear
-        indeterminate
-        color="primary"
-        rounded
-        height="4"
-        style="width: 220px; max-width: 80%"
-      />
+      <KitProgress indeterminate :height="4" style="width: 220px; max-width: 80%" />
     </div>
   </div>
 </template>
