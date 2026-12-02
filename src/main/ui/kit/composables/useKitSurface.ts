@@ -1,28 +1,40 @@
-import { onScopeDispose } from 'vue'
+import { onScopeDispose, readonly, ref, type DeepReadonly, type Ref } from 'vue'
+import { BREAKPOINTS, narrowQuery } from '../layout/tokens'
 
 /**
- * 玻璃材质与表面变量（@ui/kit 唯一表面真理源）。
+ * 表面材质系统（@ui/kit 唯一表面真理源），支持三级自动退化链：
  *
- * 跟随全局外观配置（window.fuseAlpha / window.fuseBlur / window.blur）与 10 套主题配色
- * （--v-theme-*），确保所有卡片、控件、浮层在任意主题下都具备统一、克制、清晰的层级。
+ *   blur（毛玻璃模糊） → translucent（纯半透明，关模糊抬高底色保可读） → solid（完全实心）
+ *
+ * 退化依据（全部跟随全局设置与系统环境，零硬编码）：
+ *   1. `window.fuseAlpha >= 0.995` 或系统 `prefers-reduced-transparency: reduce`
+ *      → 直接退化为 `solid`（alpha = 1，blur = 0px）；
+ *   2. `window.blur === 'off'`，或 `window.blur === 'auto'` 且处于窄屏（≤720px），或 `fuseBlur <= 0`
+ *      → 退化为 `translucent`（blur = 0px，卡片 alpha 抬高到 ≥0.88，浮层 ≥0.95，防止无模糊时花纹干扰文字）；
+ *   3. 其余情况
+ *      → `blur` 档（卡片 alpha 柔和跟随 fuseAlpha，模糊半径跟随 fuseBlur，浮层保持清晰毛玻璃）。
  */
 
-const DEFAULTS = { alpha: 1, blur: 0 }
+export type KitSurfaceTier = 'blur' | 'translucent' | 'solid'
 
-let installed = false
-let refCount = 0
-let unsub: (() => void) | null = null
+export interface SurfaceResolveInput {
+  fuseAlpha?: unknown
+  fuseBlur?: unknown
+  blur?: unknown
+  narrow?: boolean
+  reducedTransparency?: boolean
+}
 
-function write(alpha: number, blur: number): void {
-  if (typeof document === 'undefined') return
-  const root = document.documentElement.style
-  root.setProperty('--kit-glass-alpha', String(alpha))
-  root.setProperty('--kit-glass-blur', `${blur}px`)
-  root.setProperty('--kit-surface', 'var(--v-theme-surface)')
-  root.setProperty('--kit-surface-variant', 'var(--v-theme-surface-variant)')
-  root.setProperty('--kit-border', 'rgba(var(--v-theme-on-surface), 0.11)')
-  root.setProperty('--kit-border-strong', 'rgba(var(--v-theme-on-surface), 0.2)')
-  root.setProperty('--kit-divider', 'rgba(var(--v-theme-on-surface), 0.08)')
+export interface ResolvedSurfaceMaterial {
+  tier: KitSurfaceTier
+  /** 卡片 / 分区表面不透明度 */
+  alpha: number
+  /** 浮层 / 菜单表面不透明度 */
+  popoverAlpha: number
+  /** 卡片 / 分区模糊半径（px） */
+  blur: number
+  /** 浮层 / 菜单模糊半径（px） */
+  popoverBlur: number
 }
 
 function num(v: unknown, dflt: number): number {
@@ -30,43 +42,122 @@ function num(v: unknown, dflt: number): number {
   return Number.isFinite(n) ? n : dflt
 }
 
+function clamp(v: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, v))
+}
+
+/** 纯函数：根据全局窗口配置与视口/系统偏好计算当前材质档与 CSS 参数 */
+export function resolveSurfaceMaterial(input: SurfaceResolveInput): ResolvedSurfaceMaterial {
+  const rawAlpha = clamp(num(input.fuseAlpha, 1), 0, 1)
+  const rawBlur = Math.max(0, num(input.fuseBlur, 0))
+  const blurMode = input.blur === 'off' || input.blur === 'auto' ? input.blur : 'on'
+
+  // 档 3：实心（配置为不透明，或系统偏好降低透明度）
+  if (input.reducedTransparency || rawAlpha >= 0.995) {
+    return { tier: 'solid', alpha: 1, popoverAlpha: 1, blur: 0, popoverBlur: 0 }
+  }
+
+  // 档 2：半透明（关闭模糊 / 窄屏 auto 省电 / 模糊半径为 0）
+  const blurDisabled =
+    blurMode === 'off' || (blurMode === 'auto' && Boolean(input.narrow)) || rawBlur <= 0
+  if (blurDisabled) {
+    return {
+      tier: 'translucent',
+      alpha: Number(Math.max(rawAlpha, 0.88).toFixed(3)),
+      popoverAlpha: Number(Math.max(rawAlpha, 0.95).toFixed(3)),
+      blur: 0,
+      popoverBlur: 0
+    }
+  }
+
+  // 档 1：毛玻璃模糊（卡片柔和透底 + 限制过重模糊，浮层稍实保对比度）
+  return {
+    tier: 'blur',
+    alpha: Number(clamp(rawAlpha * 0.92, 0.56, 0.94).toFixed(3)),
+    popoverAlpha: Number(clamp(Math.max(rawAlpha, 0.8), 0.78, 0.95).toFixed(3)),
+    blur: Math.round(Math.min(rawBlur, 24)),
+    popoverBlur: Math.round(clamp(rawBlur, 12, 28))
+  }
+}
+
+const currentTier = ref<KitSurfaceTier>('solid')
+let installed = false
+let refCount = 0
+let unsubConfig: (() => void) | null = null
+let mqNarrow: MediaQueryList | null = null
+let mqReduceTrans: MediaQueryList | null = null
+let lastWinCfg: { fuseAlpha?: unknown; fuseBlur?: unknown; blur?: unknown } = {}
+
+function write(mat: ResolvedSurfaceMaterial): void {
+  currentTier.value = mat.tier
+  if (typeof document === 'undefined') return
+  const html = document.documentElement
+  html.dataset.kitSurface = mat.tier
+  const root = html.style
+  root.setProperty('--kit-glass-alpha', String(mat.alpha))
+  root.setProperty('--kit-glass-blur', `${mat.blur}px`)
+  root.setProperty('--kit-popover-alpha', String(mat.popoverAlpha))
+  root.setProperty('--kit-popover-blur', `${mat.popoverBlur}px`)
+  root.setProperty('--kit-surface', 'var(--v-theme-surface)')
+  root.setProperty('--kit-surface-variant', 'var(--v-theme-surface-variant)')
+  root.setProperty('--kit-border', 'rgba(var(--v-theme-on-surface), 0.11)')
+  root.setProperty('--kit-border-strong', 'rgba(var(--v-theme-on-surface), 0.2)')
+  root.setProperty('--kit-divider', 'rgba(var(--v-theme-on-surface), 0.08)')
+}
+
+function recompute(): void {
+  write(
+    resolveSurfaceMaterial({
+      fuseAlpha: lastWinCfg.fuseAlpha,
+      fuseBlur: lastWinCfg.fuseBlur,
+      blur: lastWinCfg.blur,
+      narrow: mqNarrow?.matches ?? false,
+      reducedTransparency: mqReduceTrans?.matches ?? false
+    })
+  )
+}
+
 async function applyFromConfig(): Promise<void> {
   try {
     const cfg = (await window.cockpit.getConfig()) as {
       window?: { fuseAlpha?: unknown; fuseBlur?: unknown; blur?: unknown }
     } | null
-    const win = cfg?.window ?? {}
-    const alpha = num(win.fuseAlpha, DEFAULTS.alpha)
-    const blurMode = win.blur
-    const blurOff = blurMode === 'off' || blurMode === 'auto'
-    write(alpha, blurOff ? 0 : num(win.fuseBlur, DEFAULTS.blur))
+    lastWinCfg = cfg?.window ?? {}
+    recompute()
   } catch {
-    // 读不到配置时保持默认实心 surface
+    // 读不到配置时保持默认实心
   }
 }
 
-/** 安装一次：写默认值 + 读配置 + 订阅变化 */
+/** 安装一次：写默认值 + 读配置 + 订阅配置/视口/系统偏好变化 */
 export function installKitSurface(): void {
   if (typeof document === 'undefined') return
   if (!installed) {
     installed = true
-    write(DEFAULTS.alpha, DEFAULTS.blur)
+    write({ tier: 'solid', alpha: 1, popoverAlpha: 1, blur: 0, popoverBlur: 0 })
+    if (typeof window.matchMedia === 'function') {
+      mqNarrow = window.matchMedia(narrowQuery(BREAKPOINTS.narrow))
+      mqReduceTrans = window.matchMedia('(prefers-reduced-transparency: reduce)')
+      mqNarrow.addEventListener('change', recompute)
+      mqReduceTrans.addEventListener('change', recompute)
+    }
     void applyFromConfig()
   }
-  if (!unsub && typeof window.cockpit?.on === 'function') {
-    unsub = window.cockpit.on('cockpit:config-changed', () => void applyFromConfig())
+  if (!unsubConfig && typeof window.cockpit?.on === 'function') {
+    unsubConfig = window.cockpit.on('cockpit:config-changed', () => void applyFromConfig())
   }
 }
 
-/** 组件里调用：保证表面变量已就位（引用计数，最后一个卸载时才退订） */
-export function useKitSurface(): void {
+/** 组件里调用：保证表面变量已就位，并返回当前生效材质档（blur / translucent / solid） */
+export function useKitSurface(): { tier: DeepReadonly<Ref<KitSurfaceTier>> } {
   installKitSurface()
   refCount++
   onScopeDispose(() => {
     refCount = Math.max(0, refCount - 1)
-    if (refCount === 0 && unsub) {
-      unsub()
-      unsub = null
+    if (refCount === 0 && unsubConfig) {
+      unsubConfig()
+      unsubConfig = null
     }
   })
+  return { tier: readonly(currentTier) }
 }

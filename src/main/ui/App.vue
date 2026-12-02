@@ -1696,50 +1696,50 @@ onBeforeUnmount(() => {
       <v-btn
         v-if="hasSettingsPage"
         icon
-        size="small"
+        density="comfortable"
         variant="text"
         class="appbar-icon-btn"
         :aria-label="gearLabel"
         :title="gearLabel"
         @click="openCurrentSettings"
       >
-        <v-icon size="18">mdi-cog-outline</v-icon>
+        <v-icon size="21">mdi-cog-outline</v-icon>
       </v-btn>
       <template v-if="isFrameless">
         <v-btn
           v-agent-forbidden="!!agentView"
           icon
-          size="small"
+          density="comfortable"
           variant="text"
           class="appbar-icon-btn"
           :aria-label="t('window.minimize', '最小化')"
           @click="winMinimize"
         >
-          <v-icon size="18">mdi-window-minimize</v-icon>
+          <v-icon size="21">mdi-window-minimize</v-icon>
         </v-btn>
         <v-btn
           v-agent-forbidden="!!agentView"
           icon
-          size="small"
+          density="comfortable"
           variant="text"
           class="appbar-icon-btn"
           :aria-label="t('window.maximize', '最大化')"
           @click="winToggleMaximize"
         >
-          <v-icon size="18">{{
+          <v-icon size="21">{{
             isMaximized ? 'mdi-window-restore' : 'mdi-window-maximize'
           }}</v-icon>
         </v-btn>
         <v-btn
           v-agent-forbidden="!!agentView"
           icon
-          size="small"
+          density="comfortable"
           variant="text"
           class="win-close appbar-icon-btn"
           :aria-label="t('window.close', '关闭')"
           @click="winClose"
         >
-          <v-icon size="18">mdi-close</v-icon>
+          <v-icon size="21">mdi-close</v-icon>
         </v-btn>
       </template>
     </v-app-bar>

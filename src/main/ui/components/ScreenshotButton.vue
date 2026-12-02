@@ -160,7 +160,7 @@ useShortcut('screenshot.clear', clearQueue)
       v-agent-forbidden
       variant="text"
       icon
-      size="small"
+      density="comfortable"
       :loading="busy"
       :aria-label="t('screenshot.label', '截图模式')"
       class="screenshot-btn appbar-icon-btn"
@@ -168,7 +168,7 @@ useShortcut('screenshot.clear', clearQueue)
       @contextmenu.prevent="onRight"
       @auxclick.prevent="onAux"
     >
-      <v-icon size="18">mdi-camera-outline</v-icon>
+      <v-icon size="21">mdi-camera-outline</v-icon>
     </v-btn>
   </v-badge>
   <v-snackbar v-model="toast.open" :color="toast.error ? 'error' : undefined" :timeout="3500">

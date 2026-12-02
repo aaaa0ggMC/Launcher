@@ -48,9 +48,11 @@
   --kit-text-lg: var(--kit-text-title);
   --kit-text-xl: 1.1875rem;
 
-  /* ── 表面与边框回落值（useKitSurface 运行时会按全局配置覆盖） ── */
+  /* ── 表面与边框回落值（useKitSurface 按三档退化链 blur → translucent → solid 实时覆盖） ── */
   --kit-glass-alpha: 1;
   --kit-glass-blur: 0px;
+  --kit-popover-alpha: 1;
+  --kit-popover-blur: 0px;
   --kit-surface: var(--v-theme-surface);
   --kit-surface-variant: var(--v-theme-surface-variant);
   --kit-border: rgba(var(--v-theme-on-surface), 0.11);
@@ -107,9 +109,9 @@
   gap: 2px;
   padding: 6px;
   border-radius: var(--kit-radius-lg);
-  background: rgba(var(--kit-surface), max(var(--kit-glass-alpha), 0.94));
-  backdrop-filter: blur(max(var(--kit-glass-blur), 16px));
-  -webkit-backdrop-filter: blur(max(var(--kit-glass-blur), 16px));
+  background: rgba(var(--kit-surface), var(--kit-popover-alpha, 1));
+  backdrop-filter: blur(var(--kit-popover-blur, 0px));
+  -webkit-backdrop-filter: blur(var(--kit-popover-blur, 0px));
   border: 1px solid var(--kit-border-strong);
   box-shadow: var(--kit-shadow-lg);
   color: rgb(var(--v-theme-on-surface));
@@ -209,9 +211,9 @@
   max-width: min(360px, calc(100vw - 16px));
   padding: 8px 12px;
   border-radius: var(--kit-radius-md);
-  background: rgba(var(--kit-surface), max(var(--kit-glass-alpha), 0.96));
-  backdrop-filter: blur(max(var(--kit-glass-blur), 16px));
-  -webkit-backdrop-filter: blur(max(var(--kit-glass-blur), 16px));
+  background: rgba(var(--kit-surface), var(--kit-popover-alpha, 1));
+  backdrop-filter: blur(var(--kit-popover-blur, 0px));
+  -webkit-backdrop-filter: blur(var(--kit-popover-blur, 0px));
   border: 1px solid var(--kit-border-strong);
   box-shadow: var(--kit-shadow-lg);
   color: rgb(var(--v-theme-on-surface));

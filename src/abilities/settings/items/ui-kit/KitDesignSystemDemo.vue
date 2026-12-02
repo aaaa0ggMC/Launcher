@@ -3,16 +3,49 @@
  * 画廊 · 设计令牌与表面体系（Design Tokens & Surfaces）
  * 实时反映当前主题的色彩、表面层级、字号与圆角规范。
  */
+import { computed, ref } from 'vue'
 import {
   KitCaption,
   KitCard,
+  KitChip,
   KitCodeInline,
   KitDivider,
   KitGrid,
   KitProse,
-  KitTitle
+  KitSegmented,
+  KitTitle,
+  useKitSurface
 } from '@ui/kit'
 import KitDemoCard from './KitDemoCard.vue'
+
+const { tier: globalTier } = useKitSurface()
+const previewTier = ref<string | number>('global')
+
+const tierOptions = [
+  { label: '跟随全局', value: 'global' },
+  { label: '模糊 · Blur', value: 'blur' },
+  { label: '半透明 · Translucent', value: 'translucent' },
+  { label: '实心 · Solid', value: 'solid' }
+]
+
+const tierLabelMap: Record<string, string> = {
+  blur: '当前全局：毛玻璃模糊',
+  translucent: '当前全局：纯半透明（无模糊）',
+  solid: '当前全局：完全实心'
+}
+
+const previewSurfaceStyle = computed((): Record<string, string> => {
+  if (previewTier.value === 'blur') {
+    return { '--kit-glass-alpha': '0.62', '--kit-glass-blur': '16px' }
+  }
+  if (previewTier.value === 'translucent') {
+    return { '--kit-glass-alpha': '0.86', '--kit-glass-blur': '0px' }
+  }
+  if (previewTier.value === 'solid') {
+    return { '--kit-glass-alpha': '1', '--kit-glass-blur': '0px' }
+  }
+  return {}
+})
 
 const swatches = [
   { name: 'Primary', token: '--v-theme-primary', on: '--v-theme-on-primary', desc: '主交互色' },
@@ -67,21 +100,31 @@ const radii = [
     <KitDivider />
 
     <div class="ds-group">
-      <KitTitle level="sub">三层表面层级（Surface Hierarchy）</KitTitle>
-      <KitGrid :min-col="180" :gap="12">
-        <KitCard variant="surface" padding="sm">
-          <KitTitle level="sub">Surface · 卡片面</KitTitle>
-          <KitCaption>标准功能分区与主内容容器，吃全局玻璃透明与模糊配置。</KitCaption>
-        </KitCard>
-        <KitCard variant="subtle" padding="sm">
-          <KitTitle level="sub">Subtle · 内嵌面</KitTitle>
-          <KitCaption>用于卡片内部的子分组与次级信息块，柔和区分层次。</KitCaption>
-        </KitCard>
-        <KitCard variant="interactive" padding="sm">
-          <KitTitle level="sub">Interactive · 交互面</KitTitle>
-          <KitCaption>悬停高亮主色边框并轻度浮起，用于可点击卡片。</KitCaption>
-        </KitCard>
-      </KitGrid>
+      <div class="ds-surface-head">
+        <div class="ds-surface-title">
+          <KitTitle level="sub">表面材质与三级自动退化（Blur → Translucent → Solid）</KitTitle>
+          <KitChip :text="tierLabelMap[globalTier] || globalTier" tone="primary" size="inline" />
+        </div>
+        <KitSegmented v-model="previewTier" :options="tierOptions" size="sm" />
+      </div>
+      <div class="ds-surface-stage" :style="previewSurfaceStyle">
+        <KitGrid :min-col="180" :gap="12">
+          <KitCard variant="surface" padding="sm">
+            <KitTitle level="sub">Surface · 卡片面</KitTitle>
+            <KitCaption>
+              跟随全局模糊与不透明度；关模糊或窄屏 auto 自动退化为高可读半透明，不透明时退化为实心。
+            </KitCaption>
+          </KitCard>
+          <KitCard variant="subtle" padding="sm">
+            <KitTitle level="sub">Subtle · 内嵌面</KitTitle>
+            <KitCaption>用于卡片内部的子分组与次级信息块，柔和区分层次。</KitCaption>
+          </KitCard>
+          <KitCard variant="interactive" padding="sm">
+            <KitTitle level="sub">Interactive · 交互面</KitTitle>
+            <KitCaption>悬停高亮主色边框并轻度浮起，用于可点击卡片。</KitCaption>
+          </KitCard>
+        </KitGrid>
+      </div>
     </div>
 
     <KitDivider />
@@ -129,6 +172,35 @@ const radii = [
   flex-direction: column;
   gap: 10px;
   min-width: 0;
+}
+
+.ds-surface-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.ds-surface-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ds-surface-stage {
+  padding: 12px;
+  border-radius: var(--kit-radius-md);
+  background:
+    radial-gradient(circle at 16% 24%, rgba(var(--v-theme-primary), 0.32), transparent 46%),
+    radial-gradient(circle at 84% 72%, rgba(var(--v-theme-warning), 0.24), transparent 48%),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(var(--v-theme-on-surface), 0.04) 0 10px,
+      transparent 10px 20px
+    );
+  border: 1px solid var(--kit-divider);
 }
 
 .ds-swatch {

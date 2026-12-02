@@ -105,7 +105,14 @@ export {
   type OpticalViewBoxResult,
   type SvgBBox
 } from './composables/optical-svg'
-export { installKitSurface, useKitSurface } from './composables/useKitSurface'
+export {
+  installKitSurface,
+  resolveSurfaceMaterial,
+  useKitSurface,
+  type KitSurfaceTier,
+  type ResolvedSurfaceMaterial,
+  type SurfaceResolveInput
+} from './composables/useKitSurface'
 export { useFitBox } from './composables/useFitBox'
 export { circleDiameter, fitRatio, fitScale, fitState, type FitState } from './layout/fit'
 
