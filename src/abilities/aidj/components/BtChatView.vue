@@ -362,7 +362,7 @@ watch(
 
 <template>
   <div class="bt-chat d-flex flex-column">
-    <div class="chat-toolbar d-flex align-center flex-wrap ga-2 px-3 py-1.5">
+    <div class="chat-toolbar d-flex align-center flex-wrap ga-2 px-3 py-2">
       <v-icon size="16" color="primary">mdi-radio-tower</v-icon>
       <span class="text-body-2 font-weight-medium">{{ t('aidj.btchat.title', '持续模式') }}</span>
       <span class="flex-grow-1" />
@@ -587,9 +587,12 @@ watch(
   container-type: inline-size;
   container-name: bt-chat;
 }
-.chat-toolbar,
+.chat-toolbar {
+  flex-shrink: 0;
+}
 .chat-composer {
   flex-shrink: 0;
+  padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important;
 }
 .chat-input {
   flex: 1 1 0;

@@ -1505,13 +1505,13 @@ onUnmounted(() => {
             <div
               v-for="line in consoleLines"
               :key="line.id"
-              class="ide-console-line mb-0.5"
+              class="ide-console-line mb-1"
               :class="`line-type-${line.type}`"
             >
-              <span class="line-time opacity-40 mr-1.5 unselectable">
+              <span class="line-time opacity-40 mr-2 unselectable">
                 {{ new Date(line.time).toLocaleTimeString() }}
               </span>
-              <span class="line-tag font-weight-bold mr-1.5 unselectable">[{{ line.type }}]</span>
+              <span class="line-tag font-weight-bold mr-2 unselectable">[{{ line.type }}]</span>
               <span class="line-content">{{ line.text }}</span>
             </div>
 
@@ -1601,7 +1601,7 @@ onUnmounted(() => {
                 </span>
                 <span
                   v-if="def.type === 'slider'"
-                  class="text-caption font-family-mono font-weight-bold text-primary px-2 py-0.5 rounded"
+                  class="text-caption font-family-mono font-weight-bold text-primary px-2 py-1 rounded"
                 >
                   {{ userConfigValues[key] ?? def.default ?? 0 }}
                 </span>

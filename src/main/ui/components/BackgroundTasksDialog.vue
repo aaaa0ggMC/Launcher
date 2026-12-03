@@ -501,7 +501,7 @@ onBeforeUnmount(() => {
     <div class="bt-body" :class="{ 'bt-body--detail': !!selected }">
       <!-- Task list -->
       <div class="bt-list">
-        <div class="px-2.5 py-2 d-flex align-center ga-1.5">
+        <div class="px-2 py-2 d-flex align-center ga-2">
           <KitTextField
             v-model="searchText"
             size="sm"
@@ -631,7 +631,7 @@ onBeforeUnmount(() => {
         </div>
         <template v-if="selected">
           <template v-if="selected.type === 'task'">
-            <div class="bt-toolbar d-flex align-center ga-2 px-3 py-1.5 flex-wrap">
+            <div class="bt-toolbar d-flex align-center ga-2 px-3 py-2 flex-wrap">
               <span class="text-subtitle-2 font-weight-medium">{{ selected.task.name }}</span>
               <KitChip size="inline" :tone="statusTone(selected.task.status)">
                 {{ statusLabel(selected.task.status) }}
@@ -680,7 +680,7 @@ onBeforeUnmount(() => {
               </div>
 
               <!-- lifecycle actions (text buttons, uniform sm toolbar height) -->
-              <div class="bt-actions d-flex align-center ga-1.5 flex-wrap">
+              <div class="bt-actions d-flex align-center ga-2 flex-wrap">
                 <KitButton
                   v-if="selected.task.kind === 'process'"
                   size="sm"
@@ -722,7 +722,7 @@ onBeforeUnmount(() => {
               </div>
             </div>
 
-            <div v-if="activeTab === 'view' && selected.task.command" class="px-3 pb-1.5">
+            <div v-if="activeTab === 'view' && selected.task.command" class="px-3 pb-2">
               <span class="text-caption on-surface-variant font-family-mono bt-cmd">{{
                 selected.task.command
               }}</span>

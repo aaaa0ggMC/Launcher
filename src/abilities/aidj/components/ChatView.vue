@@ -1664,7 +1664,7 @@ defineExpose({ toMarkdown, loadSession, newChat, runPersistCommand })
           @clear-memory="clearMemory"
         />
 
-        <div v-if="!expanded" class="input-bar d-flex ga-2 align-center px-3 pb-2.5">
+        <div v-if="!expanded" class="input-bar d-flex ga-2 align-center px-4">
           <div class="textarea-wrap flex-grow-1">
             <KitTextarea
               v-model="inputText"
@@ -1748,7 +1748,7 @@ defineExpose({ toMarkdown, loadSession, newChat, runPersistCommand })
             </KitButton>
           </div>
 
-          <div class="expanded-textarea-wrap flex-grow-1 px-4 pb-3">
+          <div class="expanded-textarea-wrap flex-grow-1 px-4">
             <KitTextarea
               v-model="inputText"
               :rows="8"
@@ -1869,6 +1869,7 @@ defineExpose({ toMarkdown, loadSession, newChat, runPersistCommand })
 }
 .expanded-textarea-wrap {
   min-height: 0;
+  padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
 }
 .expanded-textarea-wrap :deep(.kit-textarea),
 .expanded-textarea-wrap :deep(textarea) {
@@ -1950,6 +1951,7 @@ defineExpose({ toMarkdown, loadSession, newChat, runPersistCommand })
 }
 .input-bar {
   flex-shrink: 0;
+  padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
 }
 .input-bar > :deep(.kit-btn) {
   flex: 0 0 auto;

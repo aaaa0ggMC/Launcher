@@ -260,9 +260,9 @@ function doDelete(): void {
 </script>
 
 <template>
-  <div class="session-drawer-content d-flex flex-column h-100 pa-2.5">
+  <div class="session-drawer-content d-flex flex-column h-100 pa-3">
     <!-- 头部：标题 + 导入 / 新建 -->
-    <div class="d-flex align-center ga-1.5 flex-shrink-0 pb-2">
+    <div class="d-flex align-center ga-2 flex-shrink-0 pb-2">
       <span class="text-subtitle-2 font-weight-bold">{{ t('yaya.sessions.title', '会话') }}</span>
       <div class="flex-grow-1" />
       <KitButton

@@ -328,7 +328,7 @@ function handleGeotag(): void {
       :class="{ 'is-compact': compact }"
     >
       <!-- 顶部操作栏 -->
-      <div class="d-flex align-center justify-space-between flex-wrap ga-2 pb-2.5 mb-2.5 border-b">
+      <div class="d-flex align-center justify-space-between flex-wrap ga-2 pb-3 mb-3 border-b">
         <KitTabs
           :model-value="activeTab"
           size="sm"
@@ -337,7 +337,7 @@ function handleGeotag(): void {
           @update:model-value="onTabChange"
         />
 
-        <div class="d-flex align-center ga-1.5 flex-wrap">
+        <div class="d-flex align-center ga-2 flex-wrap">
           <KitButton
             size="sm"
             variant="primary"
