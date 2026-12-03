@@ -39,6 +39,7 @@ function onBackdrop(): void {
 }
 
 function onKeydown(ev: KeyboardEvent): void {
+  if (ev.defaultPrevented) return
   if (ev.key === 'Escape' && !props.persistent) {
     ev.preventDefault()
     close()
@@ -109,12 +110,12 @@ onBeforeUnmount(() => {
 .kit-modal-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 2200;
+  z-index: 1800;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 12px;
-  background: rgba(0, 0, 0, 0.48);
+  background: rgba(0, 0, 0, 0.3);
   animation: kit-fade-in 140ms var(--kit-ease);
 }
 

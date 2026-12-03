@@ -61,3 +61,33 @@ test('useFitBox 的降档系数就是 fitScale（overflow 时压回 80%）', () 
   assert.equal(fitScale(content, container), 0.8 / 1.2, '超出 20% → 乘 0.8/1.2')
   assert.equal(fitScale({ width: 40, height: 20 }, container), 1)
 })
+
+test('层级与窗口圆角裁切：浮层与 Vuetify 下拉始终在 KitModal 之上，传送遮罩裁剪圆角', () => {
+  const modalVue = readFileSync(
+    fileURLToPath(new URL('./components/KitModal.vue', import.meta.url)),
+    'utf8'
+  )
+  const globalCss = readFileSync(
+    fileURLToPath(new URL('../styles/global.css', import.meta.url)),
+    'utf8'
+  )
+  const modalZMatch = /\.kit-modal-backdrop\s*\{[^}]*z-index:\s*(\d+)/.exec(modalVue)
+  const popoverZMatch = /\.kit-popover,\s*\.kit-overflow\s*\{[^}]*z-index:\s*(\d+)/.exec(css)
+  assert.ok(modalZMatch, '.kit-modal-backdrop 定义 z-index')
+  assert.ok(popoverZMatch, '.kit-popover 定义 z-index')
+  const modalZ = Number(modalZMatch[1])
+  const popoverZ = Number(popoverZMatch[1])
+  assert.ok(
+    modalZ > 1006 && modalZ < 2000,
+    `KitModal (${modalZ}) 必须在应用栏之上、Vuetify 浮层 (2000+) 之下`
+  )
+  assert.ok(
+    popoverZ > modalZ && popoverZ >= 2500,
+    `.kit-popover (${popoverZ}) 必须在 KitModal 之上`
+  )
+  assert.match(
+    globalCss,
+    /body\.win-rounded-body[\s\S]*\.kit-modal-backdrop[\s\S]*clip-path:\s*inset\(0 round var\(--win-radius/,
+    '传送至 body 的 KitModal 遮罩跟随窗口圆角裁切'
+  )
+})
