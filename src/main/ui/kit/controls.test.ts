@@ -62,7 +62,7 @@ test('useFitBox 的降档系数就是 fitScale（overflow 时压回 80%）', () 
   assert.equal(fitScale({ width: 40, height: 20 }, container), 1)
 })
 
-test('层级与窗口圆角裁切：浮层与 Vuetify 下拉始终在 KitModal 之上，传送遮罩裁剪圆角', () => {
+test('层级与窗口圆角裁切：浮层与 Vuetify 下拉始终在 KitModal 之上，传送遮罩同级独立裁剪圆角不阻断毛玻璃', () => {
   const modalVue = readFileSync(
     fileURLToPath(new URL('./components/KitModal.vue', import.meta.url)),
     'utf8'
@@ -71,9 +71,9 @@ test('层级与窗口圆角裁切：浮层与 Vuetify 下拉始终在 KitModal �
     fileURLToPath(new URL('../styles/global.css', import.meta.url)),
     'utf8'
   )
-  const modalZMatch = /\.kit-modal-backdrop\s*\{[^}]*z-index:\s*(\d+)/.exec(modalVue)
+  const modalZMatch = /\.kit-modal-layer\s*\{[^}]*z-index:\s*(\d+)/.exec(modalVue)
   const popoverZMatch = /\.kit-popover,\s*\.kit-overflow\s*\{[^}]*z-index:\s*(\d+)/.exec(css)
-  assert.ok(modalZMatch, '.kit-modal-backdrop 定义 z-index')
+  assert.ok(modalZMatch, '.kit-modal-layer 定义 z-index')
   assert.ok(popoverZMatch, '.kit-popover 定义 z-index')
   const modalZ = Number(modalZMatch[1])
   const popoverZ = Number(popoverZMatch[1])
@@ -86,8 +86,18 @@ test('层级与窗口圆角裁切：浮层与 Vuetify 下拉始终在 KitModal �
     `.kit-popover (${popoverZ}) 必须在 KitModal 之上`
   )
   assert.match(
+    modalVue,
+    /<div class="kit-modal-scrim"[^>]*\/>\s*<div[\s\S]*class="kit-modal"/,
+    '遮罩必须作为 .kit-modal 的同级兄弟元素，不能包住 .kit-modal（否则 clip-path 形成 Backdrop Root 杀死毛玻璃）'
+  )
+  assert.match(
     globalCss,
-    /body\.win-rounded-body[\s\S]*\.kit-modal-backdrop[\s\S]*clip-path:\s*inset\(0 round var\(--win-radius/,
-    '传送至 body 的 KitModal 遮罩跟随窗口圆角裁切'
+    /body\.win-rounded-body[\s\S]*\.kit-modal-scrim[\s\S]*clip-path:\s*inset\(0 round var\(--win-radius/,
+    '传送至 body 的 .kit-modal-scrim 跟随窗口圆角裁切'
+  )
+  assert.doesNotMatch(
+    globalCss,
+    /\.kit-modal-layer[\s\S]*clip-path/,
+    '.kit-modal-layer 外层绝不直接加 clip-path，以免阻断内部毛玻璃采样'
   )
 })

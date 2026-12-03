@@ -604,9 +604,7 @@ html.no-blur .lyrics-immerse-bg-img {
  * transparent window corners. Mirror the flag on <body> and clip the scrim to
  * the same radius so rounded windows keep their corners on any background. */
 body.win-rounded-body .v-overlay__scrim,
-body.win-rounded-body .kit-modal-backdrop,
-body.win-rounded-body .img-preview-scrim,
-body.win-rounded-body .diagram-zoom-scrim,
+body.win-rounded-body .kit-modal-scrim,
 body.win-rounded-body .agent-overlay {
   clip-path: inset(0 round var(--win-radius, 12px));
 }

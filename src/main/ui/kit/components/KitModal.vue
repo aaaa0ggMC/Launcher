@@ -65,7 +65,8 @@ onBeforeUnmount(() => {
 
 <template>
   <Teleport to="body">
-    <div v-if="modelValue" class="kit-modal-backdrop" @click.self="onBackdrop">
+    <div v-if="modelValue" class="kit-modal-layer">
+      <div class="kit-modal-scrim" @click="onBackdrop" />
       <div
         role="dialog"
         aria-modal="true"
@@ -107,7 +108,7 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.kit-modal-backdrop {
+.kit-modal-layer {
   position: fixed;
   inset: 0;
   z-index: 1800;
@@ -115,11 +116,19 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   padding: 12px;
+}
+
+.kit-modal-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
   background: rgba(0, 0, 0, 0.3);
   animation: kit-fade-in 140ms var(--kit-ease);
 }
 
 .kit-modal {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   width: 100%;

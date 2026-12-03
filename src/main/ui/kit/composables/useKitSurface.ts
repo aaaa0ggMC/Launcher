@@ -75,11 +75,11 @@ export function resolveSurfaceMaterial(input: SurfaceResolveInput): ResolvedSurf
   // 档 1：毛玻璃模糊（默认优先）
   return {
     tier: 'blur',
-    alpha: Number(clamp(rawAlpha * 0.88, 0.56, 0.86).toFixed(3)),
-    popoverAlpha: Number(clamp(Math.max(rawAlpha, 0.78), 0.78, 0.88).toFixed(3)),
-    blur: rawBlur > 0 ? Math.round(clamp(rawBlur, 14, 24)) : 18,
-    popoverBlur: rawBlur > 0 ? Math.round(clamp(rawBlur, 20, 28)) : 24,
-    saturate: 1.25
+    alpha: Number(clamp(rawAlpha * 0.72, 0.48, 0.72).toFixed(3)),
+    popoverAlpha: Number(clamp(rawAlpha * 0.8, 0.62, 0.76).toFixed(3)),
+    blur: rawBlur > 0 ? Math.round(clamp(rawBlur, 16, 24)) : 18,
+    popoverBlur: rawBlur > 0 ? Math.round(clamp(rawBlur, 22, 28)) : 24,
+    saturate: 1.3
   }
 }
 
