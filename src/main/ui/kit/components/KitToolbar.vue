@@ -39,13 +39,13 @@ defineProps<{
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 10px 16px;
+  gap: 8px 14px;
   min-width: 0;
   width: 100%;
 }
 
 .kit-toolbar--divider {
-  padding-bottom: 12px;
+  padding-bottom: 10px;
   border-bottom: 1px solid var(--kit-divider);
 }
 

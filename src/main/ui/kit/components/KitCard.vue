@@ -56,8 +56,8 @@ useKitSurface()
 
 .kit-card--surface {
   background: rgba(var(--kit-surface), var(--kit-glass-alpha));
-  backdrop-filter: blur(var(--kit-glass-blur));
-  -webkit-backdrop-filter: blur(var(--kit-glass-blur));
+  backdrop-filter: blur(var(--kit-glass-blur)) saturate(var(--kit-glass-saturate, 1));
+  -webkit-backdrop-filter: blur(var(--kit-glass-blur)) saturate(var(--kit-glass-saturate, 1));
   border: 1px solid var(--kit-border);
   box-shadow: var(--kit-shadow-sm);
 }
@@ -74,8 +74,8 @@ useKitSurface()
 
 .kit-card--interactive {
   background: rgba(var(--kit-surface), var(--kit-glass-alpha));
-  backdrop-filter: blur(var(--kit-glass-blur));
-  -webkit-backdrop-filter: blur(var(--kit-glass-blur));
+  backdrop-filter: blur(var(--kit-glass-blur)) saturate(var(--kit-glass-saturate, 1));
+  -webkit-backdrop-filter: blur(var(--kit-glass-blur)) saturate(var(--kit-glass-saturate, 1));
   border: 1px solid var(--kit-border);
   cursor: pointer;
 }
@@ -107,15 +107,15 @@ useKitSurface()
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding-bottom: 10px;
-  margin-bottom: 10px;
+  padding-bottom: 8px;
+  margin-bottom: 8px;
   border-bottom: 1px solid var(--kit-divider);
 }
 
 .kit-card__body {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   flex: 1 1 auto;
   min-width: 0;
 }

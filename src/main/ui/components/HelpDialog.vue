@@ -241,6 +241,7 @@ function onContentClick(e: MouseEvent): void {
 <template>
   <KitModal
     v-model="open"
+    flush
     :max-width="1080"
     :title="ability?.name ?? ''"
     :subtitle="t('help.title', '使用帮助')"
@@ -341,10 +342,10 @@ function onContentClick(e: MouseEvent): void {
 .help-body {
   display: flex;
   align-items: stretch;
-  height: min(calc(var(--app-vh, 100vh) * 0.74), 720px);
+  height: min(calc(var(--app-vh, 100vh) - 88px), 760px);
 }
 .help-nav {
-  width: 248px;
+  width: 228px;
   flex-shrink: 0;
   overflow-y: auto;
   border-inline-end: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
@@ -357,13 +358,13 @@ function onContentClick(e: MouseEvent): void {
   flex-grow: 1;
   min-width: 0;
   overflow-y: auto;
-  padding: 24px 32px 40px;
+  padding: 18px 24px 28px;
 }
 /* 窄屏：左侧导航树 248px + 正文放不下（正文会被挤成一列竖排字），改成上下堆叠 */
 @media (max-width: 720px) {
   .help-body {
     flex-direction: column;
-    height: calc(var(--app-vh, 100vh) - 160px);
+    height: calc(var(--app-vh, 100vh) - 88px);
   }
   .help-nav {
     width: 100%;
@@ -373,7 +374,7 @@ function onContentClick(e: MouseEvent): void {
     border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
   }
   .help-content {
-    padding: 16px 16px 32px;
+    padding: 14px 14px 24px;
   }
 }
 .help-center {

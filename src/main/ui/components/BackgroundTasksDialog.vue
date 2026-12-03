@@ -466,7 +466,13 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <KitModal v-model="visible" :max-width="1080" :title="t('bt.dialogTitle')" icon="mdi-tray-full">
+  <KitModal
+    v-model="visible"
+    flush
+    :max-width="1120"
+    :title="t('bt.dialogTitle')"
+    icon="mdi-tray-full"
+  >
     <template #header>
       <div class="d-flex align-center ga-2 flex-wrap">
         <v-icon size="19" color="primary">mdi-tray-full</v-icon>
@@ -495,7 +501,7 @@ onBeforeUnmount(() => {
     <div class="bt-body" :class="{ 'bt-body--detail': !!selected }">
       <!-- Task list -->
       <div class="bt-list">
-        <div class="px-3 pt-1 pb-2 d-flex align-center ga-2">
+        <div class="px-2.5 py-2 d-flex align-center ga-1.5">
           <KitTextField
             v-model="searchText"
             size="sm"
@@ -507,7 +513,7 @@ onBeforeUnmount(() => {
           />
           <KitSelect v-model="statusFilter" size="sm" :items="statusOptions" class="bt-filter" />
         </div>
-        <div v-if="entries.length" class="bt-entry-list pa-2">
+        <div v-if="entries.length" class="bt-entry-list px-2 pb-2">
           <template
             v-for="entry in entries"
             :key="entry.type === 'task' ? entry.task.id : 'win:' + entry.window.id"
@@ -615,19 +621,17 @@ onBeforeUnmount(() => {
         />
       </div>
 
-      <KitDivider vertical class="bt-vdivider" />
-
       <!-- Detail: console + interaction -->
       <div class="bt-detail">
         <!-- 窄屏主从布局：选中后只显示详情，这里是回列表的入口（宽屏隐藏） -->
         <div v-if="selected" class="bt-back px-2 pt-2">
-          <KitButton variant="ghost" icon="mdi-arrow-left" @click="selectedId = null">
+          <KitButton size="sm" variant="ghost" icon="mdi-arrow-left" @click="selectedId = null">
             {{ t('bt.back', '返回列表') }}
           </KitButton>
         </div>
         <template v-if="selected">
           <template v-if="selected.type === 'task'">
-            <div class="bt-toolbar d-flex align-center ga-2 px-4 pt-3 pb-3 flex-wrap">
+            <div class="bt-toolbar d-flex align-center ga-2 px-3 py-1.5 flex-wrap">
               <span class="text-subtitle-2 font-weight-medium">{{ selected.task.name }}</span>
               <KitChip size="inline" :tone="statusTone(selected.task.status)">
                 {{ statusLabel(selected.task.status) }}
@@ -675,10 +679,11 @@ onBeforeUnmount(() => {
                 </v-tooltip>
               </div>
 
-              <!-- lifecycle actions (text buttons, separated) -->
-              <div class="bt-actions d-flex align-center ga-2 flex-wrap">
+              <!-- lifecycle actions (text buttons, uniform sm toolbar height) -->
+              <div class="bt-actions d-flex align-center ga-1.5 flex-wrap">
                 <KitButton
                   v-if="selected.task.kind === 'process'"
+                  size="sm"
                   variant="tonal"
                   icon="mdi-restart"
                   :loading="busy"
@@ -688,6 +693,7 @@ onBeforeUnmount(() => {
                 </KitButton>
                 <KitButton
                   v-if="selected.task.status === 'running'"
+                  size="sm"
                   variant="tonal"
                   icon="mdi-stop-circle-outline"
                   :loading="busy"
@@ -697,6 +703,7 @@ onBeforeUnmount(() => {
                 </KitButton>
                 <KitButton
                   v-if="selected.task.kind === 'process' && selected.task.status === 'running'"
+                  size="sm"
                   variant="danger"
                   icon="mdi-close-octagon-outline"
                   @click="killSelected"
@@ -705,6 +712,7 @@ onBeforeUnmount(() => {
                 </KitButton>
                 <KitButton
                   v-if="selected.task.status !== 'running'"
+                  size="sm"
                   variant="tonal"
                   icon="mdi-archive-arrow-up-outline"
                   @click="removeSelected"
@@ -714,7 +722,7 @@ onBeforeUnmount(() => {
               </div>
             </div>
 
-            <div v-if="activeTab === 'view' && selected.task.command" class="px-4 pb-3">
+            <div v-if="activeTab === 'view' && selected.task.command" class="px-3 pb-1.5">
               <span class="text-caption on-surface-variant font-family-mono bt-cmd">{{
                 selected.task.command
               }}</span>
@@ -783,15 +791,15 @@ onBeforeUnmount(() => {
   font-size: 0.875rem;
 }
 .bt-body {
-  height: min(620px, calc(var(--app-vh, 100vh) - 180px));
+  height: min(760px, calc(var(--app-vh, 100vh) - 88px));
   min-height: 0;
   display: flex;
 }
 .bt-list {
-  width: 320px;
+  width: 264px;
   flex-shrink: 0;
   overflow-y: auto;
-  border-right: 1px solid rgba(var(--v-theme-surface-bright), 0.12);
+  border-right: 1px solid var(--kit-divider);
 }
 .bt-entry-list {
   display: flex;
@@ -801,9 +809,9 @@ onBeforeUnmount(() => {
 .bt-entry {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   width: 100%;
-  padding: 8px 10px;
+  padding: 6px 8px;
   border: 0;
   border-radius: var(--kit-radius-md, 8px);
   background: transparent;
@@ -925,18 +933,14 @@ onBeforeUnmount(() => {
   border-top: 1px solid rgba(var(--v-theme-surface-bright), 0.12);
 }
 .bt-stat-chip {
-  max-width: 130px;
+  max-width: 120px;
+  --kit-chip-height: 20px;
+  font-size: 0.6875rem;
+  padding-inline: 6px;
 }
-/* Chips in this panel get comfortable vertical padding — the default x-small
-   density crams the label against the chip top/bottom. */
 .bt-status-chip,
-.bt-stat-chip,
 .bt-title-chip {
-  padding-block: 4px;
-  min-height: 24px;
-}
-.bt-stat-chip {
-  padding-inline: 8px;
+  min-height: 22px;
 }
 .bt-filter {
   width: 96px;

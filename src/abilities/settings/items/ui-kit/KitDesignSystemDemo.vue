@@ -36,13 +36,17 @@ const tierLabelMap: Record<string, string> = {
 
 const previewSurfaceStyle = computed((): Record<string, string> => {
   if (previewTier.value === 'blur') {
-    return { '--kit-glass-alpha': '0.62', '--kit-glass-blur': '16px' }
+    return {
+      '--kit-glass-alpha': '0.62',
+      '--kit-glass-blur': '16px',
+      '--kit-glass-saturate': '1.25'
+    }
   }
   if (previewTier.value === 'translucent') {
-    return { '--kit-glass-alpha': '0.86', '--kit-glass-blur': '0px' }
+    return { '--kit-glass-alpha': '0.86', '--kit-glass-blur': '0px', '--kit-glass-saturate': '1' }
   }
   if (previewTier.value === 'solid') {
-    return { '--kit-glass-alpha': '1', '--kit-glass-blur': '0px' }
+    return { '--kit-glass-alpha': '1', '--kit-glass-blur': '0px', '--kit-glass-saturate': '1' }
   }
   return {}
 })

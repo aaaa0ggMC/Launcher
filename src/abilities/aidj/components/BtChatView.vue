@@ -362,7 +362,7 @@ watch(
 
 <template>
   <div class="bt-chat d-flex flex-column">
-    <div class="chat-toolbar d-flex align-center flex-wrap ga-2 px-4 py-3">
+    <div class="chat-toolbar d-flex align-center flex-wrap ga-2 px-3 py-1.5">
       <v-icon size="16" color="primary">mdi-radio-tower</v-icon>
       <span class="text-body-2 font-weight-medium">{{ t('aidj.btchat.title', '持续模式') }}</span>
       <span class="flex-grow-1" />
@@ -378,10 +378,10 @@ watch(
         :placeholder="t('aidj.btchat.target', '发送目标')"
         @update:model-value="selectTarget(String($event ?? '__auto__'))"
       />
-      <KitChip v-else size="input" icon="mdi-music" class="chat-player-chip">
+      <KitChip v-else size="inline" icon="mdi-music" class="chat-player-chip">
         {{ t('aidj.player_mode.web', '内置播放器') }}
       </KitChip>
-      <KitChip v-if="thinking" size="input" tone="primary" class="thinking-chip">
+      <KitChip v-if="thinking" size="inline" tone="primary" class="thinking-chip">
         <v-progress-circular indeterminate size="12" width="2" />
         <span class="ml-1">{{ t('aidj.heading', 'AI DJ') }}</span>
         <span v-if="agentStep" class="ml-1">· {{ agentStep }}</span>
@@ -390,8 +390,8 @@ watch(
 
     <KitDivider />
 
-    <div ref="scrollEl" class="chat-scroll flex-grow-1 overflow-y-auto px-4 py-3">
-      <div class="d-flex flex-column ga-3">
+    <div ref="scrollEl" class="chat-scroll flex-grow-1 overflow-y-auto px-3 py-2">
+      <div class="d-flex flex-column ga-2">
         <template v-for="(it, i) in items" :key="i">
           <div v-if="it.kind === 'user'" class="d-flex flex-column align-end">
             <span class="text-caption text-medium-emphasis">You</span>
@@ -521,9 +521,10 @@ watch(
 
     <KitDivider />
 
-    <div class="chat-composer d-flex align-end ga-2 px-4 py-4">
+    <div class="chat-composer d-flex align-center ga-2 px-3 py-2">
       <KitTextarea
         v-model="inputText"
+        size="sm"
         :rows="1"
         resize="none"
         :placeholder="t('aidj.btchat.message_placeholder', '输入消息…')"
@@ -534,6 +535,7 @@ watch(
         @keydown="onKeydown"
       />
       <KitButton
+        size="sm"
         variant="primary"
         icon="mdi-send"
         :disabled="!inputText.trim()"
@@ -651,12 +653,11 @@ watch(
 .thinking-chip {
   display: flex;
   align-items: center;
-  padding-block: 4px;
-  min-height: 24px;
+  min-height: 22px;
 }
 .status-chip {
-  padding-block: 4px;
-  min-height: 24px;
+  --kit-chip-height: 22px;
+  min-height: 22px;
   flex-shrink: 0;
 }
 .status-chip.clickable {
@@ -671,7 +672,7 @@ watch(
   margin-right: 4px;
 }
 .status-value {
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -679,8 +680,8 @@ watch(
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
-  padding: 8px 16px;
+  gap: 6px;
+  padding: 4px 12px;
   flex-shrink: 0;
 }
 .msg-markdown p {

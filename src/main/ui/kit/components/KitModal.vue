@@ -17,11 +17,13 @@ const props = withDefaults(
     maxWidth?: number
     persistent?: boolean
     hideClose?: boolean
+    flush?: boolean
   }>(),
   {
     maxWidth: 520,
     persistent: false,
-    hideClose: false
+    hideClose: false,
+    flush: false
   }
 )
 
@@ -91,7 +93,7 @@ onBeforeUnmount(() => {
           </button>
         </header>
 
-        <div class="kit-modal__body">
+        <div class="kit-modal__body" :class="{ 'kit-modal__body--flush': flush }">
           <slot />
         </div>
 
@@ -111,7 +113,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px;
+  padding: 12px;
   background: rgba(0, 0, 0, 0.48);
   animation: kit-fade-in 140ms var(--kit-ease);
 }
@@ -120,11 +122,11 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-height: min(86vh, 760px);
+  max-height: min(92vh, 860px);
   border-radius: var(--kit-radius-xl);
   background: rgba(var(--kit-surface), var(--kit-popover-alpha, 1));
-  backdrop-filter: blur(var(--kit-popover-blur, 0px));
-  -webkit-backdrop-filter: blur(var(--kit-popover-blur, 0px));
+  backdrop-filter: blur(var(--kit-popover-blur, 0px)) saturate(var(--kit-glass-saturate, 1));
+  -webkit-backdrop-filter: blur(var(--kit-popover-blur, 0px)) saturate(var(--kit-glass-saturate, 1));
   border: 1px solid var(--kit-border-strong);
   box-shadow: var(--kit-shadow-lg);
   color: rgb(var(--v-theme-on-surface));
@@ -134,10 +136,10 @@ onBeforeUnmount(() => {
 
 .kit-modal__head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 16px 18px 12px;
+  padding: 10px 14px;
   border-bottom: 1px solid var(--kit-divider);
 }
 
@@ -198,11 +200,18 @@ onBeforeUnmount(() => {
 .kit-modal__body {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 16px 18px;
+  gap: 10px;
+  padding: 12px 16px;
   overflow-y: auto;
   overscroll-behavior: contain;
   min-height: 0;
+  flex: 1 1 auto;
+}
+
+.kit-modal__body--flush {
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
 }
 
 .kit-modal__foot {
@@ -211,7 +220,7 @@ onBeforeUnmount(() => {
   justify-content: flex-end;
   flex-wrap: wrap;
   gap: 8px;
-  padding: 12px 18px 16px;
+  padding: 10px 14px;
   border-top: 1px solid var(--kit-divider);
 }
 

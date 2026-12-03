@@ -147,12 +147,18 @@ function onCtrlD(): void {
     <!-- interactive input for running process tasks -->
     <div
       v-if="task.kind === 'process' && task.status === 'running'"
-      class="d-flex align-center ga-2 px-4 py-4 bt-input-row"
+      class="d-flex align-center ga-2 px-3 py-2 bt-input-row"
     >
-      <KitButton variant="tonal" icon="mdi-console" :title="t('bt.ctrlC')" @click="onCtrlC">
+      <KitButton
+        size="sm"
+        variant="tonal"
+        icon="mdi-console"
+        :title="t('bt.ctrlC')"
+        @click="onCtrlC"
+      >
         ^C
       </KitButton>
-      <KitButton variant="tonal" :title="t('bt.ctrlD')" @click="onCtrlD">^D</KitButton>
+      <KitButton size="sm" variant="tonal" :title="t('bt.ctrlD')" @click="onCtrlD">^D</KitButton>
       <KitTextField
         v-model="inputText"
         size="sm"
@@ -164,7 +170,13 @@ function onCtrlD(): void {
         @keydown.ctrl.c.prevent="onCtrlC"
         @keydown.ctrl.d.prevent="onCtrlD"
       />
-      <KitButton variant="tonal" icon="mdi-send" :disabled="!inputText.trim()" @click="onEnter">
+      <KitButton
+        size="sm"
+        variant="tonal"
+        icon="mdi-send"
+        :disabled="!inputText.trim()"
+        @click="onEnter"
+      >
         {{ t('bt.send') }}
       </KitButton>
     </div>
@@ -173,7 +185,7 @@ function onCtrlD(): void {
 
 <style scoped>
 .bt-console-wrap {
-  margin: 0 16px;
+  margin: 8px 12px;
 }
 .bt-older {
   text-align: center;

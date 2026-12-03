@@ -166,12 +166,11 @@ function control(action: string, patch?: Record<string, unknown>): void {
   display: flex;
   flex-direction: column;
 }
-/* DESIGN §3: header padding py-3/pb-3 minimum, no element hugs the divider. */
 .win-header {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 14px 16px;
+  gap: 10px;
+  padding: 10px 14px;
   flex-wrap: wrap;
 }
 .win-meta {
@@ -198,7 +197,7 @@ function control(action: string, patch?: Record<string, unknown>): void {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 16px;
+  padding: 12px 14px;
 }
 .win-alert {
   padding: 8px 12px;

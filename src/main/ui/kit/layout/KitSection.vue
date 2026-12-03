@@ -67,8 +67,8 @@ useKitSurface()
   padding: 16px;
   border-radius: var(--kit-radius-lg);
   background: rgba(var(--kit-surface), var(--kit-glass-alpha));
-  backdrop-filter: blur(var(--kit-glass-blur));
-  -webkit-backdrop-filter: blur(var(--kit-glass-blur));
+  backdrop-filter: blur(var(--kit-glass-blur)) saturate(var(--kit-glass-saturate, 1));
+  -webkit-backdrop-filter: blur(var(--kit-glass-blur)) saturate(var(--kit-glass-saturate, 1));
   border: 1px solid var(--kit-border);
   box-shadow: var(--kit-shadow-sm);
 }

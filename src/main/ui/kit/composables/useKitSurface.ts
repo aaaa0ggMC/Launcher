@@ -2,17 +2,17 @@ import { onScopeDispose, readonly, ref, type DeepReadonly, type Ref } from 'vue'
 import { BREAKPOINTS, narrowQuery } from '../layout/tokens'
 
 /**
- * 表面材质系统（@ui/kit 唯一表面真理源），支持三级自动退化链：
+ * 表面材质系统（@ui/kit 唯一表面真理源），支持三级自动退化链（毛玻璃优先）：
  *
- *   blur（毛玻璃模糊） → translucent（纯半透明，关模糊抬高底色保可读） → solid（完全实心）
+ *   blur（毛玻璃模糊，默认优先） → translucent（纯半透明，关模糊抬高底色保可读） → solid（完全实心）
  *
  * 退化依据（全部跟随全局设置与系统环境，零硬编码）：
  *   1. `window.fuseAlpha >= 0.995` 或系统 `prefers-reduced-transparency: reduce`
- *      → 直接退化为 `solid`（alpha = 1，blur = 0px）；
- *   2. `window.blur === 'off'`，或 `window.blur === 'auto'` 且处于窄屏（≤720px），或 `fuseBlur <= 0`
+ *      → 直接退化为 `solid`（alpha = 1，blur = 0px，saturate = 1）；
+ *   2. `window.blur === 'off'`，或 `window.blur === 'auto'` 且处于窄屏（≤720px）
  *      → 退化为 `translucent`（blur = 0px，卡片 alpha 抬高到 ≥0.88，浮层 ≥0.95，防止无模糊时花纹干扰文字）；
- *   3. 其余情况
- *      → `blur` 档（卡片 alpha 柔和跟随 fuseAlpha，模糊半径跟随 fuseBlur，浮层保持清晰毛玻璃）。
+ *   3. 其余情况（包含 `window.fuseBlur === 0` 仅保持背景壁纸清晰不糊）
+ *      → `blur` 档（毛玻璃优先：卡片柔和半透明 + 14~24px 模糊、浮层 20~28px 模糊 + 1.25 饱和度增益）。
  */
 
 export type KitSurfaceTier = 'blur' | 'translucent' | 'solid'
@@ -35,6 +35,8 @@ export interface ResolvedSurfaceMaterial {
   blur: number
   /** 浮层 / 菜单模糊半径（px） */
   popoverBlur: number
+  /** 背景饱和度增益（blur 档增强毛玻璃通透感，其余为 1） */
+  saturate: number
 }
 
 function num(v: unknown, dflt: number): number {
@@ -54,29 +56,30 @@ export function resolveSurfaceMaterial(input: SurfaceResolveInput): ResolvedSurf
 
   // 档 3：实心（配置为不透明，或系统偏好降低透明度）
   if (input.reducedTransparency || rawAlpha >= 0.995) {
-    return { tier: 'solid', alpha: 1, popoverAlpha: 1, blur: 0, popoverBlur: 0 }
+    return { tier: 'solid', alpha: 1, popoverAlpha: 1, blur: 0, popoverBlur: 0, saturate: 1 }
   }
 
-  // 档 2：半透明（关闭模糊 / 窄屏 auto 省电 / 模糊半径为 0）
-  const blurDisabled =
-    blurMode === 'off' || (blurMode === 'auto' && Boolean(input.narrow)) || rawBlur <= 0
+  // 档 2：半透明（显式关闭模糊 / 窄屏 auto 省电；fuseBlur=0 仅控制壁纸，不降级 UI 毛玻璃）
+  const blurDisabled = blurMode === 'off' || (blurMode === 'auto' && Boolean(input.narrow))
   if (blurDisabled) {
     return {
       tier: 'translucent',
       alpha: Number(Math.max(rawAlpha, 0.88).toFixed(3)),
       popoverAlpha: Number(Math.max(rawAlpha, 0.95).toFixed(3)),
       blur: 0,
-      popoverBlur: 0
+      popoverBlur: 0,
+      saturate: 1
     }
   }
 
-  // 档 1：毛玻璃模糊（卡片柔和透底 + 限制过重模糊，浮层稍实保对比度）
+  // 档 1：毛玻璃模糊（默认优先）
   return {
     tier: 'blur',
-    alpha: Number(clamp(rawAlpha * 0.92, 0.56, 0.94).toFixed(3)),
-    popoverAlpha: Number(clamp(Math.max(rawAlpha, 0.8), 0.78, 0.95).toFixed(3)),
-    blur: Math.round(Math.min(rawBlur, 24)),
-    popoverBlur: Math.round(clamp(rawBlur, 12, 28))
+    alpha: Number(clamp(rawAlpha * 0.88, 0.56, 0.86).toFixed(3)),
+    popoverAlpha: Number(clamp(Math.max(rawAlpha, 0.78), 0.78, 0.88).toFixed(3)),
+    blur: rawBlur > 0 ? Math.round(clamp(rawBlur, 14, 24)) : 18,
+    popoverBlur: rawBlur > 0 ? Math.round(clamp(rawBlur, 20, 28)) : 24,
+    saturate: 1.25
   }
 }
 
@@ -98,6 +101,7 @@ function write(mat: ResolvedSurfaceMaterial): void {
   root.setProperty('--kit-glass-blur', `${mat.blur}px`)
   root.setProperty('--kit-popover-alpha', String(mat.popoverAlpha))
   root.setProperty('--kit-popover-blur', `${mat.popoverBlur}px`)
+  root.setProperty('--kit-glass-saturate', String(mat.saturate))
   root.setProperty('--kit-surface', 'var(--v-theme-surface)')
   root.setProperty('--kit-surface-variant', 'var(--v-theme-surface-variant)')
   root.setProperty('--kit-border', 'rgba(var(--v-theme-on-surface), 0.11)')
@@ -134,7 +138,7 @@ export function installKitSurface(): void {
   if (typeof document === 'undefined') return
   if (!installed) {
     installed = true
-    write({ tier: 'solid', alpha: 1, popoverAlpha: 1, blur: 0, popoverBlur: 0 })
+    write({ tier: 'solid', alpha: 1, popoverAlpha: 1, blur: 0, popoverBlur: 0, saturate: 1 })
     if (typeof window.matchMedia === 'function') {
       mqNarrow = window.matchMedia(narrowQuery(BREAKPOINTS.narrow))
       mqReduceTrans = window.matchMedia('(prefers-reduced-transparency: reduce)')

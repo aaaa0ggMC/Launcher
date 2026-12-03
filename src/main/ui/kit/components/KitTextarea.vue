@@ -14,6 +14,7 @@ const props = withDefaults(
     label?: string
     placeholder?: string
     rows?: number
+    size?: 'sm' | 'md'
     mono?: boolean
     disabled?: boolean
     readonly?: boolean
@@ -22,6 +23,7 @@ const props = withDefaults(
   }>(),
   {
     rows: 3,
+    size: 'md',
     mono: false,
     resize: 'vertical'
   }
@@ -54,6 +56,7 @@ defineExpose({
       ref="el"
       class="kit-ta"
       :class="{
+        'kit-ta--sm': size === 'sm',
         'kit-ta--mono': mono,
         'kit-ta--error': Boolean(error),
         'kit-ta--disabled': disabled
@@ -105,6 +108,13 @@ defineExpose({
     background-color var(--kit-dur-fast) var(--kit-ease),
     border-color var(--kit-dur-fast) var(--kit-ease),
     box-shadow var(--kit-dur-fast) var(--kit-ease);
+}
+
+.kit-ta--sm {
+  padding: 5px 10px;
+  min-height: var(--kit-h-sm);
+  font-size: var(--kit-text-sm);
+  line-height: 1.4;
 }
 
 .kit-ta--mono {

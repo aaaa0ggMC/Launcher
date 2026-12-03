@@ -328,16 +328,18 @@ function handleGeotag(): void {
       :class="{ 'is-compact': compact }"
     >
       <!-- 顶部操作栏 -->
-      <div class="d-flex align-center justify-space-between flex-wrap ga-2 pb-3 mb-3 border-b">
+      <div class="d-flex align-center justify-space-between flex-wrap ga-2 pb-2.5 mb-2.5 border-b">
         <KitTabs
           :model-value="activeTab"
+          size="sm"
           :items="routeTabs"
           class="route-modal-tabs"
           @update:model-value="onTabChange"
         />
 
-        <div class="d-flex align-center ga-2 flex-wrap">
+        <div class="d-flex align-center ga-1.5 flex-wrap">
           <KitButton
+            size="sm"
             variant="primary"
             icon="mdi-motion-play"
             :disabled="explorationActive || route.pointCount <= 1"
@@ -353,6 +355,7 @@ function handleGeotag(): void {
             播放行程
           </KitButton>
           <KitButton
+            size="sm"
             variant="tonal"
             icon="mdi-crosshairs-gps"
             :disabled="!route.bounds || (route.bounds[0] === 0 && route.bounds[1] === 0)"
@@ -366,6 +369,7 @@ function handleGeotag(): void {
             地图聚焦
           </KitButton>
           <KitButton
+            size="sm"
             variant="secondary"
             icon="mdi-camera-timer"
             :disabled="route.pointCount <= 1"

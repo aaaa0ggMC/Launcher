@@ -1664,10 +1664,11 @@ defineExpose({ toMarkdown, loadSession, newChat, runPersistCommand })
           @clear-memory="clearMemory"
         />
 
-        <div v-if="!expanded" class="input-bar d-flex ga-2 align-center px-4 pb-3">
+        <div v-if="!expanded" class="input-bar d-flex ga-2 align-center px-3 pb-2.5">
           <div class="textarea-wrap flex-grow-1">
             <KitTextarea
               v-model="inputText"
+              size="sm"
               :rows="1"
               resize="none"
               :placeholder="t('aidj.input_placeholder')"
@@ -1688,6 +1689,7 @@ defineExpose({ toMarkdown, loadSession, newChat, runPersistCommand })
 
           <KitButton
             v-if="sending"
+            size="sm"
             variant="danger"
             icon="mdi-stop"
             class="flex-shrink-0"
@@ -1697,6 +1699,7 @@ defineExpose({ toMarkdown, loadSession, newChat, runPersistCommand })
           </KitButton>
           <KitButton
             v-else
+            size="sm"
             variant="primary"
             icon="mdi-send"
             :disabled="!inputText.trim()"
@@ -1724,6 +1727,7 @@ defineExpose({ toMarkdown, loadSession, newChat, runPersistCommand })
 
             <KitButton
               v-if="sending"
+              size="sm"
               variant="danger"
               icon="mdi-stop"
               class="flex-shrink-0"
@@ -1733,6 +1737,7 @@ defineExpose({ toMarkdown, loadSession, newChat, runPersistCommand })
             </KitButton>
             <KitButton
               v-else
+              size="sm"
               variant="primary"
               icon="mdi-send"
               :disabled="!inputText.trim()"
@@ -1948,7 +1953,6 @@ defineExpose({ toMarkdown, loadSession, newChat, runPersistCommand })
 }
 .input-bar > :deep(.kit-btn) {
   flex: 0 0 auto;
-  height: 36px;
 }
 
 .aidj-toast {

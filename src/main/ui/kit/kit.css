@@ -53,6 +53,7 @@
   --kit-glass-blur: 0px;
   --kit-popover-alpha: 1;
   --kit-popover-blur: 0px;
+  --kit-glass-saturate: 1;
   --kit-surface: var(--v-theme-surface);
   --kit-surface-variant: var(--v-theme-surface-variant);
   --kit-border: rgba(var(--v-theme-on-surface), 0.11);
@@ -83,8 +84,8 @@
  * ========================================================================= */
 .kit-surface {
   background: rgba(var(--kit-surface), var(--kit-glass-alpha));
-  backdrop-filter: blur(var(--kit-glass-blur));
-  -webkit-backdrop-filter: blur(var(--kit-glass-blur));
+  backdrop-filter: blur(var(--kit-glass-blur)) saturate(var(--kit-glass-saturate, 1));
+  -webkit-backdrop-filter: blur(var(--kit-glass-blur)) saturate(var(--kit-glass-saturate, 1));
   border: 1px solid var(--kit-border);
   color: rgb(var(--v-theme-on-surface));
 }
@@ -110,8 +111,8 @@
   padding: 6px;
   border-radius: var(--kit-radius-lg);
   background: rgba(var(--kit-surface), var(--kit-popover-alpha, 1));
-  backdrop-filter: blur(var(--kit-popover-blur, 0px));
-  -webkit-backdrop-filter: blur(var(--kit-popover-blur, 0px));
+  backdrop-filter: blur(var(--kit-popover-blur, 0px)) saturate(var(--kit-glass-saturate, 1));
+  -webkit-backdrop-filter: blur(var(--kit-popover-blur, 0px)) saturate(var(--kit-glass-saturate, 1));
   border: 1px solid var(--kit-border-strong);
   box-shadow: var(--kit-shadow-lg);
   color: rgb(var(--v-theme-on-surface));
@@ -212,8 +213,8 @@
   padding: 8px 12px;
   border-radius: var(--kit-radius-md);
   background: rgba(var(--kit-surface), var(--kit-popover-alpha, 1));
-  backdrop-filter: blur(var(--kit-popover-blur, 0px));
-  -webkit-backdrop-filter: blur(var(--kit-popover-blur, 0px));
+  backdrop-filter: blur(var(--kit-popover-blur, 0px)) saturate(var(--kit-glass-saturate, 1));
+  -webkit-backdrop-filter: blur(var(--kit-popover-blur, 0px)) saturate(var(--kit-glass-saturate, 1));
   border: 1px solid var(--kit-border-strong);
   box-shadow: var(--kit-shadow-lg);
   color: rgb(var(--v-theme-on-surface));
