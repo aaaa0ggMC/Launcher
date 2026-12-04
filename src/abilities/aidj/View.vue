@@ -22,6 +22,7 @@ import FreqList from './components/FreqList.vue'
 import ListeningStatsView from './components/ListeningStatsView.vue'
 import MetadataSlotsView from './components/MetadataSlotsView.vue'
 import BiliDownloadView from './components/BiliDownloadView.vue'
+import NcmDownloadView from './components/NcmDownloadView.vue'
 
 defineOptions({ name: 'cockpit-aidj' })
 
@@ -35,7 +36,7 @@ const openBt = inject('cockpit:open-bt', null) as (() => void) | null
  * 系统返回 / 浏览器返回逐层弹（统计页 → 回聊天；菜单子页 → 主菜单 → 收起）。
  * 浏览器宿主每层写一条 history，App 宿主由 onBack 直接 pop 这个栈。
  */
-type MenuStep = 'main' | 'sessions' | 'freq' | 'slots' | 'bili' | 'models'
+type MenuStep = 'main' | 'sessions' | 'freq' | 'slots' | 'bili' | 'ncm' | 'models'
 type AidjPage =
   { kind: 'chat' } | { kind: 'menu'; step: MenuStep } | { kind: 'stats' } | { kind: 'sanitize' }
 const pageNav = useNavStack<AidjPage>({ kind: 'chat' })
@@ -669,7 +670,7 @@ function onBack(): boolean {
             class="page-menu-pop kit-popover"
             :class="{
               'is-wide': menuStep === 'freq' || menuStep === 'models',
-              'is-extra-wide': menuStep === 'slots' || menuStep === 'bili'
+              'is-extra-wide': menuStep === 'slots' || menuStep === 'bili' || menuStep === 'ncm'
             }"
           >
             <template v-if="menuStep === 'main'">
@@ -704,6 +705,11 @@ function onBack(): boolean {
               <div class="menu-item" @click="menuStep = 'bili'">
                 <v-icon size="18">mdi-download-network-outline</v-icon>
                 <span>{{ t('aidj.subpage.bili_download', 'Bilibili 视频下载') }}</span>
+                <v-icon size="16" class="ml-auto">mdi-chevron-right</v-icon>
+              </div>
+              <div class="menu-item" @click="menuStep = 'ncm'">
+                <v-icon size="18">mdi-cloud-music-outline</v-icon>
+                <span>{{ t('aidj.subpage.ncm_download', '网易云发现与下载') }}</span>
                 <v-icon size="16" class="ml-auto">mdi-chevron-right</v-icon>
               </div>
               <div class="menu-item" @click="openStats">
@@ -864,6 +870,10 @@ function onBack(): boolean {
 
             <template v-else-if="menuStep === 'bili'">
               <BiliDownloadView @back="menuStep = 'main'" />
+            </template>
+
+            <template v-else-if="menuStep === 'ncm'">
+              <NcmDownloadView @back="menuStep = 'main'" />
             </template>
           </div>
         </Transition>

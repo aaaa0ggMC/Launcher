@@ -12,6 +12,7 @@ import { configLyricsCommands } from './commands/config-lyrics'
 import { approveCommands } from './commands/approve'
 import { metadataSlotsCommands } from './commands/metadata-slots'
 import { sanitizeCommands } from './commands/sanitize'
+import { ncmToolsCommands } from './commands/ncm-tools'
 import { withPrivacy } from './privacy'
 
 export { getCurrentAbortSignal, abortCurrentRequest } from './commands/shared'
@@ -29,7 +30,8 @@ const commands: CommandSpec[] = withPrivacy([
   ...chatContinuousCommands,
   ...approveCommands,
   ...metadataSlotsCommands,
-  ...sanitizeCommands
+  ...sanitizeCommands,
+  ...ncmToolsCommands
 ])
 
 export default commands

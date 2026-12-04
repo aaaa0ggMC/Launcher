@@ -15,6 +15,7 @@
     "start": "electron-vite preview",
     "dev": "electron-vite dev",
     "dev:lts": "node scripts/dev-lts.mjs",
+    "shadow-dev": "node scripts/shadow-dev.mjs",
     "build": "npm run typecheck && electron-vite build && npm run build:web",
     "build:win": "npm run build && electron-builder --win",
     "build:win:portable": "npm run build && electron-builder --win portable",

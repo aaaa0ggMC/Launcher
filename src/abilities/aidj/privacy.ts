@@ -27,6 +27,7 @@ const DECLARATIONS: Record<string, CommandPrivacy> = {
   'aidj.get-config': {},
   'aidj.approve-ncm': DENY,
   'aidj.approve-bilibili': DENY,
+  'aidj.approve-pyncm': DENY,
   'aidj.bili-qr-generate': DENY,
   'aidj.bili-qr-poll': DENY,
   'aidj.bili-import-credential': DENY,

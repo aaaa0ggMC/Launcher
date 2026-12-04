@@ -34,6 +34,7 @@ async function walkDir(dir: string, map: Map<string, string>): Promise<void> {
   for (const entry of entries) {
     const full = join(dir, entry.name)
     if (entry.isDirectory()) {
+      if (entry.name.startsWith('-')) continue
       await walkDir(full, map)
     } else if (entry.isFile()) {
       const ext = extname(entry.name).toLowerCase()
@@ -92,6 +93,7 @@ async function walkKaraokeDir(dir: string, map: Map<string, string>): Promise<vo
   for (const entry of entries) {
     const full = join(dir, entry.name)
     if (entry.isDirectory()) {
+      if (entry.name.startsWith('-')) continue
       await walkKaraokeDir(full, map)
     } else if (entry.isFile() && entry.name.toLowerCase().endsWith(YRC_EXT)) {
       const name = entry.name.slice(0, -YRC_EXT.length).trim()
@@ -113,6 +115,7 @@ async function walkLyricDir(dir: string, map: Map<string, string>): Promise<void
   for (const entry of entries) {
     const full = join(dir, entry.name)
     if (entry.isDirectory()) {
+      if (entry.name.startsWith('-')) continue
       await walkLyricDir(full, map)
     } else if (entry.isFile() && entry.name.toLowerCase().endsWith(LRC_EXT)) {
       const name = entry.name.slice(0, -LRC_EXT.length).trim()

@@ -180,8 +180,12 @@ async function createWindow(): Promise<void> {
   }
 }
 
-// Single instance: second launch focuses the existing window.
-const gotLock = app.requestSingleInstanceLock()
+// Single instance: second launch focuses the existing window (unless shadow/multi-instance).
+const allowMultiInstance = process.env['COCKPIT_NO_SINGLE_INSTANCE'] === '1'
+if (allowMultiInstance) {
+  app.setPath('userData', `${app.getPath('userData')}-shadow`)
+}
+const gotLock = allowMultiInstance ? true : app.requestSingleInstanceLock()
 if (!gotLock) {
   app.quit()
 } else {

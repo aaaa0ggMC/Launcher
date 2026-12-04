@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { Converter } from 'opencc-js'
 import { translate } from '@ui/i18n'
 import { DEFAULT_LYRICS_CFG, type LyricsDisplayConfig, type LyricPlaybackState } from '../types'
 import { parseLrc, extractPlainLyrics, type LyricLine } from '../parser/lrcParser'
+
+const toTw = Converter({ from: 'cn', to: 'tw' })
 
 type PlaybackState = Partial<LyricPlaybackState>
 
@@ -95,12 +98,20 @@ const lrcLines = computed<LyricLine[]>(() => {
   // time and real karaoke fills work. Otherwise fall back to the plain LRC.
   const lyric = state.value.karaokeLyric ?? state.value.lyric
   if (!lyric) return []
-  return parseLrc(lyric)
+  const parsed = parseLrc(lyric)
+  if (!lyricsCfg.value.traditional) return parsed
+  return parsed.map((line) => ({
+    ...line,
+    text: toTw(line.text),
+    chunks: line.chunks?.map((c) => ({ ...c, text: toTw(c.text) }))
+  }))
 })
 
 const plainLyric = computed<string>(() => {
   const lyric = state.value.karaokeLyric ?? state.value.lyric ?? ''
-  return lrcLines.value.length ? '' : extractPlainLyrics(lyric)
+  if (lrcLines.value.length) return ''
+  const plain = extractPlainLyrics(lyric)
+  return lyricsCfg.value.traditional ? toTw(plain) : plain
 })
 
 // Smooth playback position — `aidj.lyrics` polls every 600ms, so between polls

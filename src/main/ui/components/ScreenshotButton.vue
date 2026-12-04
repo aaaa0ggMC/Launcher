@@ -24,7 +24,7 @@ registerShortcut({
 <script setup lang="ts">
 import { inject, onBeforeUnmount, ref } from 'vue'
 import type { Ref } from 'vue'
-import { KitButton, useKitSurface } from '@ui/kit'
+import { useKitSurface } from '@ui/kit'
 import { translate, translateTemplate } from '../i18n'
 import { useShortcut } from '../shortcuts'
 
@@ -168,19 +168,21 @@ useShortcut('screenshot.clear', clearQueue)
 
 <template>
   <span class="screenshot-wrap">
-    <KitButton
+    <v-btn
       v-agent-forbidden
-      icon-only
-      size="md"
-      variant="ghost"
-      icon="mdi-camera-outline"
+      icon
+      density="comfortable"
+      variant="text"
       :loading="busy"
       :aria-label="t('screenshot.label', '截图模式')"
+      :title="t('screenshot.label', '截图模式')"
       class="screenshot-btn appbar-icon-btn"
       @click="onLeft"
       @contextmenu.prevent="onRight"
       @auxclick.prevent="onAux"
-    />
+    >
+      <v-icon size="21">mdi-camera-outline</v-icon>
+    </v-btn>
     <span v-if="queue.length > 0" class="screenshot-badge">{{ queue.length }}</span>
   </span>
   <Teleport to="body">

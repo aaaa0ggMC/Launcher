@@ -75,6 +75,29 @@ const bilibiliApproved = ref(false)
 const bilibiliEnabled = ref(false)
 const audioOnly = ref(false)
 
+const ncmCliEnabled = ref(false)
+const pyncmApproved = ref(false)
+const pyncmEnabled = ref(false)
+const pyncmDialog = ref(false)
+const ncmDownloadDir = ref('')
+const pyncmLoadPath = ref('~/Apps/ncm_info')
+const pyncmQuality = ref<'standard' | 'exhigh' | 'lossless' | 'hires'>('exhigh')
+const pyncmTemplate = ref('{artists} - {track}')
+const pyncmLyricNo = ref('lrc tlyric romalrc yrc')
+const pyncmExtraArgs = ref('')
+const ncmDetecting = ref(false)
+const ncmDetectInfo = ref<{
+  ncmCli: {
+    available: boolean
+    path?: string
+    version?: string
+    configured?: boolean
+    error?: string
+  }
+  pyncm: { available: boolean; path?: string; version?: string; error?: string }
+  downloadDir: string
+} | null>(null)
+
 interface BiliProfileState {
   isLogin: boolean
   mid?: number
@@ -240,6 +263,19 @@ onMounted(async () => {
   bilibiliApproved.value = (prefs.bilibili_approved as boolean) ?? false
   bilibiliEnabled.value = (prefs.bilibili_enabled as boolean) ?? false
   audioOnly.value = (prefs.audio_only as boolean) ?? false
+  ncmCliEnabled.value = (prefs.ncm_cli_enabled as boolean) ?? false
+  pyncmApproved.value = (prefs.pyncm_approved as boolean) ?? false
+  pyncmEnabled.value = (prefs.pyncm_enabled as boolean) ?? false
+  ncmDownloadDir.value = (prefs.ncm_download_dir as string) ?? ''
+  pyncmLoadPath.value = (prefs.pyncm_load_path as string) ?? '~/Apps/ncm_info'
+  pyncmQuality.value =
+    (prefs.pyncm_quality as 'standard' | 'exhigh' | 'lossless' | 'hires') || 'exhigh'
+  pyncmTemplate.value = (prefs.pyncm_template as string) || '{artists} - {track}'
+  pyncmLyricNo.value = (prefs.pyncm_lyric_no as string) ?? 'lrc tlyric romalrc yrc'
+  pyncmExtraArgs.value = (prefs.pyncm_extra_args as string) ?? ''
+  if (ncmCliEnabled.value || pyncmApproved.value) {
+    void detectNcmToolsStatus()
+  }
   ncmMode.value = (prefs.ncm_mode as 'auto' | 'external' | 'builtin') || 'auto'
   if (!ncmApproved.value && ncmMode.value !== 'external') {
     ncmMode.value = 'external'
@@ -515,6 +551,81 @@ function onBilibiliSwitchChange(val: boolean | null): void {
   }
   bilibiliEnabled.value = enabled
   update('preferences.bilibili_enabled', enabled)
+}
+
+async function detectNcmToolsStatus(): Promise<void> {
+  ncmDetecting.value = true
+  try {
+    const r = (await window.cockpit.command('aidj.ncm-tools-detect')) as {
+      ok: boolean
+      ncmCli?: {
+        available: boolean
+        path?: string
+        version?: string
+        configured?: boolean
+        error?: string
+      }
+      pyncm?: { available: boolean; path?: string; version?: string; error?: string }
+      downloadDir?: string
+    }
+    if (r?.ok && r.ncmCli && r.pyncm) {
+      ncmDetectInfo.value = {
+        ncmCli: r.ncmCli,
+        pyncm: r.pyncm,
+        downloadDir: r.downloadDir || ''
+      }
+    }
+  } finally {
+    ncmDetecting.value = false
+  }
+}
+
+function onNcmCliSwitchChange(val: boolean | null): void {
+  const enabled = !!val
+  ncmCliEnabled.value = enabled
+  update('preferences.ncm_cli_enabled', enabled)
+  if (enabled) void detectNcmToolsStatus()
+}
+
+function onPyncmSwitchChange(val: boolean | null): void {
+  const enabled = !!val
+  if (enabled && !pyncmApproved.value) {
+    pyncmDialog.value = true
+    pyncmEnabled.value = false
+    return
+  }
+  pyncmEnabled.value = enabled
+  update('preferences.pyncm_enabled', enabled)
+  if (enabled) void detectNcmToolsStatus()
+}
+
+async function confirmPyncmApproval(): Promise<void> {
+  pyncmDialog.value = false
+  pyncmApproved.value = true
+  pyncmEnabled.value = true
+  update('preferences.pyncm_approved', true)
+  update('preferences.pyncm_enabled', true)
+  await window.cockpit.command('aidj.approve-pyncm', { enable: true })
+  void detectNcmToolsStatus()
+}
+
+function revokePyncmApproval(): void {
+  pyncmApproved.value = false
+  pyncmEnabled.value = false
+  update('preferences.pyncm_approved', false)
+  update('preferences.pyncm_enabled', false)
+  void window.cockpit.command('aidj.approve-pyncm', { enable: false })
+}
+
+async function browseNcmDownloadDir(): Promise<void> {
+  const dir = await window.cockpit.pickFile({
+    title: t('aidj.settings.pick_ncm_dir', '选择 NCM 下载目录'),
+    directory: true
+  })
+  if (dir) {
+    ncmDownloadDir.value = dir
+    update('preferences.ncm_download_dir', dir)
+  }
 }
 
 async function openQrLogin(): Promise<void> {
@@ -1548,6 +1659,230 @@ defineExpose({
       <KitDivider />
 
       <div>
+        <div class="d-flex align-center justify-space-between mb-2">
+          <div class="text-subtitle-2">
+            {{ t('aidj.settings.ncm_tools_section', '网易云 CLI 与 PyNCM 下载扩展') }}
+          </div>
+          <KitButton
+            variant="ghost"
+            size="sm"
+            icon="mdi-radar"
+            :loading="ncmDetecting"
+            @click="detectNcmToolsStatus"
+          >
+            {{ t('aidj.settings.ncm_tools_detect', '检测工具状态') }}
+          </KitButton>
+        </div>
+
+        <!-- NCM CLI Card -->
+        <KitCard variant="subtle" padding="sm" class="mb-3">
+          <div class="d-flex align-center justify-space-between flex-wrap ga-2">
+            <div>
+              <div class="d-flex align-center ga-2 flex-wrap">
+                <span class="text-body-2 font-weight-medium">
+                  {{ t('aidj.settings.ncm_cli_feature', 'NCM CLI (@music163/ncm-cli)') }}
+                </span>
+                <KitChip
+                  v-if="ncmDetectInfo"
+                  size="inline"
+                  :tone="ncmDetectInfo.ncmCli.available ? 'success' : 'error'"
+                >
+                  {{
+                    ncmDetectInfo.ncmCli.available
+                      ? `已安装${ncmDetectInfo.ncmCli.version ? ' v' + ncmDetectInfo.ncmCli.version : ''}`
+                      : '未检测到 ncm-cli'
+                  }}
+                </KitChip>
+                <KitChip
+                  v-if="ncmDetectInfo?.ncmCli.available"
+                  size="inline"
+                  :tone="ncmDetectInfo.ncmCli.configured ? 'success' : 'warning'"
+                >
+                  {{ ncmDetectInfo.ncmCli.configured ? '凭证已配置' : '未配置开放平台凭证' }}
+                </KitChip>
+              </div>
+              <div class="text-caption text-medium-emphasis mt-1">
+                {{
+                  t(
+                    'aidj.settings.ncm_cli_hint',
+                    '启用后可调用 ncm-cli 搜索曲目、查看榜单/推荐并联动终端播放控制（需先运行 ncm-cli configure 配置凭证）'
+                  )
+                }}
+              </div>
+            </div>
+            <KitSwitch
+              :model-value="ncmCliEnabled"
+              size="sm"
+              :label="
+                ncmCliEnabled
+                  ? t('aidj.settings.enabled', '已启用')
+                  : t('aidj.settings.disabled', '已禁用')
+              "
+              @update:model-value="onNcmCliSwitchChange"
+            />
+          </div>
+        </KitCard>
+
+        <!-- PyNCM Card -->
+        <KitCard variant="subtle" padding="sm">
+          <div class="d-flex align-center justify-space-between flex-wrap ga-2">
+            <div>
+              <div class="d-flex align-center ga-2 flex-wrap">
+                <span class="text-body-2 font-weight-medium">
+                  {{ t('aidj.settings.pyncm_feature', 'PyNCM 音乐下载与自动入库') }}
+                </span>
+                <KitChip size="inline" :tone="pyncmApproved ? 'success' : 'warning'">
+                  {{
+                    pyncmApproved
+                      ? t('aidj.settings.approved', '已授权')
+                      : t('aidj.settings.unapproved', '未授权')
+                  }}
+                </KitChip>
+                <KitChip
+                  v-if="ncmDetectInfo"
+                  size="inline"
+                  :tone="ncmDetectInfo.pyncm.available ? 'success' : 'error'"
+                >
+                  {{
+                    ncmDetectInfo.pyncm.available
+                      ? `已安装${ncmDetectInfo.pyncm.version ? ' v' + ncmDetectInfo.pyncm.version : ''}`
+                      : '未检测到 pyncm'
+                  }}
+                </KitChip>
+              </div>
+              <div class="text-caption text-medium-emphasis mt-1">
+                {{
+                  pyncmApproved
+                    ? t(
+                        'aidj.settings.pyncm_approved_hint',
+                        '已签署免责声明：支持调用本地 pyncm 下载榜单/歌单/推荐歌曲，并自动拉取 YRC/LRC 歌词与构建 AI 元数据'
+                      )
+                    : t(
+                        'aidj.settings.pyncm_unapproved_hint',
+                        '未签署免责声明：启用前必须阅读并同意免责声明'
+                      )
+                }}
+              </div>
+            </div>
+            <div class="d-flex align-center ga-2">
+              <KitSwitch
+                :model-value="pyncmEnabled"
+                size="sm"
+                :label="
+                  pyncmEnabled
+                    ? t('aidj.settings.enabled', '已启用')
+                    : t('aidj.settings.disabled', '已禁用')
+                "
+                @update:model-value="onPyncmSwitchChange"
+              />
+              <KitButton
+                v-if="pyncmApproved"
+                variant="danger"
+                size="sm"
+                icon="mdi-shield-off-outline"
+                @click="revokePyncmApproval"
+              >
+                {{ t('aidj.settings.revoke_approval', '撤销授权') }}
+              </KitButton>
+            </div>
+          </div>
+
+          <!-- PyNCM & Download Parameters (when approved or ncmCliEnabled) -->
+          <div v-if="pyncmApproved || ncmCliEnabled" class="mt-4 d-flex flex-column ga-3">
+            <div class="d-flex align-center ga-2">
+              <v-text-field
+                v-model="ncmDownloadDir"
+                :label="
+                  t('aidj.settings.ncm_download_dir', '默认下载目录（留空则使用曲库首目录/NCM）')
+                "
+                :placeholder="ncmDetectInfo?.downloadDir || '~/Music/NCM'"
+                density="compact"
+                variant="outlined"
+                hide-details
+                class="flex-grow-1"
+                @change="update('preferences.ncm_download_dir', ncmDownloadDir)"
+              />
+              <KitButton
+                variant="secondary"
+                icon="mdi-folder-open-outline"
+                @click="browseNcmDownloadDir"
+              >
+                {{ t('aidj.settings.browse', '选择目录') }}
+              </KitButton>
+            </div>
+
+            <KitGrid :min-col="220">
+              <v-text-field
+                v-model="pyncmLoadPath"
+                :label="t('aidj.settings.pyncm_load_path', 'PyNCM 凭据文件路径 (--load)')"
+                placeholder="~/Apps/ncm_info"
+                density="compact"
+                variant="outlined"
+                hide-details
+                @change="update('preferences.pyncm_load_path', pyncmLoadPath)"
+              />
+              <KitSelect
+                :model-value="pyncmQuality"
+                :items="[
+                  { title: '标准 (standard)', value: 'standard' },
+                  { title: '极高 (exhigh)', value: 'exhigh' },
+                  { title: '无损 (lossless)', value: 'lossless' },
+                  { title: 'Hi-Res (hires)', value: 'hires' }
+                ]"
+                size="sm"
+                :label="t('aidj.settings.pyncm_quality', '默认音质 (--quality)')"
+                @update:model-value="
+                  (v) => {
+                    pyncmQuality = (v as typeof pyncmQuality) || 'exhigh'
+                    update('preferences.pyncm_quality', pyncmQuality)
+                  }
+                "
+              />
+              <v-text-field
+                v-model="pyncmTemplate"
+                :label="t('aidj.settings.pyncm_template', '文件名模板 (--template)')"
+                placeholder="{artists} - {track}"
+                density="compact"
+                variant="outlined"
+                hide-details
+                @change="update('preferences.pyncm_template', pyncmTemplate)"
+              />
+              <v-text-field
+                v-model="pyncmLyricNo"
+                :label="t('aidj.settings.pyncm_lyric_no', '跳过歌词参数 (--lyric-no)')"
+                placeholder="lrc tlyric romalrc yrc"
+                density="compact"
+                variant="outlined"
+                hide-details
+                @change="update('preferences.pyncm_lyric_no', pyncmLyricNo)"
+              />
+            </KitGrid>
+
+            <v-text-field
+              v-model="pyncmExtraArgs"
+              :label="t('aidj.settings.pyncm_extra_args', 'PyNCM 额外命令行参数')"
+              placeholder="例如: --max-workers 4 -dl"
+              density="compact"
+              variant="outlined"
+              hide-details
+              @change="update('preferences.pyncm_extra_args', pyncmExtraArgs)"
+            />
+
+            <div class="text-caption text-medium-emphasis">
+              {{
+                t(
+                  'aidj.settings.ncm_folder_ignore_hint',
+                  '提示：多曲目下载会自动放入子文件夹；曲库扫描时会自动忽略名称以 "-" 开头的文件夹（如 "- 已归档"）。'
+                )
+              }}
+            </div>
+          </div>
+        </KitCard>
+      </div>
+
+      <KitDivider />
+
+      <div>
         <div class="text-subtitle-2 mb-2">{{ t('aidj.settings.loudness', '响度调整') }}</div>
         <KitGrid :min-col="200">
           <KitSelect
@@ -2210,6 +2545,73 @@ defineExpose({
             {{ t('aidj.disclaimer.cancel', '取消') }}
           </KitButton>
           <KitButton variant="primary" @click="confirmBiliApproval">
+            {{ t('aidj.disclaimer.agree_and_enable', '同意并启用') }}
+          </KitButton>
+        </template>
+      </KitModal>
+
+      <!-- PyNCM Disclaimer Dialog -->
+      <KitModal
+        v-model="pyncmDialog"
+        :title="t('aidj.disclaimer.pyncm_title', '免责声明：PyNCM 音乐下载与扩展功能')"
+        icon="mdi-alert-circle-outline"
+        :max-width="560"
+        persistent
+      >
+        <div v-agent-forbidden class="text-body-2 line-height-relaxed">
+          <p class="mb-3">
+            {{
+              t(
+                'aidj.disclaimer.pyncm_p1',
+                '开启 PyNCM 扩展后，本程序将按您配置的参数调用本地已安装的 pyncm 命令行工具下载音频，并自动拉取歌词与构建曲库元数据。'
+              )
+            }}
+          </p>
+          <KitCard variant="subtle" padding="sm" class="text-caption mb-3">
+            <div class="font-weight-bold mb-1">
+              {{ t('aidj.disclaimer.terms_title', '特别声明与责任限制：') }}
+            </div>
+            <ol class="pl-4 d-flex flex-column ga-1">
+              <li>
+                {{
+                  t(
+                    'aidj.disclaimer.pyncm_term1',
+                    '本功能仅作为本地工具调度与个人离线曲库整理辅助，仅供个人学习与技术研究使用，严禁用于商业传播。'
+                  )
+                }}
+              </li>
+              <li>
+                {{
+                  t(
+                    'aidj.disclaimer.pyncm_term2',
+                    '开发者及本项目不托管、不提供、不传播任何网易云音乐版权音频，亦不提供任何绕过数字版权保护（DRM）的功能。'
+                  )
+                }}
+              </li>
+              <li>
+                {{
+                  t(
+                    'aidj.disclaimer.pyncm_term3',
+                    '使用者须自觉遵守所在地区法律法规及平台服务条款，对所有下载、播放与数据使用行为独立承担全部法律责任。'
+                  )
+                }}
+              </li>
+            </ol>
+          </KitCard>
+          <p class="text-caption text-medium-emphasis">
+            {{
+              t(
+                'aidj.disclaimer.agree_hint',
+                '点击「同意并启用」即表示您已充分阅读并理解上述声明，自愿承担所有使用风险与责任。'
+              )
+            }}
+          </p>
+        </div>
+        <template #footer>
+          <KitButton variant="ghost" @click="pyncmDialog = false">
+            {{ t('aidj.disclaimer.cancel', '取消') }}
+          </KitButton>
+          <KitButton variant="primary" @click="confirmPyncmApproval">
             {{ t('aidj.disclaimer.agree_and_enable', '同意并启用') }}
           </KitButton>
         </template>

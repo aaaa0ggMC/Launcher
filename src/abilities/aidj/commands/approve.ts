@@ -19,6 +19,13 @@ const DISCLAIMER_BILI = `
 3. 用户使用本功能下载、解析视频或使用衍生元数据，须遵守相关法律法规及平台规范，自行承担全部风险与责任。
 `
 
+const DISCLAIMER_PYNCM = `
+【关于 PyNCM 网易云音乐下载与扩展功能免责声明】
+1. 本功能仅作为本地已安装第三方命令行工具（pyncm）的调度与元数据整理辅助之用，仅供个人学习、技术研究与离线音乐库管理。
+2. 开发者及本项目不托管、不提供、不传播任何网易云音乐版权音频、付费内容或用户隐私数据，亦不绕过任何数字版权保护（DRM）。
+3. 用户通过本地工具下载音频、解析歌词或使用衍生元数据，须严格遵守所在地区法律法规及平台用户协议，并独立承担全部法律责任。
+`
+
 export const approveCommands: CommandSpec[] = [
   {
     name: 'aidj.approve-ncm',
@@ -95,6 +102,43 @@ export const approveCommands: CommandSpec[] = [
     usage: 'aidj-approve-bilibili [--enable true|false]',
     run: async (ctx) => {
       const cmd = approveCommands.find((c) => c.name === 'aidj.approve-bilibili')
+      return cmd ? cmd.run(ctx) : { ok: false }
+    }
+  },
+  {
+    name: 'aidj.approve-pyncm',
+    description: '签署或撤销 PyNCM 音乐下载与扩展功能免责声明授权',
+    usage: 'aidj.approve-pyncm [--enable true|false]',
+    run: async (ctx) => {
+      const config = (await loadAidjConfig()) ?? state.config
+      if (!config) return { ok: false, error: 'AIDJ 配置未找到' }
+
+      const rawEnable = ctx.named.enable
+      const enable = rawEnable === undefined ? true : rawEnable === true || rawEnable === 'true'
+
+      config.preferences = config.preferences || {}
+      config.preferences.pyncm_approved = enable
+      config.preferences.pyncm_enabled = enable
+
+      state.config = config
+      await saveAidjConfig(config)
+
+      return {
+        ok: true,
+        approved: enable,
+        disclaimer: DISCLAIMER_PYNCM.trim(),
+        message: enable
+          ? '已同意免责声明，已授权启用 PyNCM 下载扩展功能'
+          : '已撤销 PyNCM 授权，功能已关闭'
+      }
+    }
+  },
+  {
+    name: 'aidj-approve-pyncm',
+    description: '签署或撤销 PyNCM 音乐下载与扩展功能免责声明授权（快捷别名）',
+    usage: 'aidj-approve-pyncm [--enable true|false]',
+    run: async (ctx) => {
+      const cmd = approveCommands.find((c) => c.name === 'aidj.approve-pyncm')
       return cmd ? cmd.run(ctx) : { ok: false }
     }
   },

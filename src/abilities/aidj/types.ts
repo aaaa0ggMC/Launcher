@@ -96,6 +96,26 @@ export interface AidjConfig {
     start_from_now_template?: string
     /** 自定义 Bilibili 凭据文件路径（可选，未指定时优先读取 Cockpit 配置目录，后回退 ~/Apps/bili_info.json）。 */
     bili_credential_path?: string
+    /** Toggle to enable NCM CLI (`@music163/ncm-cli`) integration. */
+    ncm_cli_enabled?: boolean
+    /** Explicit approval flag for PyNCM downloading. */
+    pyncm_approved?: boolean
+    /** Toggle to enable PyNCM downloading. */
+    pyncm_enabled?: boolean
+    /** Default NCM/PyNCM download root directory (empty = music_folders[0]/NCM or AIDJ_DIR/downloads/NCM). */
+    ncm_download_dir?: string
+    /** PyNCM login info file path passed via `--load` (e.g. `~/Apps/ncm_info`). */
+    pyncm_load_path?: string
+    /** PyNCM audio quality: standard | exhigh | lossless | hires (default exhigh). */
+    pyncm_quality?: 'standard' | 'exhigh' | 'lossless' | 'hires'
+    /** PyNCM output filename template (default `{artists} - {track}`). */
+    pyncm_template?: string
+    /** PyNCM `--lyric-no` argument (default `lrc tlyric romalrc yrc`). */
+    pyncm_lyric_no?: string
+    /** Extra CLI arguments passed to pyncm (e.g. `--max-workers 4 -dl`). */
+    pyncm_extra_args?: string
+    /** Saved NCM playlist IDs for one-click library update. */
+    ncm_watched_playlists?: { id: string; name?: string }[]
     /** Detail of "copy / export as Markdown": basic (messages only) / detailed / advanced (workflow). */
     export_detail?: 'basic' | 'detailed' | 'advanced'
     /** Web search tool for the DJ agent (Tavily; key in `secrets.tavily.api_key`). */
@@ -136,6 +156,16 @@ export const DEFAULT_AIDJ_CONFIG: AidjConfig = {
     ncm_approved: false,
     bilibili_approved: false,
     bilibili_enabled: false,
+    ncm_cli_enabled: false,
+    pyncm_approved: false,
+    pyncm_enabled: false,
+    ncm_download_dir: '',
+    pyncm_load_path: '~/Apps/ncm_info',
+    pyncm_quality: 'exhigh',
+    pyncm_template: '{artists} - {track}',
+    pyncm_lyric_no: 'lrc tlyric romalrc yrc',
+    pyncm_extra_args: '',
+    ncm_watched_playlists: [],
     audio_only: false,
     record_freq: true,
     dynamic_balance_volume: true,
@@ -239,6 +269,8 @@ export interface LyricsDisplayConfig {
   position_offset_ms: number
   /** word-by-word karaoke fill on the current line (uses inline LRC timestamps) */
   karaoke?: boolean
+  /** convert displayed lyrics to Traditional Chinese */
+  traditional?: boolean
   /** card corner radius (px) */
   card_radius: number
   /** card top/bottom padding (px) */
@@ -275,6 +307,7 @@ export const DEFAULT_LYRICS_CFG: LyricsDisplayConfig = {
   ignore_empty_lines: true,
   position_offset_ms: 0,
   karaoke: true,
+  traditional: false,
   card_radius: 12,
   card_padding_y: 12,
   card_padding_x: 26,

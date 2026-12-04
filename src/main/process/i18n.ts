@@ -1,8 +1,17 @@
 import { readFileSync, existsSync, readdirSync } from 'fs'
-import { join } from 'path'
+import { join, resolve } from 'path'
 import { APP_ROOT, CONFIG_JSON } from './paths'
 
 const LANGUAGES = ['zh', 'en-US']
+
+function resolveSrcRoot(): string {
+  const direct = join(APP_ROOT, 'src')
+  if (existsSync(direct)) return direct
+  // When launched directly via `electron out/main/index.js`, app.getAppPath() points to out/main.
+  const upTwo = resolve(APP_ROOT, '..', '..', 'src')
+  if (existsSync(upTwo)) return upTwo
+  return direct
+}
 
 /**
  * Translation sources: the UI framework shell + every ability (and every
@@ -12,9 +21,10 @@ const LANGUAGES = ['zh', 'en-US']
  * descriptions, dialogs) use the exact same keys as the renderer.
  */
 function translationDirs(): string[] {
-  const dirs = [join(APP_ROOT, 'src', 'main', 'ui', 'translations')]
+  const srcRoot = resolveSrcRoot()
+  const dirs = [join(srcRoot, 'main', 'ui', 'translations')]
   for (const scope of ['abilities', 'background']) {
-    const base = join(APP_ROOT, 'src', scope)
+    const base = join(srcRoot, scope)
     let names: string[] = []
     try {
       names = readdirSync(base)
